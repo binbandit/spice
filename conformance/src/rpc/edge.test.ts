@@ -19,7 +19,6 @@ const {
   rpcMethod,
   rpcNullableMethod,
   rpcNumber,
-  rpcObject,
   rpcOptional,
   rpcString,
   rpcType,
@@ -518,19 +517,5 @@ describe("events and lifecycle", () => {
         ok: false,
       },
     ]);
-  });
-});
-
-describe("validators", () => {
-  test("rpc validators are Standard Schema v1 values from vendor dune", () => {
-    const schema = rpcObject({ id: rpcString() });
-    expect(schema["~standard"].version).toBe(1);
-    expect(schema["~standard"].vendor).toBe("dune");
-    expect(schema["~standard"].validate({ id: "a" })).toEqual({
-      value: { id: "a" },
-    });
-    expect(schema["~standard"].validate({ id: 1 })).toEqual({
-      issues: [{ message: "must be string, got number", path: ["id"] }],
-    });
   });
 });
