@@ -1,0 +1,29 @@
+{
+  "name": "@usespice/scheduling",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Named timing policies behind one clock seam: retry, deadline, debounce, idle, TTL, serial, cadence and frame.",
+  "keywords": [
+    "clock",
+    "deadline",
+    "debounce",
+    "retry",
+    "scheduling",
+    "spice",
+    "typescript"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/scheduling/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/scheduling"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
