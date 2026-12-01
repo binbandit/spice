@@ -1,0 +1,30 @@
+{
+  "name": "dune",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "conformance"
+  ],
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -b",
+    "check": "ultracite check",
+    "fix": "ultracite fix"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@standard-schema/spec": "^1.1.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "arktype": "^2.2.10",
+    "oxfmt": "^0.80.0",
+    "oxlint": "^1.95.0",
+    "react": "19",
+    "react-dom": "19",
+    "typescript": "^7.0.2",
+    "ultracite": "8.3.2"
+  }
+}

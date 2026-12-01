@@ -1,0 +1,1 @@
+export { coreMarker } from "@/marker";
