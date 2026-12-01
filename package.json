@@ -10,7 +10,9 @@
     "test": "bun test",
     "typecheck": "tsc -b",
     "check": "ultracite check",
-    "fix": "ultracite fix"
+    "fix": "ultracite fix",
+    "test:oracle": "DUNE_IMPL=original bun test conformance",
+    "test:ours": "DUNE_IMPL=ours bun test conformance"
   },
   "devDependencies": {
     "@happy-dom/global-registrator": "^21.0.4",

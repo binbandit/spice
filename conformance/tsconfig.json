@@ -1,11 +1,12 @@
 {
   "extends": "../tsconfig.base.json",
   "compilerOptions": {
-    "rootDir": "src",
+    "rootDir": ".",
     "outDir": "dist",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "paths": { "@/*": ["./src/*"] }
   },
-  "include": ["src"],
+  "include": ["src", "scripts"],
   "references": [
     { "path": "../packages/core" },
     { "path": "../packages/react" },
