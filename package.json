@@ -1,0 +1,40 @@
+{
+  "name": "spice",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "conformance"
+  ],
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -b",
+    "check": "ultracite check",
+    "fix": "ultracite fix",
+    "test:conformance": "bun test conformance",
+    "test:transports": "bun run --filter './packages/transport-*' test:conformance",
+    "build": "bun scripts/release/build.ts",
+    "release:verify": "bun scripts/release/verify.ts",
+    "release:check": "bun run build && bun run release:verify && bun run release:starter",
+    "release:publish": "bun scripts/release/publish.ts",
+    "release:starter": "bun scripts/release/starter.ts"
+  },
+  "devDependencies": {
+    "@arethetypeswrong/core": "^0.18.5",
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@standard-schema/spec": "^1.1.0",
+    "@testing-library/react": "^16.3.3",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "arktype": "^3.0.6",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "publint": "^0.3.25",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "tsdown": "^0.23.10",
+    "typescript": "^7.0.2",
+    "ultracite": "8.3.2"
+  }
+}

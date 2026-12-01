@@ -1,0 +1,53 @@
+{
+  "files": [],
+  "references": [
+    {
+      "path": "packages/scheduling"
+    },
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/react"
+    },
+    {
+      "path": "packages/rpc"
+    },
+    {
+      "path": "packages/core/typetests"
+    },
+    {
+      "path": "packages/navigation/typetests"
+    },
+    {
+      "path": "packages/deep-links"
+    },
+    {
+      "path": "packages/navigation"
+    },
+    {
+      "path": "packages/devtools"
+    },
+    {
+      "path": "packages/transport-frames"
+    },
+    {
+      "path": "packages/transport-memory"
+    },
+    {
+      "path": "packages/transport-message-port"
+    },
+    {
+      "path": "packages/transport-tauri"
+    },
+    {
+      "path": "packages/create-spice-app"
+    },
+    {
+      "path": "conformance"
+    },
+    {
+      "path": "scripts"
+    }
+  ]
+}
