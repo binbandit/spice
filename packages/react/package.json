@@ -1,0 +1,34 @@
+{
+  "name": "@usespice/react",
+  "version": "0.0.0",
+  "private": true,
+  "description": "React 19 bindings for @usespice/core stores with urgent and interruptible transition commits.",
+  "keywords": [
+    "react",
+    "react-19",
+    "spice",
+    "state-management",
+    "suspense",
+    "transitions"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/react/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/react"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@usespice/core": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  }
+}
