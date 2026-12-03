@@ -1,0 +1,29 @@
+[workspace]
+resolver = "3"
+members = ["dune-edge", "dune-edge-tauri"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+
+[workspace.dependencies]
+anyhow = "1.0.105"
+dune-edge = { path = "dune-edge" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+serde_path_to_error = "0.1.20"
+tauri = "2.13.0"
+tauri-plugin = { version = "2.7.2", features = ["build"] }
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["sync", "rt", "macros"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
