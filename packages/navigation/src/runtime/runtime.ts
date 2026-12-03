@@ -15,6 +15,7 @@ import { AvailabilityGate } from "@/runtime/availability-gate";
 import { entryOf, preloadChunks } from "@/runtime/context";
 import type { NavOutcome, RuntimeContext } from "@/runtime/context";
 import { departureOf } from "@/runtime/departure";
+import { registerApp } from "@/runtime/devtools";
 import type { EntrypointError } from "@/runtime/errors";
 import { FollowKeyMissingError } from "@/runtime/follow-key-missing-error";
 import { LeaveGuards } from "@/runtime/guards";
@@ -43,6 +44,8 @@ import type {
 } from "@/tiles/types";
 
 export interface RuntimeOptions<Facts, Deps> {
+  /** How devtools label this app (default `app`). */
+  readonly name?: string;
   /** What availability policies read; a change re-checks committed links. */
   readonly facts: ReadableStore<Facts>;
   /** Passed to every `preload`, `loader` and `resolve` context. */
@@ -438,6 +441,8 @@ export const createNavigationRuntime = <Facts, Deps>(
       ready: () => tiles.reader.settled(),
     });
   }
+
+  registerApp({ catalog, name: options.name ?? "app", open, store });
 
   const runtime: NavigationRuntime = {
     actions,

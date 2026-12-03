@@ -75,6 +75,15 @@ declare module "virtual:orni/catalog" {
 }
 ```
 
+## Devtools
+
+With a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), every runtime registers an `app` target named by `options.name` (default `app`):
+
+- `currentLocation()` gives `{ slots: [{ name, kind, committed, pending }], history: { index, entries }, cause }`, with links as location texts and `pending` as `{ text, ticket }`.
+- `entrypoints()` gives `[{ id, surface }]`.
+- `openLocation(text)` opens a location text (its outcome), or gives `{ ok: false, reason }` when the text does not parse.
+- `watchLocation(listener)` calls `listener` on every store change.
+
 ## Design notes
 
 - **Catalog entries are descriptions.** `CatalogEntry` holds ids, paths and labels. The declaration, its options and the module loaders stay with the runtime, so the public catalog carries no functions.
