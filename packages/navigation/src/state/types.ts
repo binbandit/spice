@@ -140,10 +140,12 @@ export type NavigationCommand =
       readonly index: number;
       readonly follow?: Readonly<Record<string, FollowRows>>;
     }
+  /** Moves follow memory from key `from` to `to`; `carried` is what `to` remembers instead, when given. */
   | {
       readonly kind: "rekey";
       readonly surface: string;
       readonly from: string;
       readonly to: string;
+      readonly carried?: Committed;
     }
   | { readonly kind: "forget-recent" };

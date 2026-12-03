@@ -120,3 +120,17 @@ export const routeLinkFor = (
     tilesetId: id,
   });
 };
+
+/** The row with one empty pane, where its focused (or first) pane was. */
+export const emptied = (row: TileRow): TileRow => {
+  const [first] = listTilePanes(row.layout.panes);
+  const kept = findPane(row.layout.panes, row.focus) ?? first;
+  const pane = {
+    active: 0,
+    id: kept?.id ?? "p1",
+    kind: "pane",
+    tabs: [],
+    window: kept?.window ?? "main",
+  } as const;
+  return { focus: pane.id, layout: { ...row.layout, panes: pane } };
+};

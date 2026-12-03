@@ -6,10 +6,12 @@ import type { Link } from "@/links/link";
 import { entryOf } from "@/runtime/context";
 import type { NavOutcome, RuntimeContext } from "@/runtime/context";
 import { topOf } from "@/state/committed";
+import type { Committed } from "@/state/committed";
 import { sameFocus } from "@/state/history";
 import { createTilesCore } from "@/tiles/core";
 import type { TilesCore } from "@/tiles/core";
 import type { KeepAlive } from "@/tiles/keep";
+import { closeGoneKeyedRows, perKeyRoutes, rekeyRow } from "@/tiles/keyed";
 import {
   activateTab,
   findPane,
@@ -71,6 +73,15 @@ export interface Tiles {
   /** False for a route whose tileset is gone (history drops such entries). */
   readonly isLive: (link: Link) => boolean;
   readonly afterCommit: () => void;
+  /**
+   * Rekeys a following slot: its per-key row moves (or merges) first, then `move` moves the follow memory, given
+   * what the new key should remember when the rows merged.
+   */
+  readonly rekey: (
+    slot: string,
+    change: { readonly from: string; readonly to: string },
+    move: (carried: Committed | undefined) => void
+  ) => void;
 }
 
 /** Loads saved tilesets into the rows; until it settles, opens wait and routes of unknown tilesets stay live. */
@@ -102,11 +113,13 @@ export const createTiles = (
   context: RuntimeContext,
   host: TilesHost
 ): Tiles => {
+  const keyedRoutes = perKeyRoutes(context.catalog);
   const core = createTilesCore(context, host);
   const {
     addRow,
     canBeTab,
     catalog,
+    isPerKey,
     closeTileset,
     configOf,
     enforceMaxRows,
@@ -142,7 +155,12 @@ export const createTiles = (
     createTileset: (tab, panes, options = {}) => {
       const tabEntry = canBeTab(tab);
       const route = tabEntry === null ? null : routeEntryFor(tabEntry);
-      if (route === null || listTilePanes(panes).length === 0) {
+      // A per-key route's rows come from its keys, not from ad-hoc tilesets.
+      if (
+        route === null ||
+        isPerKey(route) ||
+        listTilePanes(panes).length === 0
+      ) {
         return null;
       }
       const id = freshId((candidate) => rowOf(candidate) !== null);
@@ -269,6 +287,7 @@ export const createTiles = (
   };
 
   const afterCommit = (): void => {
+    closeGoneKeyedRows(core, keyedRoutes);
     const shown = shownTilesets();
     const now = host.clock.now();
     for (const id of shown.keys()) {
@@ -327,6 +346,16 @@ export const createTiles = (
     },
     loading: core.isLoading,
     reader,
+    rekey: (slot, change, move) => {
+      const route = keyedRoutes.get(slot);
+      if (route === undefined) {
+        move(undefined);
+        return;
+      }
+      const { carried, finish } = rekeyRow(core, route, change);
+      move(carried);
+      finish();
+    },
     routeOpen: (link, options) => routeOpen(core, link, options),
     slots: {
       hide: (slot) => keep.setVisible(slot, false),

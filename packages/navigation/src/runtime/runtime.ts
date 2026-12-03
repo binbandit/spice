@@ -440,7 +440,15 @@ export function createNavigationRuntime<Facts, Deps>(
       if (!followedOf.has(slot)) {
         throw new RekeyWithoutFollowError(slot);
       }
-      store.dispatch({ ...change, kind: "rekey", surface: slot });
+      tiles.rekey(slot, change, (carried) =>
+        store.dispatch({
+          ...change,
+          kind: "rekey",
+          surface: slot,
+          ...(carried === undefined ? {} : { carried }),
+        })
+      );
+      afterCommit();
     },
     replace: (link) => open(link, { history: "replace" }),
   };

@@ -28,11 +28,16 @@ export const remember = (
 
 /**
  * Moves the row of `from` to `to` (a draft that became real keeps its side content). A row `to` already has wins,
- * unless `from` is the live key: then the slot's current content is what the new key should bring back.
+ * unless `from` is the live key: then the slot's current content is what the new key should bring back. `carried`
+ * replaces the moved content (per-key tiles merged `from`'s row into `to`'s).
  */
 export const rekeyRows = (
   rows: FollowRows,
-  change: { readonly from: string; readonly to: string },
+  change: {
+    readonly from: string;
+    readonly to: string;
+    readonly carried?: Committed;
+  },
   liveKey: string | null
 ): FollowRows => {
   const moved = rowFor(rows, change.from);
@@ -43,7 +48,7 @@ export const rekeyRows = (
   if (rowFor(rest, change.to) !== undefined && liveKey !== change.from) {
     return rest;
   }
-  return remember(rest, change.to, moved);
+  return remember(rest, change.to, change.carried ?? moved);
 };
 
 /** Saved rows under the live ones: the live memory is more recent than anything loaded. */

@@ -26,7 +26,13 @@ import {
   removeTab,
   updatePane,
 } from "@/tiles/panes";
-import { departingTabs, focusOf, isRecord, withPanes } from "@/tiles/rows";
+import {
+  departingTabs,
+  emptied,
+  focusOf,
+  isRecord,
+  withPanes,
+} from "@/tiles/rows";
 import type { PaneNode, TileLayout, TileRow } from "@/tiles/types";
 
 export interface WriteOptions {
@@ -42,6 +48,10 @@ const departureOf = (
   before: {},
   tabs: departingTabs(current, change(current)),
 });
+
+/** Routes with `rows: "per-key"`: one row per follow key of their slot. */
+const isPerKey = (route: EntryRecord | null): boolean =>
+  route?.tilesetRoute?.rows === "per-key";
 
 /**
  * The tileset rows behind tileset routes: their stores, the guarded write path every tile action goes through,
@@ -99,6 +109,21 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
     );
     return route === undefined ? null : recordOf(route);
   };
+  const routeOfRow = (row: TileRow): EntryRecord | null => {
+    const { route } = row.layout;
+    return route === undefined ? null : entryOf(catalog, route);
+  };
+  /** The row of per-key route `routeId` that belongs to `key`. */
+  const keyedRowOf = (routeId: string, key: string): string | null =>
+    index.get().find((id) => {
+      const row = rowOf(id);
+      return (
+        row?.layout.route?.entrypointId === routeId && row.layout.key === key
+      );
+    }) ?? null;
+  /** The key a following slot files its content under right now. */
+  const followKeyOf = (slot: string): string | null =>
+    store.getCanonicalSnapshot().followKeys[slot] ?? null;
   const canBeTab = (link: Link): EntryRecord | null => {
     const entry = entryOf(catalog, link);
     return entry?.tileset === true ? entry : null;
@@ -245,7 +270,10 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
     options: WriteOptions
   ): void => {
     const result = change(current);
-    if (result === null) {
+    if (result === null && isPerKey(routeOfRow(current))) {
+      // A per-key row stays while its key has no tab: it keeps one empty pane.
+      commitRow(id, emptied(current), options);
+    } else if (result === null) {
       closeTileset(id);
     } else if (result !== current) {
       commitRow(id, result, options);
@@ -418,6 +446,9 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
     enforceMaxRows,
     finishLoading,
     focused,
+    followKeyOf,
+    isPerKey,
+    keyedRowOf,
     historyFocus,
     index,
     keep,

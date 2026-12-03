@@ -3,6 +3,7 @@ import type { Link } from "@/links/link";
 import type { NavOutcome } from "@/runtime/context";
 import { topOf } from "@/state/committed";
 import type { TilesCore } from "@/tiles/core";
+import { keyedOpen, keyedRouteOpen } from "@/tiles/keyed";
 import {
   findPane,
   insertTab,
@@ -16,7 +17,7 @@ import type { OpenOptions, TileRow } from "@/tiles/types";
 
 const presented: Promise<NavOutcome> = Promise.resolve("presented");
 
-interface ShownTileset {
+export interface ShownTileset {
   readonly id: string;
   readonly row: TileRow;
   readonly config: ResolvedRouteConfig;
@@ -90,21 +91,16 @@ const adding =
         );
 
 /**
- * Routes an open of a tab into the tileset its slot shows: a new pane (`pane: "new"`, `disposition: "side"`), the
- * pane already holding it (`reveal`), the active tab replaced (`pane: "replace"`), or a tab in the target pane.
- * Null when the open is no tile write, so it goes through the open pipeline instead.
+ * Puts a tab into a shown tileset: a new pane (`pane: "new"`, `disposition: "side"`), the pane already holding it
+ * (`reveal`), the active tab replaced (`pane: "replace"`), or a tab in the target pane.
  */
-export const routeOpen = (
+export const placeTab = (
   core: TilesCore,
+  shown: ShownTileset,
   link: Link,
   options: OpenOptions
-): Promise<NavOutcome> | null => {
-  const shown = joinedTileset(core, link);
-  if (shown === null) {
-    return null;
-  }
+): void => {
   const { config, id, row } = shown;
-  core.context.loaders.start(link, "open");
   const tiles = scopedTileActions(core, () => id);
   const history =
     options.history === undefined ? {} : { history: options.history };
@@ -114,7 +110,7 @@ export const routeOpen = (
       tab: link,
       ...history,
     });
-    return presented;
+    return;
   }
   const reveals = options.reveal === "existing" || config.reveal === "existing";
   const holder = reveals
@@ -124,7 +120,7 @@ export const routeOpen = (
     : undefined;
   if (holder !== undefined) {
     tiles.activateTab(holder.id, tabIndex(holder, link), history);
-    return presented;
+    return;
   }
   const target = paneFor(options, row);
   core.write(
@@ -134,5 +130,28 @@ export const routeOpen = (
       : adding(target, link, options),
     history
   );
+};
+
+/**
+ * Routes an open into tiles: a tab of a per-key route lands in its key's row, a bare per-key route resolves to
+ * the current key's row, and a tab joins the tileset its slot shows. Null when the open is no tile write, so it
+ * goes through the open pipeline instead.
+ */
+export const routeOpen = (
+  core: TilesCore,
+  link: Link,
+  options: OpenOptions
+): Promise<NavOutcome> | null => {
+  const keyed =
+    keyedOpen(core, link, options) ?? keyedRouteOpen(core, link, options);
+  if (keyed !== null) {
+    return keyed;
+  }
+  const shown = joinedTileset(core, link);
+  if (shown === null) {
+    return null;
+  }
+  core.context.loaders.start(link, "open");
+  placeTab(core, shown, link, options);
   return presented;
 };
