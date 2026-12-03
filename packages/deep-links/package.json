@@ -1,0 +1,31 @@
+{
+  "name": "@usespice/deep-links",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Strict, versioned deep-link URL grammar and main-process intake for desktop apps.",
+  "keywords": [
+    "deep-links",
+    "electron",
+    "spice",
+    "standard-schema",
+    "tauri",
+    "url"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/deep-links/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/deep-links"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.1.0"
+  }
+}
