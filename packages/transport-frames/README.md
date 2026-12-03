@@ -14,8 +14,8 @@ The frame protocol under Orni's message-based transports, and the client and ser
 } // ch = orni-rpc:<edge>:e:<event>
 ```
 
-- **Frames are molten's.** A reply with `ok: false` is a transport-level miss (`no handler for <ch>`), so the client rejects and `@orni/rpc` asks the probe channel whether the method is unknown or the transport is broken. A served call always replies `ok: true` with its envelope, success or failure.
-- **A message is a frame or a batch.** With `batching: "microtask"` (the default) frames produced in one task travel as one array, in order; `"none"` sends one frame per message, which is molten's wire.
+- **`ok: false` means the transport missed.** A reply with `ok: false` is a transport-level miss (`no handler for <ch>`), so the client rejects and `@orni/rpc` asks the probe channel whether the method is unknown or the transport is broken. A served call always replies `ok: true` with its envelope, success or failure.
+- **A message is a frame or a batch.** With `batching: "microtask"` (the default) frames produced in one task travel as one array, in order; `"none"` sends one frame per message (the unbatched wire).
 - **Order is the contract.** Links must keep send order in each direction. That is what makes snapshot-then-push safe: a `watch` reply lands before the pushes that follow it.
 - **Robust by default.** Malformed frames are dropped. A batch that cannot be sent (one payload that does not clone) is retried frame by frame, so only the bad call fails. A reply that cannot cross still settles its call. A throwing event listener is reported with `reportError` and does not stop the others.
 

@@ -28,7 +28,7 @@ const notesClient = bridgeEdge(
 
 ## Batching
 
-Calls and pushes made in one task share one `postMessage` by default (`batching: "microtask"`); `"none"` sends one frame per message (molten's wire). `bun run bench` measures it with the server in a worker thread (Bun 1.4.5, M4 Max, two runs each, the machine heavily loaded by other work at a load average around 220):
+Calls and pushes made in one task share one `postMessage` by default (`batching: "microtask"`); `"none"` sends one frame per message (the unbatched wire). `bun run bench` measures it with the server in a worker thread (Bun 1.4.5, M4 Max, two runs each, the machine heavily loaded by other work at a load average around 220):
 
 |                         | `none`           | `microtask`          |
 | ----------------------- | ---------------- | -------------------- |
