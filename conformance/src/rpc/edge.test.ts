@@ -208,8 +208,11 @@ describe("validation failures", () => {
     const failure = await caught(
       client.rows({ sessionId: "s1", start: Number.NaN })
     );
-    expect(failure.detail).toBe(
-      "rows: args.start: must be number, got non-finite number"
+    // The tail names what arrived, which a JSON transport turns into null; validators.test.ts pins the
+    // "non-finite number" text on the validator itself.
+    expect(failure.code).toBe("edge/invalid-args");
+    expect(failure.detail).toStartWith(
+      "rows: args.start: must be number, got "
     );
   });
 
