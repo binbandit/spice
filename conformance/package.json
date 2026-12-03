@@ -5,6 +5,7 @@
   "type": "module",
   "dependencies": {
     "@dune/core": "workspace:*",
+    "@dune/deep-links": "workspace:*",
     "@dune/react": "workspace:*",
     "@dune/rpc": "workspace:*"
   }

@@ -9,6 +9,7 @@
   "include": ["src", "scripts"],
   "references": [
     { "path": "../packages/core" },
+    { "path": "../packages/deep-links" },
     { "path": "../packages/react" },
     { "path": "../packages/rpc" }
   ]
