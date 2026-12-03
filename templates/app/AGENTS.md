@@ -21,6 +21,8 @@ src/
     ports.ts               edge clients and browser APIs handed to stores
     stores.ts              every store declaration (add new ones here)
     app.ts                 createStores + createOrniApp
+    urls.ts                the browser URL of each screen that has one (/notes/<id>)
+    boot.tsx               renders the app and connects browser history
     root.tsx, shell.tsx    Orni.Root, the sidebar frame, theme
   edges/                   RPC contracts: the only thing UI and backend share
   backend/                 the backend worker and its services (serves edges)

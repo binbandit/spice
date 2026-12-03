@@ -28,9 +28,12 @@ const SettingsView = () => {
     <dialog
       aria-labelledby="settings-title"
       className="border-line bg-raised text-fg backdrop:bg-scrim m-auto w-[22rem] rounded-xl border p-0 shadow-2xl"
-      // Escape, a click on the backdrop and Done all close the dialog; closing it closes the overlay slot.
+      // Escape, a click on the backdrop and Done all close the dialog. Closing undoes the open (a step back),
+      // so browser Back afterwards leaves the note instead of reopening the dialog.
       closedby="any"
-      onClose={() => navigation.close("overlay")}
+      onClose={() =>
+        navigation.canGoBack ? navigation.back() : navigation.close("overlay")
+      }
       ref={dialog}
     >
       <div className="flex flex-col gap-5 p-5">
