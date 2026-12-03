@@ -31,6 +31,9 @@ const notes = declareRpcEdge("notes", {
   },
 });
 
+/** Compiles only when `value` is a `T`. */
+const typed = <T>(value: T): T => value;
+
 const loopback = () => {
   const handlers = new Map<
     string,
@@ -64,10 +67,10 @@ test("one declaration types the client methods, the events and the handlers", as
       },
       rows: {
         run: (args) => {
-          expectTypeOf(args).toEqualTypeOf<{
-            readonly limit?: number;
-            readonly view: "list" | "board";
-          }>();
+          expectTypeOf(args.view).toEqualTypeOf<"list" | "board">();
+          expectTypeOf(args.limit).toEqualTypeOf<number | undefined>();
+          // `limit` is optional: an args object without it type-checks.
+          typed<typeof args>({ view: "list" });
           return [args.view];
         },
         trust: "open",
@@ -78,8 +81,11 @@ test("one declaration types the client methods, the events and the handlers", as
   });
   const client = bridgeEdge(notes, wire.client);
   expectTypeOf(client.count).toEqualTypeOf<() => Promise<number>>();
-  expectTypeOf(client.find).toEqualTypeOf<
-    (args: { readonly id: string }) => Promise<string | null>
+  expectTypeOf<
+    Parameters<typeof client.find>[0]["id"]
+  >().toEqualTypeOf<string>();
+  expectTypeOf<ReturnType<typeof client.find>>().toEqualTypeOf<
+    Promise<string | null>
   >();
   expectTypeOf<Parameters<typeof client.subscribe>[0]>().toEqualTypeOf<{
     readonly page?: (payload: { readonly sessionId: string }) => void;

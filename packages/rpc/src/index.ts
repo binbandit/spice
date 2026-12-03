@@ -25,11 +25,19 @@ export type {
   EventTypes,
   MethodBuilder,
   MethodDeclaration,
+  MethodTypes,
   NoArgs,
 } from "@/declaration";
 export { EdgeCallFailure } from "@/edge-call-failure";
 export { EdgeTrustPolicyMissingError } from "@/edge-trust-policy-missing-error";
-export type { EdgeClient, EventHandlers } from "@/edge-types";
+export type {
+  ArgsOf,
+  CallOf,
+  EdgeClient,
+  EventHandlers,
+  EventsOf,
+  ReplyOf,
+} from "@/edge-types";
 export type { Envelope } from "@/envelope";
 export type { RpcMeasure, RpcMeasures } from "@/measures";
 export { RpcMethodDeclarationError } from "@/rpc-method-declaration-error";
@@ -53,6 +61,7 @@ export type {
   FieldsValue,
   IssuePath,
   ObjectValidator,
+  OptionalKeys,
   OptionalValidator,
   Validator,
 } from "@/schema";

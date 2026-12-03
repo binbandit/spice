@@ -22,26 +22,29 @@ export interface Validator<T> extends StandardSchemaV1<unknown, T> {
   readonly check: (value: unknown, path: IssuePath) => CheckResult<T>;
 }
 
-/** A field an object may omit; `rpcObject` leaves it out of the value when missing or `undefined`. */
-export interface OptionalValidator<T> extends Validator<T | undefined> {
+/**
+ * A field an object may omit: `rpcObject` leaves it out of the value when missing or `undefined`, so the value
+ * type is `T` behind an optional key. On its own it also lets `undefined` through.
+ */
+export interface OptionalValidator<T> extends Validator<T> {
   readonly optional: true;
 }
 
 export type Fields = Readonly<Record<string, Validator<unknown>>>;
 
-type Simplify<T> = { [K in keyof T]: T[K] };
+/** The keys of `F` whose validator is optional. */
+export type OptionalKeys<F extends Fields> = {
+  readonly [K in keyof F]: F[K] extends OptionalValidator<unknown> ? K : never;
+}[keyof F];
 
-export type FieldsValue<F extends Fields> = Simplify<
-  {
-    readonly [
-      K in keyof F as F[K] extends OptionalValidator<unknown> ? never : K
-    ]: StandardSchemaV1.InferOutput<F[K]>;
-  } & {
-    readonly [
-      K in keyof F as F[K] extends OptionalValidator<unknown> ? K : never
-    ]?: Exclude<StandardSchemaV1.InferOutput<F[K]>, undefined>;
-  }
->;
+/** The object a set of fields validates to: optional validators make optional keys. */
+export type FieldsValue<F extends Fields> = {
+  readonly [
+    K in Exclude<keyof F, OptionalKeys<F>>
+  ]: StandardSchemaV1.InferOutput<F[K]>;
+} & {
+  readonly [K in OptionalKeys<F>]?: StandardSchemaV1.InferOutput<F[K]>;
+};
 
 export interface ObjectValidator<F extends Fields> extends Validator<
   FieldsValue<F>
@@ -155,12 +158,17 @@ export const rpcLiteral = <const L extends string | number | boolean | null>(
   );
 };
 
-export const rpcOptional = <T>(member: Validator<T>): OptionalValidator<T> => ({
-  ...validator<T | undefined>(member.expects, (value, path) =>
-    value === undefined ? pass(undefined) : member.check(value, path)
-  ),
-  optional: true,
-});
+export function rpcOptional<T>(member: Validator<T>): OptionalValidator<T>;
+export function rpcOptional(
+  member: Validator<unknown>
+): OptionalValidator<unknown> {
+  return {
+    ...validator(member.expects, (value, path) =>
+      value === undefined ? pass(undefined) : member.check(value, path)
+    ),
+    optional: true,
+  };
+}
 
 export const rpcNullable = <T>(member: Validator<T>): Validator<T | null> => {
   const expects = `${member.expects} | null`;

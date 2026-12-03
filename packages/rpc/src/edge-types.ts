@@ -1,31 +1,10 @@
-import type {
-  AnyEdge,
-  AnyMethod,
-  EdgeDeclaration,
-  EventMap,
-  MethodDeclaration,
-  NoArgs,
-} from "@/declaration";
+import type { AnyEdge, AnyMethod, EventMap } from "@/declaration";
 import type { Unsubscribe } from "@/transport";
 
-export type ArgsOf<M> =
-  M extends MethodDeclaration<infer Args, unknown> ? Args : never;
-export type ReplyOf<M> =
-  M extends MethodDeclaration<unknown, infer Reply> ? Reply : never;
-export type MethodsOf<E> =
-  E extends EdgeDeclaration<string, infer Methods, EventMap> ? Methods : never;
-export type EventsOf<E> =
-  E extends EdgeDeclaration<
-    string,
-    Readonly<Record<string, AnyMethod>>,
-    infer Events
-  >
-    ? Events
-    : never;
-
-type ClientMethod<M> = [ArgsOf<M>] extends [NoArgs]
-  ? () => Promise<ReplyOf<M>>
-  : (args: ArgsOf<M>) => Promise<ReplyOf<M>>;
+export type ArgsOf<M extends AnyMethod> = NonNullable<M["~types"]>["args"];
+export type CallOf<M extends AnyMethod> = NonNullable<M["~types"]>["call"];
+export type ReplyOf<M extends AnyMethod> = NonNullable<M["~types"]>["reply"];
+export type EventsOf<E extends AnyEdge> = NonNullable<E["~types"]>["events"];
 
 export type EventHandlers<Events extends EventMap> = {
   readonly [K in keyof Events]?: (payload: Events[K]) => void;
@@ -33,7 +12,9 @@ export type EventHandlers<Events extends EventMap> = {
 
 /** Methods call the edge; edges declared with events also get `subscribe(handlers) => unsubscribe`. */
 export type EdgeClient<E extends AnyEdge> = {
-  readonly [K in keyof MethodsOf<E>]: ClientMethod<MethodsOf<E>[K]>;
+  readonly [K in keyof E["methods"]]: (
+    ...args: CallOf<E["methods"][K]>
+  ) => Promise<ReplyOf<E["methods"][K]>>;
 } & ([keyof EventsOf<E>] extends [never]
   ? unknown
   : {

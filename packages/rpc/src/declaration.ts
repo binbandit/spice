@@ -4,30 +4,35 @@ import { RpcMethodDeclarationError } from "@/rpc-method-declaration-error";
 import { isRpcValidator, rpcObject } from "@/schema";
 import type { Fields, FieldsValue } from "@/schema";
 
-declare const noArgsBrand: unique symbol;
-/**
- * The argument type of a method declared with `.noArgs`: clients call it with nothing and send `{}`. A branded
- * interface rather than a bare `unique symbol`, so declaration files that export an edge can always name it.
- */
-export interface NoArgs {
-  readonly [noArgsBrand]: true;
+/** What a `.noArgs` handler receives: the empty object the client sent. */
+export type NoArgs = Readonly<Record<string, never>>;
+
+/** Type-only facts of a method: handler args, the client's parameter list, and the reply. */
+export interface MethodTypes<Args, Call extends unknown[], Reply> {
+  readonly args: Args;
+  readonly call: Call;
+  readonly reply: Reply;
 }
 
-declare const replyType: unique symbol;
-declare const eventsType: unique symbol;
-
-export interface MethodDeclaration<Args, Reply> {
-  /** `null` for `.noArgs`; the server then accepts any object and passes `{}`-shaped args. */
+// Type-only facts ride on an optional "~types" key (the Standard Schema convention) and are read back with
+// indexed access, never on unique symbols, so declaration files can name them and separately declared copies
+// of these shapes relate structurally.
+export interface MethodDeclaration<
+  Args,
+  Reply,
+  Call extends unknown[] = [args: Args],
+> {
+  /** `null` for `.noArgs`; the server then accepts any object. */
   readonly schema: StandardSchemaV1<unknown, Args> | null;
   readonly nullableReply: boolean;
-  /** Phantom: never present at runtime. */
-  readonly [replyType]?: Reply;
+  /** Type-only: never present at runtime. */
+  readonly "~types"?: MethodTypes<Args, Call, Reply>;
 }
 
-export type AnyMethod = MethodDeclaration<unknown, unknown>;
+export type AnyMethod = MethodDeclaration<unknown, unknown, unknown[]>;
 
 export interface MethodBuilder<Reply> {
-  readonly noArgs: MethodDeclaration<NoArgs, Reply>;
+  readonly noArgs: MethodDeclaration<NoArgs, Reply, []>;
   readonly args: {
     /** Fields built from the `rpc*` validators. */
     <const F extends Fields>(
@@ -40,24 +45,23 @@ export interface MethodBuilder<Reply> {
   };
 }
 
-/** Phantom event map marker returned by `rpcType<Events>()`. */
-export interface EventTypes<Events> {
-  readonly [eventsType]?: Events;
-}
-
 export type EventMap = Readonly<Record<string, unknown>>;
+
+/** Type-only event map carried by `rpcType<Events>()` and by edge declarations. */
+export interface EventTypes<Events extends EventMap> {
+  /** Type-only: never present at runtime. */
+  readonly "~types"?: { readonly events: Events };
+}
 
 export interface EdgeDeclaration<
   Edge extends string,
   Methods extends Readonly<Record<string, AnyMethod>>,
   Events extends EventMap,
-> {
+> extends EventTypes<Events> {
   readonly kind: "rpc-edge";
   readonly edge: Edge;
   readonly methods: Methods;
   readonly hasEvents: boolean;
-  /** Phantom: never present at runtime. */
-  readonly [eventsType]?: Events;
 }
 
 export type AnyEdge = EdgeDeclaration<

@@ -11,7 +11,7 @@ import {
 import type { AnyEdge, EventMap } from "@/declaration";
 import { EdgeCallFailure } from "@/edge-call-failure";
 import { EdgeTrustPolicyMissingError } from "@/edge-trust-policy-missing-error";
-import type { ArgsOf, EventsOf, MethodsOf, ReplyOf } from "@/edge-types";
+import type { ArgsOf, EventsOf, ReplyOf } from "@/edge-types";
 import { failed, messageOf } from "@/envelope";
 import type { Envelope } from "@/envelope";
 import { rpcObject } from "@/schema";
@@ -45,9 +45,9 @@ export interface ServeOptions<E extends AnyEdge, Sender> {
   readonly transport: ServerTransport<Sender>;
   readonly trust: Readonly<Record<string, TrustPolicy<Sender>>>;
   readonly handlers: {
-    readonly [K in keyof MethodsOf<E>]: Handler<
-      ArgsOf<MethodsOf<E>[K]>,
-      ReplyOf<MethodsOf<E>[K]>,
+    readonly [K in keyof E["methods"]]: Handler<
+      ArgsOf<E["methods"][K]>,
+      ReplyOf<E["methods"][K]>,
       Sender
     >;
   };
