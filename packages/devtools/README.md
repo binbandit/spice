@@ -90,7 +90,7 @@ orni-devtools navigate playground overlay:overlay:settings
 orni-devtools watch 'cart*' 'todos'   # NDJSON commit events until interrupted
 ```
 
-Add `--page ID` when several pages are connected, and `--state-dir` when the bridge was started elsewhere.
+Add `--page ID` when several pages are connected, and `--state-dir` when the bridge was started elsewhere. A page leaves the bridge when it unloads or goes into the back/forward cache, and rejoins if it is shown again, so only live pages are listed.
 
 **Security.** Pages connect to `ws://127.0.0.1:<port>/page?token=…` from a localhost origin (or one `allowOrigin` accepts). Agents connect to a unix socket (mode 600) and must send the token first. The discovery file `node_modules/.cache/orni-devtools/agent.json` (mode 600) holds the socket path and token; it is removed when the bridge stops. Each bridge generates a new token.
 

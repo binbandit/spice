@@ -54,6 +54,8 @@ const webSocketChannel = (
   let attempt = 0;
   let closed = false;
   let retry: ReturnType<typeof setTimeout> | null = null;
+  // A page in the back/forward cache is frozen and cannot answer, so it leaves the bridge until it is shown again.
+  let hidden = false;
 
   const deliver = (message: unknown) => {
     for (const listener of listeners) {
@@ -80,9 +82,13 @@ const webSocketChannel = (
       }
     });
     next.addEventListener("close", () => {
+      // A socket closed on hide may report it after the page came back and opened its successor.
+      if (socket !== next) {
+        return;
+      }
       socket = null;
       deliver(unwatch);
-      if (!closed) {
+      if (!(closed || hidden)) {
         retry = setTimeout(
           open,
           retryMs[Math.min(attempt, retryMs.length - 1)]
@@ -91,13 +97,42 @@ const webSocketChannel = (
       }
     });
   };
+  const stopRetrying = () => {
+    if (retry !== null) {
+      clearTimeout(retry);
+      retry = null;
+    }
+  };
+
+  const onHide = () => {
+    hidden = true;
+    stopRetrying();
+    const current = socket;
+    socket = null;
+    deliver(unwatch);
+    current?.close();
+  };
+  const onShow = (event: PageTransitionEvent) => {
+    if (event.persisted && hidden && !closed) {
+      hidden = false;
+      attempt = 0;
+      open();
+    }
+  };
+  const pageEvents = typeof addEventListener === "function";
+  if (pageEvents) {
+    addEventListener("pagehide", onHide);
+    addEventListener("pageshow", onShow);
+  }
   open();
 
   return {
     close: () => {
       closed = true;
-      if (retry !== null) {
-        clearTimeout(retry);
+      stopRetrying();
+      if (pageEvents) {
+        removeEventListener("pagehide", onHide);
+        removeEventListener("pageshow", onShow);
       }
       socket?.close();
       listeners.clear();
