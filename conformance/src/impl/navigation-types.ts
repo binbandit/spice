@@ -230,7 +230,7 @@ export interface TileDrop {
 export interface TilesetReader {
   readonly index: ReadableStore<readonly string[]>;
   readonly focused: ReadableStore<string | null>;
-  readonly row: (tilesetId: string) => ReadableStore<TileLayout | null>;
+  readonly row: (tilesetId: string) => ReadableStore<TileRow | null>;
   readonly settled: () => Promise<unknown>;
 }
 
@@ -312,7 +312,7 @@ export interface OpenOptions {
   readonly key?: string;
   readonly reveal?: "existing";
 }
-export interface NavigationActions {
+export interface NavigationActions extends TilesetActions {
   readonly open: (link: Link, options?: OpenOptions) => Promise<NavOutcome>;
   readonly replace: (link: Link) => Promise<NavOutcome>;
   readonly prepare: (
@@ -334,6 +334,9 @@ export interface NavigationActions {
     slot: string,
     change: { readonly from: string; readonly to: string }
   ) => void;
+}
+/** Tile operations; on the runtime's actions they act on the focused tileset, on `tileset(id)` on that one. */
+export interface TileActions {
   readonly split: (
     direction: "row" | "column",
     options?: {
@@ -355,6 +358,18 @@ export interface NavigationActions {
       readonly history?: HistoryMode;
     }
   ) => void;
+  readonly moveTab: (
+    from: { readonly paneId: string; readonly index: number },
+    toPaneId: string,
+    options?: { readonly index?: number; readonly history?: HistoryMode }
+  ) => void;
+  readonly movePane: (
+    paneId: string,
+    toPaneId: string,
+    side: Side,
+    options?: { readonly history?: HistoryMode }
+  ) => void;
+  readonly swapPanes: (a: string, b: string) => void;
   readonly resizeSplit: (path: readonly (0 | 1)[], ratio: number) => void;
   readonly closePane: (
     paneId: string,
@@ -378,21 +393,53 @@ export interface NavigationActions {
     }
   ) => void;
   readonly pinTab: (paneId: string, index: number) => void;
+  readonly restoreFocus: (position: {
+    readonly pane: string;
+    readonly tab: string | null;
+    readonly index?: number;
+    readonly preview?: string;
+  }) => void;
   readonly setPanes: (
     panes: Panes,
     options?: { readonly focus?: string; readonly history?: HistoryMode }
   ) => void;
+}
+export interface TilesetActions extends TileActions {
+  /** Tile actions scoped to one tileset. */
+  readonly tileset: (tilesetId: string) => TileActions;
+  /** Tile actions scoped to the tileset a slot shows. */
+  readonly tilesetOn: (slot: string) => TileActions;
+  /** Creates a tileset for `tab` laid out as `panes` (opening its route unless `open: false`); null if `tab` cannot be a tab. */
+  readonly createTileset: (
+    tab: Link,
+    panes: Panes,
+    options?: {
+      readonly focus?: string;
+      readonly name?: string;
+      readonly open?: boolean;
+    }
+  ) => string | null;
+  readonly createTilesetAt: (
+    route: Link,
+    tab: Link,
+    options?: {
+      readonly paneId?: string;
+      readonly name?: string;
+      readonly open?: boolean;
+    }
+  ) => boolean;
+  readonly closeTileset: (tilesetId: string) => void;
+  readonly closeTabs: (link: Link) => void;
+  readonly retargetTabs: (
+    from: Link,
+    to: Link,
+    options?: { readonly tilesets?: readonly string[] }
+  ) => void;
   readonly reopenClosedTab: (options?: {
     readonly tilesets?: readonly string[];
   }) => boolean;
-  readonly tileset: () => {
-    readonly tilesetId: string;
-    readonly row: TileRow;
-  } | null;
-  readonly tilesetOn: (
-    slot: string
-  ) => { readonly tilesetId: string; readonly row: TileRow } | null;
 }
+
 export interface EntrypointError {
   readonly entrypointId: string;
   readonly surface: string;
