@@ -1,5 +1,5 @@
 {
-  "name": "@dune/transport-memory",
+  "name": "@orni/transport-memory",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,9 +10,9 @@
     "test:conformance": "cd ../.. && bun test --preload ./packages/transport-memory/src/testing/conformance.ts conformance/src/rpc"
   },
   "dependencies": {
-    "@dune/rpc": "workspace:*"
+    "@orni/rpc": "workspace:*"
   },
   "devDependencies": {
-    "@dune/transport-frames": "workspace:*"
+    "@orni/transport-frames": "workspace:*"
   }
 }

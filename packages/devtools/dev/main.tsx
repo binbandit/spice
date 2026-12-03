@@ -1,6 +1,6 @@
 // A small app with every kind of target: a registry, plain, derived and resource stores, a family, an rpc edge
 // and a navigation app, so each panel page has something real to show.
-import "@dune/devtools/install";
+import "@orni/devtools/install";
 import {
   createDerivedStore,
   createResourceStore,
@@ -9,15 +9,15 @@ import {
   declareStore,
   memberOf,
   storeFamily,
-} from "@dune/core";
-import type { Store, StoreFamily } from "@dune/core";
+} from "@orni/core";
+import type { Store, StoreFamily } from "@orni/core";
 import {
   broadcastChannel,
   connectBridge,
   startCollector,
-} from "@dune/devtools";
-import { mountDevtoolsOverlay } from "@dune/devtools/panel";
-import { StoresProvider, useStoreHandle, useStoreValue } from "@dune/react";
+} from "@orni/devtools";
+import { mountDevtoolsOverlay } from "@orni/devtools/panel";
+import { StoresProvider, useStoreHandle, useStoreValue } from "@orni/react";
 import { createRoot } from "react-dom/client";
 
 interface Todo {
@@ -155,9 +155,9 @@ memberOf(draftStore, 3).set("NDJSON over a unix socket");
 createStore({ message: "Saved" }, { name: "toast" });
 createStore({ message: "Copied" }, { name: "toast" });
 
-// A navigation app and an rpc edge, registered by shape the way @dune/navigation and @dune/rpc would.
+// A navigation app and an rpc edge, registered by shape the way @orni/navigation and @orni/rpc would.
 const route = createStore("/todos", { name: "navigation" });
-const hook: unknown = Reflect.get(globalThis, "__DUNE_DEVTOOLS_HOOK__");
+const hook: unknown = Reflect.get(globalThis, "__ORNI_DEVTOOLS_HOOK__");
 if (
   typeof hook === "object" &&
   hook !== null &&

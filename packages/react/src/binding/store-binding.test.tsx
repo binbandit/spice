@@ -8,8 +8,8 @@ import {
   declareStore,
   memberOf,
   storeFamily,
-} from "@dune/core";
-import type { Settled, Store, StoreFamily } from "@dune/core";
+} from "@orni/core";
+import type { Settled, Store, StoreFamily } from "@orni/core";
 import { act, render, screen } from "@testing-library/react";
 import { Suspense } from "react";
 

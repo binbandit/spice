@@ -7,8 +7,8 @@ import {
   rpcOptional,
   rpcString,
   serveEdge,
-} from "@dune/rpc";
-import type { ServerTransport } from "@dune/rpc";
+} from "@orni/rpc";
+import type { ServerTransport } from "@orni/rpc";
 
 /** The `notes` edge the golden exchanges are written against (see `fixtures/exchanges.json`). */
 export const notes = declareRpcEdge("notes", {

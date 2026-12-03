@@ -17,11 +17,11 @@ const implementations = {
 const isImplementationName = (name: string): name is Implementation["name"] =>
   Object.hasOwn(implementations, name);
 
-/** The implementation under test, from `DUNE_IMPL=original|ours` (default `ours`). */
+/** The implementation under test, from `ORNI_IMPL=original|ours` (default `ours`). */
 export const loadImplementation = (): Promise<Implementation> => {
-  const name = process.env.DUNE_IMPL ?? "ours";
+  const name = process.env.ORNI_IMPL ?? "ours";
   if (!isImplementationName(name)) {
-    throw new Error(`DUNE_IMPL must be "original" or "ours", got "${name}"`);
+    throw new Error(`ORNI_IMPL must be "original" or "ours", got "${name}"`);
   }
   return implementations[name]();
 };

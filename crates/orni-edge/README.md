@@ -1,9 +1,9 @@
-# dune-edge
+# orni-edge
 
-The served side of Dune RPC edges in Rust, independent of any transport. Speaks the same frames, envelopes, failure codes and texts as `@dune/rpc` and `@dune/transport-frames`.
+The served side of Orni RPC edges in Rust, independent of any transport. Speaks the same frames, envelopes, failure codes and texts as `@orni/rpc` and `@orni/transport-frames`.
 
 ```rust
-use dune_edge::{Edge, EdgeError, EdgeServer, Event, Hub, NoArgs, Trust};
+use orni_edge::{Edge, EdgeError, EdgeServer, Event, Hub, NoArgs, Trust};
 
 #[derive(serde::Deserialize)]
 struct Rename { id: String, title: String }
@@ -32,9 +32,9 @@ fn notes(hub: std::sync::Arc<Hub>) -> Edge {
 }
 ```
 
-- **Routing**: `EdgeServer::serve(edge)` routes `dune-rpc:<edge>:m:<method>` and `dune-rpc:<edge>:probe`; `dispatch(sender, id, ch, payload)` always returns a reply frame. A channel nobody serves replies `{ok: false, v: "no handler for <ch>"}`.
-- **Order of checks**, as in `@dune/rpc`: trust (`edge/untrusted-sender` with the denial; arguments never decoded; a panicking policy refuses), then serde decoding (`edge/invalid-args`, `<method>: args<path>: <serde message>`, undeclared fields dropped, `NoArgs` needs an object), then the handler (`EdgeError::fail(code, detail)` keeps its code; any other error is `edge/handler-failed` with the error chain). Each call runs in its own task, so a panicking handler fails only its call.
+- **Routing**: `EdgeServer::serve(edge)` routes `orni-rpc:<edge>:m:<method>` and `orni-rpc:<edge>:probe`; `dispatch(sender, id, ch, payload)` always returns a reply frame. A channel nobody serves replies `{ok: false, v: "no handler for <ch>"}`.
+- **Order of checks**, as in `@orni/rpc`: trust (`edge/untrusted-sender` with the denial; arguments never decoded; a panicking policy refuses), then serde decoding (`edge/invalid-args`, `<method>: args<path>: <serde message>`, undeclared fields dropped, `NoArgs` needs an object), then the handler (`EdgeError::fail(code, detail)` keeps its code; any other error is `edge/handler-failed` with the error chain). Each call runs in its own task, so a panicking handler fails only its call.
 - **Pushes**: event payload types implement `Event` (the type names its channel); `Hub::emit` serializes once and sends to every connected `FrameSink`, dropping sinks whose window is gone. `Hub::send` delivers one reply.
 - **Codec**: `Frame` (serde, tag `k`), `frames_of` (a lone frame or a batch, malformed entries dropped), channel helpers, `miss_detail`.
 
-Transports implement `FrameSink` (ordered per window). `dune-edge-tauri` is the Tauri one.
+Transports implement `FrameSink` (ordered per window). `orni-edge-tauri` is the Tauri one.

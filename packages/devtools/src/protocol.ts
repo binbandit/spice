@@ -1,5 +1,5 @@
 // The panel protocol: what a running app (the collector) and a panel or bridge say to each other.
-import type { CommitKind, MeasureEntry } from "@dune/core";
+import type { CommitKind, MeasureEntry } from "@orni/core";
 
 import type { EncodedValue } from "@/collector/encode";
 

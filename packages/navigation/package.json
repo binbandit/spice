@@ -1,5 +1,5 @@
 {
-  "name": "@dune/navigation",
+  "name": "@orni/navigation",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -8,9 +8,9 @@
     "./vite": "./src/vite/plugin.ts"
   },
   "dependencies": {
-    "@dune/core": "workspace:*",
-    "@dune/react": "workspace:*",
-    "@dune/scheduling": "workspace:*",
+    "@orni/core": "workspace:*",
+    "@orni/react": "workspace:*",
+    "@orni/scheduling": "workspace:*",
     "@standard-schema/spec": "^1.1.0"
   },
   "peerDependencies": {

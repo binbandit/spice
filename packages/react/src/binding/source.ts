@@ -1,9 +1,9 @@
-import { isReadableStore } from "@dune/core";
+import { isReadableStore } from "@orni/core";
 import type {
   ReadableStore,
   StoreDeclaration,
   StoreRegistry,
-} from "@dune/core";
+} from "@orni/core";
 
 import { isObject, isResourceLike } from "@/binding/guards";
 import type { ResourceLike } from "@/binding/guards";

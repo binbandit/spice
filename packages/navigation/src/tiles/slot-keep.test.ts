@@ -1,7 +1,7 @@
 // Keep-alive: a tile that was shown and is now hidden stays mounted; one that leaves, or was never shown, does not.
 import { expect, test } from "bun:test";
 
-import { realClock } from "@dune/scheduling";
+import { realClock } from "@orni/scheduling";
 
 import { SlotKeep } from "@/tiles/slot-keep";
 

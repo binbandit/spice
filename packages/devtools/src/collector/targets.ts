@@ -1,6 +1,6 @@
-// What the hook can receive. Core targets are typed by `@dune/core`; the rest are matched by shape, so packages
+// What the hook can receive. Core targets are typed by `@orni/core`; the rest are matched by shape, so packages
 // that register them (rpc edges, navigation apps) need no dependency on devtools, and an unknown kind is ignored.
-import type { DevtoolsTarget } from "@dune/core";
+import type { DevtoolsTarget } from "@orni/core";
 
 export interface RpcEdgeTarget {
   readonly kind: "rpc-edge";

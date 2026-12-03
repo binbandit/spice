@@ -1,4 +1,4 @@
-import type { ClientTransport } from "@dune/rpc";
+import type { ClientTransport } from "@orni/rpc";
 
 import { framesOf } from "@/frame";
 import type { CallFrame } from "@/frame";

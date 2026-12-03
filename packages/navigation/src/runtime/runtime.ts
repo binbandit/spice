@@ -1,5 +1,5 @@
-import { createStore, realClock } from "@dune/core";
-import type { Clock, ReadableStore } from "@dune/core";
+import { createStore, realClock } from "@orni/core";
+import type { Clock, ReadableStore } from "@orni/core";
 
 import { isOpenable } from "@/availability";
 import type { Catalog } from "@/catalog/catalog";

@@ -17,9 +17,15 @@ type ChunkNavigation =
   | "locationText"
   | "parseLocation"
   | "CatalogValidationError";
+// The original names its namespace component and app factory after Dune; our contract says Orni.
+interface OriginalNamed {
+  readonly Dune: NavigationApi["Orni"];
+  readonly createDuneApp: NavigationApi["createOrniApp"];
+}
 type Namespace = ReactApi &
   Pick<CoreApi, "contentEquals"> &
-  Omit<NavigationApi, ChunkNavigation>;
+  Omit<NavigationApi, ChunkNavigation | "Orni" | "createOrniApp"> &
+  OriginalNamed;
 type OracleChunk = Pick<
   CoreApi,
   | "createStore"
@@ -158,7 +164,9 @@ export const loadOriginal = async (): Promise<Implementation> => {
     brand: {
       devtoolsHook: "__DUNE_DEVTOOLS_HOOK__",
       edgeFramePrefix: "dune-edge",
+      name: "Dune",
       rpcPrefix: "dune-rpc",
+      schemaVendor: "dune",
       viewTransitionPrefix: "dune",
     },
     core: {
@@ -189,7 +197,7 @@ export const loadOriginal = async (): Promise<Implementation> => {
     name: "original",
     navigation: {
       CatalogValidationError: chunk.CatalogValidationError,
-      Dune: namespace.Dune,
+      Orni: namespace.Dune,
       EntrypointBoundary: namespace.EntrypointBoundary,
       HISTORY_CODEC_VERSION: namespace.HISTORY_CODEC_VERSION,
       HomeAndIndexError: namespace.HomeAndIndexError,
@@ -200,7 +208,7 @@ export const loadOriginal = async (): Promise<Implementation> => {
       TILESET_CODEC_VERSION: namespace.TILESET_CODEC_VERSION,
       available: namespace.available,
       buildCatalogFromModules: namespace.buildCatalogFromModules,
-      createDuneApp: namespace.createDuneApp,
+      createOrniApp: namespace.createDuneApp,
       createNavigationRuntime: namespace.createNavigationRuntime,
       declareSurfaces: namespace.declareSurfaces,
       decodeHistory: namespace.decodeHistory,

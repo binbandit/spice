@@ -17,7 +17,7 @@ export type ParamCheck =
 
 /**
  * A query parameter of a route: a Standard Schema over strings with a path-aware `check` (the same shape as the
- * `@dune/rpc` validators, so either can declare a route).
+ * `@orni/rpc` validators, so either can declare a route).
  */
 export interface RouteParam extends StandardSchemaV1<unknown, string> {
   readonly expects: string;

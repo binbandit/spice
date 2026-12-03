@@ -1,4 +1,4 @@
-export { VIEW_TRANSITION_PREFIX } from "@/brand";
+export { PRODUCT, VIEW_TRANSITION_PREFIX } from "@/brand";
 export {
   available,
   evaluateEntrypointAvailability,
@@ -115,8 +115,8 @@ export type {
   TilesetActions,
   TilesetReader,
 } from "@/tiles/types";
-export { createDuneApp } from "@/app";
-export type { DuneApp, DuneAppOptions } from "@/app";
+export { createOrniApp } from "@/app";
+export type { OrniApp, OrniAppOptions } from "@/app";
 export { EntrypointBoundary } from "@/react/entrypoint-boundary";
 export type { EntrypointBoundaryProps } from "@/react/entrypoint-boundary";
 export { HomeAndIndexError } from "@/react/home-and-index-error";
@@ -140,5 +140,5 @@ export type {
   PaneTransitionClasses,
 } from "@/react/pane-transition";
 export type { ErrorViewProps, LayoutProps, ViewProps } from "@/react/props";
-export { Dune, workspaceIsHome } from "@/react/root";
+export { Orni, workspaceIsHome } from "@/react/root";
 export type { SlotTransition } from "@/react/root";

@@ -3,7 +3,7 @@ use serde_json::Value;
 
 use crate::brand::CHANNEL_PREFIX as PREFIX;
 
-/// One message on a link, in molten's port shapes (`@dune/transport-frames` reads and writes the same).
+/// One message on a link, in molten's port shapes (`@orni/transport-frames` reads and writes the same).
 ///
 /// A `reply` with `ok: true` carries the edge's envelope in `v`. A reply with `ok: false` means the call
 /// never reached a handler (nobody serves the channel) and `v` is an error string; clients reject with it
@@ -15,7 +15,7 @@ pub enum Frame {
     Call {
         /// Chosen by the client, unique among its calls in flight.
         id: u64,
-        /// `dune-rpc:<edge>:m:<method>` or `dune-rpc:<edge>:probe`.
+        /// `orni-rpc:<edge>:m:<method>` or `orni-rpc:<edge>:probe`.
         ch: String,
         /// The arguments. JSON links drop an undefined payload, so a missing `p` reads as null.
         #[serde(default)]
@@ -31,7 +31,7 @@ pub enum Frame {
         #[serde(default)]
         v: Value,
     },
-    /// A broadcast on `dune-rpc:<edge>:e:<event>`.
+    /// A broadcast on `orni-rpc:<edge>:e:<event>`.
     Event {
         /// The event channel.
         ch: String,
@@ -43,7 +43,7 @@ pub enum Frame {
 
 /// The frames in one received message, lone or batched (a JSON array), without the malformed ones.
 ///
-/// Matches `framesOf` in `@dune/transport-frames`: a bad entry is dropped, the rest of its batch is kept.
+/// Matches `framesOf` in `@orni/transport-frames`: a bad entry is dropped, the rest of its batch is kept.
 pub fn frames_of(message: Value) -> Vec<Frame> {
     match message {
         Value::Array(entries) => entries
@@ -54,17 +54,17 @@ pub fn frames_of(message: Value) -> Vec<Frame> {
     }
 }
 
-/// `dune-rpc:<edge>:m:<method>`.
+/// `orni-rpc:<edge>:m:<method>`.
 pub fn method_channel(edge: &str, method: &str) -> String {
     format!("{PREFIX}{edge}:m:{method}")
 }
 
-/// `dune-rpc:<edge>:e:<event>`.
+/// `orni-rpc:<edge>:e:<event>`.
 pub fn event_channel(edge: &str, event: &str) -> String {
     format!("{PREFIX}{edge}:e:{event}")
 }
 
-/// `dune-rpc:<edge>:probe`.
+/// `orni-rpc:<edge>:probe`.
 pub fn probe_channel(edge: &str) -> String {
     format!("{PREFIX}{edge}:probe")
 }
@@ -80,7 +80,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn channels_follow_the_dune_grammar() {
+    fn channels_follow_the_orni_grammar() {
         assert_eq!(
             method_channel("project", "watch"),
             format!("{PREFIX}project:m:watch")

@@ -10,7 +10,7 @@ import {
   rpcString,
   rpcType,
   serveEdge,
-} from "@dune/rpc";
+} from "@orni/rpc";
 
 import { createFrameClient } from "@/client";
 import { missDetail } from "@/frame";

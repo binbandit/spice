@@ -1,4 +1,4 @@
-import type { ClientTransport, Envelope, ServerTransport } from "@dune/rpc";
+import type { ClientTransport, Envelope, ServerTransport } from "@orni/rpc";
 
 export interface MemoryTransportOptions {
   /**

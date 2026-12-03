@@ -1,8 +1,8 @@
-//! The golden fixtures shared with `@dune/transport-frames`: the same frames must read the same way, and the
+//! The golden fixtures shared with `@orni/transport-frames`: the same frames must read the same way, and the
 //! same calls must get the same replies, in both languages.
 
 use anyhow::anyhow;
-use dune_edge::{Edge, EdgeError, EdgeServer, Frame, NoArgs, SenderId, Trust, frames_of};
+use orni_edge::{Edge, EdgeError, EdgeServer, Frame, NoArgs, SenderId, Trust, frames_of};
 use serde::Deserialize;
 use serde_json::{Value, json};
 

@@ -92,7 +92,7 @@ const cardFileMistake = (path: string, file: string): string | null => {
 };
 
 /**
- * Files that look like they were meant to be Dune files but are named or placed so discovery would miss them:
+ * Files that look like they were meant to be Orni files but are named or placed so discovery would miss them:
  * an entrypoint under an undeclared slot, a reserved view file without its entrypoint, near-miss names.
  */
 export const nearMissProblem = (

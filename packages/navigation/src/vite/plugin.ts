@@ -8,13 +8,13 @@ const RESOLVED = `\0${CATALOG_MODULE}`;
 const EAGER_FILES = ["entrypoint.ts", "card.ts", "loading.tsx", "error.tsx"];
 const LAZY_FILES = ["view.tsx", "layout.tsx"];
 
-export interface DunePluginOptions {
+export interface OrniPluginOptions {
   /** The folder discovery searches, from the Vite root (default `/src`). */
   readonly root?: string;
 }
 
 /** The part of Vite's plugin interface this plugin uses; Vite takes it as is, so the package needs no Vite. */
-export interface DunePlugin {
+export interface OrniPlugin {
   readonly name: string;
   readonly enforce: "pre";
   readonly resolveId: (id: string) => string | null;
@@ -40,9 +40,9 @@ const trimmed = (root: string): string => {
 
 /**
  * Catalog discovery for Vite: the `modules` export of the `CATALOG_MODULE` module holds the records of every
- * entrypoint and transcript card under `root`, ready for `createDuneApp(modules, ...)`.
+ * entrypoint and transcript card under `root`, ready for `createOrniApp(modules, ...)`.
  */
-export const dune = (options: DunePluginOptions = {}): DunePlugin => {
+export const orni = (options: OrniPluginOptions = {}): OrniPlugin => {
   const root = trimmed(options.root ?? "/src");
   return {
     enforce: "pre",

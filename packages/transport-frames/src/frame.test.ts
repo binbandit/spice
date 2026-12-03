@@ -1,4 +1,4 @@
-// The frame codec against the golden fixtures the Rust crate (`crates/dune-edge`) also reads.
+// The frame codec against the golden fixtures the Rust crate (`crates/orni-edge`) also reads.
 import { describe, expect, test } from "bun:test";
 
 import { framesOf, messageOf, parseFrame } from "@/frame";

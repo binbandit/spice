@@ -1,5 +1,5 @@
-import type { ReadableStore } from "@dune/core";
-import { isStoreDeclaration } from "@dune/core";
+import type { ReadableStore } from "@orni/core";
+import { isStoreDeclaration } from "@orni/core";
 import {
   use,
   useContext,

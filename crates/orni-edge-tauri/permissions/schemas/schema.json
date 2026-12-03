@@ -319,10 +319,10 @@
           "markdownDescription": "Denies the post command without any pre-configured scope."
         },
         {
-          "description": "Lets a webview connect its channel to the core and post call frames: everything `@dune/transport-tauri` needs.\n#### This default permission set includes:\n\n- `allow-connect`\n- `allow-post`",
+          "description": "Lets a webview connect its channel to the core and post call frames: everything `@orni/transport-tauri` needs.\n#### This default permission set includes:\n\n- `allow-connect`\n- `allow-post`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "Lets a webview connect its channel to the core and post call frames: everything `@dune/transport-tauri` needs.\n#### This default permission set includes:\n\n- `allow-connect`\n- `allow-post`"
+          "markdownDescription": "Lets a webview connect its channel to the core and post call frames: everything `@orni/transport-tauri` needs.\n#### This default permission set includes:\n\n- `allow-connect`\n- `allow-post`"
         }
       ]
     }

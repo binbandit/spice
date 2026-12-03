@@ -1,5 +1,5 @@
 {
-  "name": "@dune/core",
+  "name": "@orni/core",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,6 +7,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@dune/scheduling": "workspace:*"
+    "@orni/scheduling": "workspace:*"
   }
 }

@@ -4,8 +4,8 @@ import {
   rpcNumber,
   rpcType,
   serveEdge,
-} from "@dune/rpc";
-import type { ServerTransport } from "@dune/rpc";
+} from "@orni/rpc";
+import type { ServerTransport } from "@orni/rpc";
 
 /** A small edge for worker tests and the batching benchmark. */
 export const feed = declareRpcEdge("feed", {

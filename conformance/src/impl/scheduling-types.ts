@@ -1,5 +1,5 @@
 // Scheduling contract: Dune's named policies (spec 4.2 `scheduling/boundary.ts`; original
-// `dune/scheduling/src/internal/{abort,clock,policies,serial-policy}.ts`). Only `createTaskBoundaryPolicy` and
+// `orni/scheduling/src/internal/{abort,clock,policies,serial-policy}.ts`). Only `createTaskBoundaryPolicy` and
 // `realClock` ship under their own names; the other names here are proposed.
 import type { Clock } from "@/impl/types";
 

@@ -1,4 +1,4 @@
-import type { Unsubscribe } from "@dune/rpc";
+import type { Unsubscribe } from "@orni/rpc";
 
 import type { Frame, Message } from "@/frame";
 import { messageOf } from "@/frame";

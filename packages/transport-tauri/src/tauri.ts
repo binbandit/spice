@@ -1,5 +1,5 @@
-import { createFrameClient } from "@dune/transport-frames";
-import type { Batching, FrameClient, FrameLink } from "@dune/transport-frames";
+import { createFrameClient } from "@orni/transport-frames";
+import type { Batching, FrameClient, FrameLink } from "@orni/transport-frames";
 import { Channel, invoke } from "@tauri-apps/api/core";
 
 import { DEFAULT_PLUGIN } from "@/brand";
@@ -16,13 +16,13 @@ export interface TauriIpc {
 export interface TauriTransportOptions {
   /** Calls made in one task share one `post` by default (`"microtask"`). */
   readonly batching?: Batching;
-  /** The Rust plugin's name: `dune-edge-tauri` registers `"dune"` (the default). */
+  /** The Rust plugin's name: `orni-edge-tauri` registers `"orni"` (the default). */
   readonly plugin?: string;
   readonly ipc?: TauriIpc;
 }
 
 /**
- * Connects this webview to edges served by the Rust core (`dune-edge-tauri`). The webview hands the core one
+ * Connects this webview to edges served by the Rust core (`orni-edge-tauri`). The webview hands the core one
  * `Channel`; calls go out through `plugin:<plugin>|post`, and replies and events come back on that channel,
  * in order, so a `watch` reply always lands before the pushes after it.
  */

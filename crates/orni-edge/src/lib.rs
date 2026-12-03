@@ -1,12 +1,12 @@
-//! The served side of Dune RPC edges, independent of any transport.
+//! The served side of Orni RPC edges, independent of any transport.
 //!
 //! A transport hands each call frame to [`EdgeServer::dispatch`] and delivers the reply frame back to the
 //! sender's [`FrameSink`]; pushes go out through [`Hub::emit`]. Channels, frames, envelopes, failure codes
-//! and texts match `@dune/rpc` and `@dune/transport-frames`, and the golden fixtures in
-//! `packages/transport-frames/fixtures` are tested on both sides. `dune-edge-tauri` is the Tauri transport.
+//! and texts match `@orni/rpc` and `@orni/transport-frames`, and the golden fixtures in
+//! `packages/transport-frames/fixtures` are tested on both sides. `orni-edge-tauri` is the Tauri transport.
 //!
 //! ```
-//! use dune_edge::{Edge, EdgeError, EdgeServer, NoArgs, SenderId, Trust};
+//! use orni_edge::{Edge, EdgeError, EdgeServer, NoArgs, SenderId, Trust};
 //!
 //! # async fn demo() -> anyhow::Result<()> {
 //! let mut server = EdgeServer::new();
@@ -15,7 +15,7 @@
 //!         .method("count", |_: NoArgs, _call| async { Ok::<_, EdgeError>(3) }),
 //! )?;
 //! let reply = server
-//!     .dispatch(&SenderId::new("main"), 1, &dune_edge::method_channel("notes", "count"), serde_json::json!({}))
+//!     .dispatch(&SenderId::new("main"), 1, &orni_edge::method_channel("notes", "count"), serde_json::json!({}))
 //!     .await;
 //! # Ok(())
 //! # }

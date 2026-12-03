@@ -1,5 +1,5 @@
 // A transport-agnostic, bidirectional message pipe between a collector and a panel or bridge.
-import type { Unsubscribe } from "@dune/core";
+import type { Unsubscribe } from "@orni/core";
 
 /**
  * Sends `Out` and receives whatever arrives. Inbound messages are `unknown`: the receiver validates them, since

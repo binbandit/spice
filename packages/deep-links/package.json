@@ -1,5 +1,5 @@
 {
-  "name": "@dune/deep-links",
+  "name": "@orni/deep-links",
   "version": "0.0.0",
   "private": true,
   "type": "module",

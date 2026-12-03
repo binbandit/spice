@@ -1,4 +1,4 @@
-import type { StoreDeclaration, StoreRegistry } from "@dune/core";
+import type { StoreDeclaration, StoreRegistry } from "@orni/core";
 import { useContext } from "react";
 import type { ReactNode } from "react";
 

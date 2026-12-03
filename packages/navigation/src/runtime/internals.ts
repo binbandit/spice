@@ -1,4 +1,4 @@
-import type { Clock } from "@dune/core";
+import type { Clock } from "@orni/core";
 
 import type { ReportEntrypointError } from "@/runtime/errors";
 import type { LeaveGuards } from "@/runtime/guards";

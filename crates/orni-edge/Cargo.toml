@@ -1,6 +1,6 @@
 [package]
-name = "dune-edge"
-description = "The served side of Dune RPC edges, independent of any transport."
+name = "orni-edge"
+description = "The served side of Orni RPC edges, independent of any transport."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

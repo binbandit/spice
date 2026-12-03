@@ -1,5 +1,5 @@
 {
-  "name": "@dune/transport-frames",
+  "name": "@orni/transport-frames",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,6 +9,6 @@
     "./fixtures/*": "./fixtures/*"
   },
   "dependencies": {
-    "@dune/rpc": "workspace:*"
+    "@orni/rpc": "workspace:*"
   }
 }

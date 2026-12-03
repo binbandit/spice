@@ -1,28 +1,28 @@
-//! Serves Dune RPC edges to Tauri webviews.
+//! Serves Orni RPC edges to Tauri webviews.
 //!
-//! Each webview connects once (`plugin:dune|connect`) with a `Channel`; calls arrive through
-//! `plugin:dune|post`, a batch of call frames per invoke; replies and events go back on that one channel, in
+//! Each webview connects once (`plugin:orni|connect`) with a `Channel`; calls arrive through
+//! `plugin:orni|post`, a batch of call frames per invoke; replies and events go back on that one channel, in
 //! order, so a `watch` reply always lands before the pushes after it. Queued frames are batched into one
-//! channel message. The webview side is `@dune/transport-tauri`.
+//! channel message. The webview side is `@orni/transport-tauri`.
 //!
 //! ```
-//! use dune_edge::{Edge, EdgeError, EdgeServer, NoArgs, Trust};
+//! use orni_edge::{Edge, EdgeError, EdgeServer, NoArgs, Trust};
 //! use tauri::{Runtime, plugin::TauriPlugin};
 //!
 //! /// Register with `tauri::Builder::default().plugin(edges())`.
 //! fn edges<R: Runtime>() -> TauriPlugin<R> {
-//!     dune_edge_tauri::init(|_app, _hub| {
+//!     orni_edge_tauri::init(|_app, _hub| {
 //!         let mut server = EdgeServer::new();
 //!         server.serve(
 //!             Edge::new("notes", Trust::open("only this app's windows reach the core"))
 //!                 .method("count", |_: NoArgs, _call| async { Ok::<_, EdgeError>(3) }),
 //!         )?;
-//!         Ok::<_, dune_edge::ServeError>(server)
+//!         Ok::<_, orni_edge::ServeError>(server)
 //!     })
 //! }
 //! ```
 //!
-//! The app's capability must grant `dune:default` to the webviews that may call edges. Leave it off webviews
+//! The app's capability must grant `orni:default` to the webviews that may call edges. Leave it off webviews
 //! that show untrusted content, such as a browser tab.
 
 pub mod brand;
@@ -30,7 +30,7 @@ mod sink;
 
 use std::sync::Arc;
 
-use dune_edge::{EdgeServer, Frame, Hub, SenderId};
+use orni_edge::{EdgeServer, Frame, Hub, SenderId};
 use serde::{Serialize, Serializer};
 use tauri::{
     AppHandle, Manager, RunEvent, Runtime, State, Webview, WindowEvent,
@@ -41,12 +41,12 @@ use tauri::{
 use crate::sink::ChannelSink;
 
 /// The plugin's state: the server answering calls and the hub reaching every connected webview.
-pub struct Dune {
+pub struct Orni {
     server: Arc<EdgeServer>,
     hub: Arc<Hub>,
 }
 
-impl Dune {
+impl Orni {
     /// Where events go: `hub.emit(&event)` reaches every connected webview.
     pub fn hub(&self) -> &Arc<Hub> {
         &self.hub
@@ -59,14 +59,14 @@ impl Dune {
 }
 
 /// Reaches the plugin's state from an app, window or webview handle.
-pub trait DuneExt<R: Runtime> {
+pub trait OrniExt<R: Runtime> {
     /// The plugin's state, once its setup has run.
-    fn dune(&self) -> Option<&Dune>;
+    fn orni(&self) -> Option<&Orni>;
 }
 
-impl<R: Runtime, M: Manager<R>> DuneExt<R> for M {
-    fn dune(&self) -> Option<&Dune> {
-        self.try_state::<Dune>().map(|state| state.inner())
+impl<R: Runtime, M: Manager<R>> OrniExt<R> for M {
+    fn orni(&self) -> Option<&Orni> {
+        self.try_state::<Orni>().map(|state| state.inner())
     }
 }
 
@@ -98,7 +98,7 @@ where
         .setup(move |app, _api| {
             let hub = Arc::new(Hub::default());
             let server = build(app, Arc::clone(&hub)).map_err(Into::into)?;
-            app.manage(Dune {
+            app.manage(Orni {
                 server: Arc::new(server),
                 hub,
             });
@@ -110,9 +110,9 @@ where
                 event: WindowEvent::Destroyed,
                 ..
             } = event
-                && let Some(dune) = app.dune()
+                && let Some(orni) = app.orni()
             {
-                dune.hub.disconnect(&SenderId::new(label.as_str()));
+                orni.hub.disconnect(&SenderId::new(label.as_str()));
             }
         })
         .build()
@@ -127,9 +127,9 @@ fn sender<R: Runtime>(webview: &Webview<R>) -> SenderId {
 async fn connect<R: Runtime>(
     webview: Webview<R>,
     port: Channel<InvokeResponseBody>,
-    dune: State<'_, Dune>,
+    orni: State<'_, Orni>,
 ) -> Result<(), Error> {
-    dune.hub
+    orni.hub
         .connect(sender(&webview), Arc::new(ChannelSink::spawn(port)));
     Ok(())
 }
@@ -140,7 +140,7 @@ async fn connect<R: Runtime>(
 async fn post<R: Runtime>(
     webview: Webview<R>,
     frames: Vec<Frame>,
-    dune: State<'_, Dune>,
+    orni: State<'_, Orni>,
 ) -> Result<(), Error> {
     if !frames
         .iter()
@@ -154,8 +154,8 @@ async fn post<R: Runtime>(
             continue;
         };
         let sender = sender.clone();
-        let server = Arc::clone(&dune.server);
-        let hub = Arc::clone(&dune.hub);
+        let server = Arc::clone(&orni.server);
+        let hub = Arc::clone(&orni.hub);
         tauri::async_runtime::spawn(async move {
             let reply = server.dispatch(&sender, id, &ch, p).await;
             // Only fails when the webview is gone, and then nobody is waiting for the reply.

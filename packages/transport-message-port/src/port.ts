@@ -1,11 +1,11 @@
-import type { ServerTransport, Unsubscribe } from "@dune/rpc";
-import { createFrameClient, createFrameServer } from "@dune/transport-frames";
+import type { ServerTransport, Unsubscribe } from "@orni/rpc";
+import { createFrameClient, createFrameServer } from "@orni/transport-frames";
 import type {
   FrameClient,
   FrameClientOptions,
   FrameLink,
   FrameServerOptions,
-} from "@dune/transport-frames";
+} from "@orni/transport-frames";
 
 interface PortMessage {
   readonly data: unknown;

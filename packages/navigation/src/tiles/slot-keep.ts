@@ -1,6 +1,6 @@
-import { createStore } from "@dune/core";
-import type { Store } from "@dune/core";
-import type { Clock, Disposable } from "@dune/scheduling";
+import { createStore } from "@orni/core";
+import type { Store } from "@orni/core";
+import type { Clock, Disposable } from "@orni/scheduling";
 
 import type { KeepPolicy } from "@/catalog/surfaces";
 

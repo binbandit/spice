@@ -1,5 +1,5 @@
 // Deep links: declaration, the strict URL grammar, canonical URLs and the main-process intake
-// (spec 4.7.1 @dune/deep-links, 4.7.3 tests 38-40, research/01b-dune-navigation.md 2.13).
+// (spec 4.7.1 @orni/deep-links, 4.7.3 tests 38-40, research/01b-dune-navigation.md 2.13).
 
 import { describe, expect, test } from "bun:test";
 
@@ -34,7 +34,7 @@ const surface = declareDeepLinkSurface({
     }),
     ping: deepLinkRoute("/v2/ping", {}),
   },
-  schemes: ["dune-app", "dune-app-dev"],
+  schemes: ["orni-app", "orni-app-dev"],
 });
 
 const rejection = (raw: unknown) => {
@@ -55,17 +55,17 @@ const declarationError = (run: () => unknown): string => {
 
 describe("parsing", () => {
   test("a valid link parses to { version, route, ...params } and a canonical URL", () => {
-    expect(surface.parse("DUNE-APP-DEV://app/v1/open?tab=chat&id=a1")).toEqual({
+    expect(surface.parse("ORNI-APP-DEV://app/v1/open?tab=chat&id=a1")).toEqual({
       ok: true,
       parsed: {
-        canonicalUrl: "dune-app://app/v1/open?id=a1&tab=chat",
+        canonicalUrl: "orni-app://app/v1/open?id=a1&tab=chat",
         link: { id: "a1", route: "open", tab: "chat", version: 1 },
       },
     });
-    expect(surface.parse("dune-app://app/v2/ping")).toEqual({
+    expect(surface.parse("orni-app://app/v2/ping")).toEqual({
       ok: true,
       parsed: {
-        canonicalUrl: "dune-app://app/v2/ping",
+        canonicalUrl: "orni-app://app/v2/ping",
         link: { route: "ping", version: 2 },
       },
     });
@@ -75,24 +75,24 @@ describe("parsing", () => {
     const cases: [unknown, DeepLinkRejection][] = [
       [42, "not-a-string"],
       ["", "empty"],
-      [`dune-app://app/v1/open?id=${"a".repeat(600)}`, "over-length"],
-      ["dune-app://app/v1/open?id=a b", "non-printable"],
-      ["dune-app://app/v1/open?id=a#x", "fragment"],
-      ["dune-app://app\\v1/open?id=a", "backslash"],
-      ["dune-app://app/v1/open?id=a%zz", "percent-encoding"],
-      ["dune-app://app/v1/op%65n?id=a", "path-encoding"],
-      ["dune-app://app/v1/../open?id=a", "dot-segment"],
+      [`orni-app://app/v1/open?id=${"a".repeat(600)}`, "over-length"],
+      ["orni-app://app/v1/open?id=a b", "non-printable"],
+      ["orni-app://app/v1/open?id=a#x", "fragment"],
+      ["orni-app://app\\v1/open?id=a", "backslash"],
+      ["orni-app://app/v1/open?id=a%zz", "percent-encoding"],
+      ["orni-app://app/v1/op%65n?id=a", "path-encoding"],
+      ["orni-app://app/v1/../open?id=a", "dot-segment"],
       ["https://app/v1/open?id=a", "scheme"],
-      ["dune-app://user@app/v1/open?id=a", "userinfo"],
-      ["dune-app://app:8080/v1/open?id=a", "port"],
-      ["dune-app://other/v1/open?id=a", "authority"],
-      ["dune-app://app/v1/close?id=a", "path"],
-      ["dune-app://app/v1/open?id=a&extra=1", "query-key"],
-      ["dune-app://app/v1/open?id=a&id=b", "query-duplicate"],
-      ["dune-app://app/v1/open?id=", "query-value"],
-      ["dune-app://app/v1/open?id=a&note=%07", "query-value"],
-      ["dune-app://app/v1/open?id=A", "param-invalid"],
-      ["dune-app://app/v1/open?tab=chat", "query-missing"],
+      ["orni-app://user@app/v1/open?id=a", "userinfo"],
+      ["orni-app://app:8080/v1/open?id=a", "port"],
+      ["orni-app://other/v1/open?id=a", "authority"],
+      ["orni-app://app/v1/close?id=a", "path"],
+      ["orni-app://app/v1/open?id=a&extra=1", "query-key"],
+      ["orni-app://app/v1/open?id=a&id=b", "query-duplicate"],
+      ["orni-app://app/v1/open?id=", "query-value"],
+      ["orni-app://app/v1/open?id=a&note=%07", "query-value"],
+      ["orni-app://app/v1/open?id=A", "param-invalid"],
+      ["orni-app://app/v1/open?tab=chat", "query-missing"],
     ];
     expect(cases.map(([raw]) => rejection(raw))).toEqual(
       cases.map(([, reason]) => reason)
@@ -100,12 +100,12 @@ describe("parsing", () => {
   });
 
   test("line breaks are accepted only by params declared with lineBreaks", () => {
-    expect(rejection("dune-app://app/v1/open?id=a&note=one%0Atwo")).toBe("ok");
-    expect(rejection("dune-app://app/v1/open?id=a%0A")).toBe("query-value");
+    expect(rejection("orni-app://app/v1/open?id=a&note=one%0Atwo")).toBe("ok");
+    expect(rejection("orni-app://app/v1/open?id=a%0A")).toBe("query-value");
   });
 
   test("a lone surrogate cannot arrive through a URL: invalid UTF-8 decodes to U+FFFD", () => {
-    expect(rejection("dune-app://app/v1/open?id=a&note=%ED%A0%80")).toBe("ok");
+    expect(rejection("orni-app://app/v1/open?id=a&note=%ED%A0%80")).toBe("ok");
     expect(
       surface.isDeepLink({ id: "a", note: "\uD800", route: "open", version: 1 })
     ).toBe(false);
@@ -115,7 +115,7 @@ describe("parsing", () => {
   });
 
   test("isDeepLink accepts exactly the values parse produces", () => {
-    const parsed = surface.parse("dune-app://app/v1/open?id=a1");
+    const parsed = surface.parse("orni-app://app/v1/open?id=a1");
     expect(parsed.ok && surface.isDeepLink(parsed.parsed.link)).toBe(true);
     expect(surface.isDeepLink({ id: "a1", route: "open", version: 2 })).toBe(
       false
@@ -134,7 +134,7 @@ describe("building", () => {
       tab: "files",
       id: "z9",
     });
-    expect(url).toBe("dune-app://app/v1/open?id=z9&note=hi%20there&tab=files");
+    expect(url).toBe("orni-app://app/v1/open?id=z9&note=hi%20there&tab=files");
     const reparsed = surface.parse(url);
     expect(reparsed.ok && reparsed.parsed.canonicalUrl).toBe(url);
   });
@@ -197,7 +197,7 @@ describe("declarations", () => {
       authority: "app",
       maxUrlLength: 100,
       routes: { x: route },
-      schemes: ["dune"],
+      schemes: ["orni"],
     };
     expect(
       declarationError(() =>
@@ -209,7 +209,7 @@ describe("declarations", () => {
     ).toBe("schemes must name at least one scheme");
     expect(
       declarationError(() =>
-        declareDeepLinkSurface({ ...base, schemes: ["dune", "dune"] })
+        declareDeepLinkSurface({ ...base, schemes: ["orni", "orni"] })
       )
     ).toBe("schemes must be distinct");
     expect(
@@ -261,7 +261,7 @@ const intakeHarness = () => {
   });
   return { clock, dispatched, intake, log };
 };
-const link = (index: number) => `dune-app://app/v1/open?id=n${index}`;
+const link = (index: number) => `orni-app://app/v1/open?id=n${index}`;
 
 describe("intake", () => {
   test("40. links queued before the renderer is ready dispatch in order once it is", () => {
@@ -329,7 +329,7 @@ describe("intake", () => {
   test("a rejected link reports its parse reason and is not dispatched", () => {
     const { dispatched, intake, log } = intakeHarness();
     intake.markRendererReady();
-    expect(intake.handleCandidate("dune-app://other/v1/open?id=a", "url")).toBe(
+    expect(intake.handleCandidate("orni-app://other/v1/open?id=a", "url")).toBe(
       false
     );
     expect(log).toEqual(["rejected:authority"]);
@@ -341,12 +341,12 @@ describe("intake", () => {
     intake.markRendererReady();
     expect(
       intake.handleArgv(
-        ["/usr/bin/app", "--flag", "DUNE-APP://app/v1/open?id=x1", "other://y"],
+        ["/usr/bin/app", "--flag", "ORNI-APP://app/v1/open?id=x1", "other://y"],
         "argv"
       )
     ).toBe(true);
     expect(dispatched.map((parsed) => parsed.canonicalUrl)).toEqual([
-      "dune-app://app/v1/open?id=x1",
+      "orni-app://app/v1/open?id=x1",
     ]);
     expect(log.filter((entry) => entry.startsWith("rejected"))).toEqual([]);
   });

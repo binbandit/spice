@@ -1,5 +1,5 @@
 // Every brand string this package writes derives from `BRAND`, so renaming the library is a one-line change.
-export const BRAND = "dune";
+export const BRAND = "orni";
 
 /** View-transition types read `<brand>:open`, `<brand>:back`, `<brand>:workspace-only`... */
 export const VIEW_TRANSITION_PREFIX = BRAND;
@@ -11,4 +11,4 @@ export const SURFACE_ATTRIBUTE = `data-${BRAND}-surface`;
 export const HOME_ACTIVITY = `${BRAND}:home`;
 
 /** Validation messages name the framework. */
-export const PRODUCT = "Dune";
+export const PRODUCT = "Orni";

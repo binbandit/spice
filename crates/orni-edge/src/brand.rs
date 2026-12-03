@@ -2,4 +2,4 @@
 //! fixtures, which are data).
 
 /// Starts every channel: `<prefix><edge>:m:<method>`, `<prefix><edge>:e:<event>`, `<prefix><edge>:probe`.
-pub const CHANNEL_PREFIX: &str = "dune-rpc:";
+pub const CHANNEL_PREFIX: &str = "orni-rpc:";

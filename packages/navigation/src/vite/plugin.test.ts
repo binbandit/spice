@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
 
-import { CATALOG_MODULE, dune } from "@/vite/plugin";
+import { CATALOG_MODULE, orni } from "@/vite/plugin";
 
 test("the catalog module globs eager declarations and lazy views under the root", () => {
-  const plugin = dune({ root: "app/" });
+  const plugin = orni({ root: "app/" });
   const resolved = plugin.resolveId(CATALOG_MODULE);
   expect(resolved).not.toBeNull();
   expect(plugin.resolveId("react")).toBeNull();

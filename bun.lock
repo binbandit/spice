@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "dune",
+      "name": "orni",
       "devDependencies": {
         "@arethetypeswrong/core": "^0.18.5",
         "@happy-dom/global-registrator": "^21.0.4",
@@ -24,40 +24,40 @@
       },
     },
     "conformance": {
-      "name": "@dune/conformance",
+      "name": "@orni/conformance",
       "version": "0.0.0",
       "dependencies": {
-        "@dune/core": "workspace:*",
-        "@dune/deep-links": "workspace:*",
-        "@dune/navigation": "workspace:*",
-        "@dune/react": "workspace:*",
-        "@dune/rpc": "workspace:*",
-        "@dune/scheduling": "workspace:*",
+        "@orni/core": "workspace:*",
+        "@orni/deep-links": "workspace:*",
+        "@orni/navigation": "workspace:*",
+        "@orni/react": "workspace:*",
+        "@orni/rpc": "workspace:*",
+        "@orni/scheduling": "workspace:*",
       },
     },
     "packages/core": {
-      "name": "@dune/core",
+      "name": "@orni/core",
       "version": "0.0.0",
       "dependencies": {
-        "@dune/scheduling": "workspace:*",
+        "@orni/scheduling": "workspace:*",
       },
     },
     "packages/deep-links": {
-      "name": "@dune/deep-links",
+      "name": "@orni/deep-links",
       "version": "0.0.0",
       "dependencies": {
         "@standard-schema/spec": "^1.1.0",
       },
     },
     "packages/devtools": {
-      "name": "@dune/devtools",
+      "name": "@orni/devtools",
       "version": "0.0.0",
       "bin": {
-        "dune-devtools": "./src/bridge/cli.ts",
+        "orni-devtools": "./src/bridge/cli.ts",
       },
       "dependencies": {
-        "@dune/core": "workspace:*",
-        "@dune/react": "workspace:*",
+        "@orni/core": "workspace:*",
+        "@orni/react": "workspace:*",
       },
       "devDependencies": {
         "@vitejs/plugin-react": "^6.3.1",
@@ -73,12 +73,12 @@
       ],
     },
     "packages/navigation": {
-      "name": "@dune/navigation",
+      "name": "@orni/navigation",
       "version": "0.0.0",
       "dependencies": {
-        "@dune/core": "workspace:*",
-        "@dune/react": "workspace:*",
-        "@dune/scheduling": "workspace:*",
+        "@orni/core": "workspace:*",
+        "@orni/react": "workspace:*",
+        "@orni/scheduling": "workspace:*",
         "@standard-schema/spec": "^1.1.0",
       },
       "peerDependencies": {
@@ -86,57 +86,57 @@
       },
     },
     "packages/react": {
-      "name": "@dune/react",
+      "name": "@orni/react",
       "version": "0.0.0",
       "dependencies": {
-        "@dune/core": "workspace:*",
+        "@orni/core": "workspace:*",
       },
       "peerDependencies": {
         "react": "^19.2.0",
       },
     },
     "packages/rpc": {
-      "name": "@dune/rpc",
+      "name": "@orni/rpc",
       "version": "0.0.0",
       "dependencies": {
         "@standard-schema/spec": "^1.1.0",
       },
     },
     "packages/scheduling": {
-      "name": "@dune/scheduling",
+      "name": "@orni/scheduling",
       "version": "0.0.0",
     },
     "packages/transport-frames": {
-      "name": "@dune/transport-frames",
+      "name": "@orni/transport-frames",
       "version": "0.0.0",
       "dependencies": {
-        "@dune/rpc": "workspace:*",
+        "@orni/rpc": "workspace:*",
       },
     },
     "packages/transport-memory": {
-      "name": "@dune/transport-memory",
+      "name": "@orni/transport-memory",
       "version": "0.0.0",
       "dependencies": {
-        "@dune/rpc": "workspace:*",
+        "@orni/rpc": "workspace:*",
       },
       "devDependencies": {
-        "@dune/transport-frames": "workspace:*",
+        "@orni/transport-frames": "workspace:*",
       },
     },
     "packages/transport-message-port": {
-      "name": "@dune/transport-message-port",
+      "name": "@orni/transport-message-port",
       "version": "0.0.0",
       "dependencies": {
-        "@dune/rpc": "workspace:*",
-        "@dune/transport-frames": "workspace:*",
+        "@orni/rpc": "workspace:*",
+        "@orni/transport-frames": "workspace:*",
       },
     },
     "packages/transport-tauri": {
-      "name": "@dune/transport-tauri",
+      "name": "@orni/transport-tauri",
       "version": "0.0.0",
       "dependencies": {
-        "@dune/rpc": "workspace:*",
-        "@dune/transport-frames": "workspace:*",
+        "@orni/rpc": "workspace:*",
+        "@orni/transport-frames": "workspace:*",
       },
       "devDependencies": {
         "@tauri-apps/api": "^2.13.0",
@@ -173,30 +173,6 @@
 
     "@clack/prompts": ["@clack/prompts@1.9.0", "", { "dependencies": { "@clack/core": "1.6.0", "fast-string-width": "^3.0.2", "fast-wrap-ansi": "^0.2.0", "sisteransi": "^2.0.0" } }, "sha512-tEj8X2No2A1c9NDnZECxiiJ8TP3vmFlN9tLlLeSaMqVW4tUmVG2R4qpv/eP4zymWxnymYLkLcIYVV0VcWj3RCQ=="],
 
-    "@dune/conformance": ["@dune/conformance@workspace:conformance"],
-
-    "@dune/core": ["@dune/core@workspace:packages/core"],
-
-    "@dune/deep-links": ["@dune/deep-links@workspace:packages/deep-links"],
-
-    "@dune/devtools": ["@dune/devtools@workspace:packages/devtools"],
-
-    "@dune/navigation": ["@dune/navigation@workspace:packages/navigation"],
-
-    "@dune/react": ["@dune/react@workspace:packages/react"],
-
-    "@dune/rpc": ["@dune/rpc@workspace:packages/rpc"],
-
-    "@dune/scheduling": ["@dune/scheduling@workspace:packages/scheduling"],
-
-    "@dune/transport-frames": ["@dune/transport-frames@workspace:packages/transport-frames"],
-
-    "@dune/transport-memory": ["@dune/transport-memory@workspace:packages/transport-memory"],
-
-    "@dune/transport-message-port": ["@dune/transport-message-port@workspace:packages/transport-message-port"],
-
-    "@dune/transport-tauri": ["@dune/transport-tauri@workspace:packages/transport-tauri"],
-
     "@happy-dom/global-registrator": ["@happy-dom/global-registrator@21.0.4", "", { "dependencies": { "@types/node": ">=20.0.0", "happy-dom": "^21.0.4" } }, "sha512-Bbr0hW9hhDhBf3Jp0EyDlkCbFgbr0z2jd3BMKYOYW+fOkPM4Nx195GMXyCtRCGEgoNn6i09FabXrSkNFm2ONzg=="],
 
     "@loaderkit/resolve": ["@loaderkit/resolve@1.0.6", "", { "dependencies": { "@braidai/lang": "^1.0.0" } }, "sha512-G8FdIoF5CypfwmD9rl8BXod5HDn8JqB0CCNBXDTaRZ+yRYhARrrSToX1zg1zy9jX3zLqigsELwhT4gNtkdQAUg=="],
@@ -206,6 +182,30 @@
     "@nodelib/fs.stat": ["@nodelib/fs.stat@2.0.5", "", {}, "sha512-RkhPPp2zrqDAQA/2jNhnztcPAlv64XdhIp7a7454A5ovI7Bukxgt7MX7udwAu3zg1DcpPU0rz3VV1SeaqvY4+A=="],
 
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
+
+    "@orni/conformance": ["@orni/conformance@workspace:conformance"],
+
+    "@orni/core": ["@orni/core@workspace:packages/core"],
+
+    "@orni/deep-links": ["@orni/deep-links@workspace:packages/deep-links"],
+
+    "@orni/devtools": ["@orni/devtools@workspace:packages/devtools"],
+
+    "@orni/navigation": ["@orni/navigation@workspace:packages/navigation"],
+
+    "@orni/react": ["@orni/react@workspace:packages/react"],
+
+    "@orni/rpc": ["@orni/rpc@workspace:packages/rpc"],
+
+    "@orni/scheduling": ["@orni/scheduling@workspace:packages/scheduling"],
+
+    "@orni/transport-frames": ["@orni/transport-frames@workspace:packages/transport-frames"],
+
+    "@orni/transport-memory": ["@orni/transport-memory@workspace:packages/transport-memory"],
+
+    "@orni/transport-message-port": ["@orni/transport-message-port@workspace:packages/transport-message-port"],
+
+    "@orni/transport-tauri": ["@orni/transport-tauri@workspace:packages/transport-tauri"],
 
     "@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 

@@ -130,7 +130,7 @@ test("a write re-validates a push-mode chain in time linear in its depth", () =>
   expect(versionReads).toBeLessThan(10);
 });
 
-test("a graph that reaches a store Dune did not build keeps re-validating", () => {
+test("a graph that reaches a store Orni did not build keeps re-validating", () => {
   const inner = createStore(1);
   const foreign: ReadableStore<number> = {
     get: () => inner.get(),

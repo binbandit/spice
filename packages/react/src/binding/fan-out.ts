@@ -1,10 +1,10 @@
-import { isHoldableStore } from "@dune/core";
+import { isHoldableStore } from "@orni/core";
 import type {
   Commit,
   CommitKind,
   ReadableStore,
   Unsubscribe,
-} from "@dune/core";
+} from "@orni/core";
 import { startTransition } from "react";
 
 export interface Receiver {

@@ -102,7 +102,7 @@ const startOrWarn = async (
   }
 };
 
-export const duneDevtools = (options: DevtoolsPluginOptions = {}): Plugin => {
+export const orniDevtools = (options: DevtoolsPluginOptions = {}): Plugin => {
   let started: Promise<Started | null> = Promise.resolve(null);
   return {
     apply: "serve",

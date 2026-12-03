@@ -1,10 +1,10 @@
-# @dune/transport-memory
+# @orni/transport-memory
 
-A server and any number of clients in one realm: for tests, and for apps that run their edges in the same JavaScript context. `@dune/rpc` ships no transport, so this is the in-memory one.
+A server and any number of clients in one realm: for tests, and for apps that run their edges in the same JavaScript context. `@orni/rpc` ships no transport, so this is the in-memory one.
 
 ```ts
-import { bridgeEdge, serveEdge } from "@dune/rpc";
-import { createMemoryTransport } from "@dune/transport-memory";
+import { bridgeEdge, serveEdge } from "@orni/rpc";
+import { createMemoryTransport } from "@orni/transport-memory";
 
 const memory = createMemoryTransport<{ readonly window: string }>();
 serveEdge(notes, { transport: memory.server, trust, handlers });

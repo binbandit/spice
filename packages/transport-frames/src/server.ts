@@ -1,4 +1,4 @@
-import type { Envelope, ServerTransport, Unsubscribe } from "@dune/rpc";
+import type { Envelope, ServerTransport, Unsubscribe } from "@orni/rpc";
 
 import { framesOf, missDetail } from "@/frame";
 import type { CallFrame, EventFrame, ReplyFrame } from "@/frame";

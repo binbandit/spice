@@ -1,6 +1,6 @@
-import type { Unsubscribe } from "@dune/core";
+import type { Unsubscribe } from "@orni/core";
 
-// The hook `@dune/core` looks for, plus the hub behind it that remembers live targets until a collector attaches.
+// The hook `@orni/core` looks for, plus the hub behind it that remembers live targets until a collector attaches.
 import { hookGlobal, hubSymbolKey } from "@/brand";
 import { asKnownTarget } from "@/collector/targets";
 import type { KnownTarget } from "@/collector/targets";
@@ -149,7 +149,7 @@ const install = (mode: HookMode): DevtoolsHub => {
 };
 
 /**
- * Installs the hook before the app creates its stores (import `@dune/devtools/install` first). Idempotent.
+ * Installs the hook before the app creates its stores (import `@orni/devtools/install` first). Idempotent.
  */
 export const installDevtoolsHook = (): DevtoolsHub =>
   hubOf(existingHook()) ?? install("early");

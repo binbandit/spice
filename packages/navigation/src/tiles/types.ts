@@ -1,4 +1,4 @@
-import type { ReadableStore } from "@dune/core";
+import type { ReadableStore } from "@orni/core";
 
 import type { Disposition, TilesetRouteConfig } from "@/entrypoints/types";
 import type { Link } from "@/links/link";

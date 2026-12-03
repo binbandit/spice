@@ -7,6 +7,7 @@ import type { StandardSchemaV1 } from "@standard-schema/spec";
 import { type } from "arktype";
 
 import type { ParseFailure } from "@/impl/navigation-types";
+import { brand } from "@/support/brand";
 import {
   catalogOf,
   entrypoint,
@@ -211,13 +212,15 @@ describe("discovery", () => {
     expect(error).toBeInstanceOf(CatalogValidationError);
     expect(error.name).toBe("CatalogValidationError");
     expect(error.message).toStartWith(
-      "Dune entrypoint catalog validation failed with 3 errors:"
+      `${brand.name} entrypoint catalog validation failed with 3 errors:`
     );
     expect(error.message).toContain('Duplicate entrypoint id "view:same"');
     expect(error.message).toContain(
       'is missing lazy sibling "/features/three/workspace/view.tsx"; add view.tsx'
     );
-    expect(error.message).toContain("Dune features have no route files");
+    expect(error.message).toContain(
+      `${brand.name} features have no route files`
+    );
   });
 
   test("a nested entrypoint needs a parent entrypoint one folder up", () => {

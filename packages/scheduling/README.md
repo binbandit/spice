@@ -1,6 +1,6 @@
-# @dune/scheduling
+# @orni/scheduling
 
-Named timing policies behind one clock seam: where deferred work runs, how long work may take, how failures are retried, and how timers coalesce. Every policy takes an optional `clock`, so tests drive time by hand. No React, no DOM; `@dune/core` builds its store boundaries (`store.notify`, `store.unobserved`, `store.member-unobserved`) on it.
+Named timing policies behind one clock seam: where deferred work runs, how long work may take, how failures are retried, and how timers coalesce. Every policy takes an optional `clock`, so tests drive time by hand. No React, no DOM; `@orni/core` builds its store boundaries (`store.notify`, `store.unobserved`, `store.member-unobserved`) on it.
 
 Policy names are lowercase segments joined by `-` or `.` and identify the policy in traces and errors.
 
@@ -19,7 +19,7 @@ Policy names are lowercase segments joined by `-` or `.` and identify the policy
 ## Example
 
 ```ts
-import { createDeadlinePolicy, createRetryPolicy } from "@dune/scheduling";
+import { createDeadlinePolicy, createRetryPolicy } from "@orni/scheduling";
 
 const retry = createRetryPolicy({
   name: "sync.pull",

@@ -43,7 +43,7 @@ pub struct Call {
     pub sender: SenderId,
 }
 
-/// Who may call a method, as in `@dune/rpc`: anyone (with the reason written down), or senders that pass
+/// Who may call a method, as in `@orni/rpc`: anyone (with the reason written down), or senders that pass
 /// `test`. A refused call replies `edge/untrusted-sender` with `denial`; its arguments are never decoded and
 /// its handler never runs. A `test` that panics refuses: trust fails closed.
 #[derive(Clone)]
@@ -105,7 +105,7 @@ impl fmt::Debug for Trust {
 /// How a handler fails.
 #[derive(Debug, thiserror::Error)]
 pub enum EdgeError {
-    /// `@dune/rpc`'s `fail(code, detail)`: the client gets exactly this code and detail.
+    /// `@orni/rpc`'s `fail(code, detail)`: the client gets exactly this code and detail.
     #[error("{code}: {detail}")]
     Fail {
         /// The failure code, e.g. `notes/locked`.
@@ -129,7 +129,7 @@ impl EdgeError {
 }
 
 /// The arguments of a method without any: an object (extra fields dropped). Anything else is
-/// `edge/invalid-args`, as `@dune/rpc` validates `.noArgs` as an empty object.
+/// `edge/invalid-args`, as `@orni/rpc` validates `.noArgs` as an empty object.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
 pub struct NoArgs {}
 
@@ -167,7 +167,7 @@ pub(crate) struct Method {
 /// implement [`crate::Event`].
 ///
 /// ```
-/// use dune_edge::{Edge, EdgeError, NoArgs, Trust};
+/// use orni_edge::{Edge, EdgeError, NoArgs, Trust};
 ///
 /// let notes = Edge::new("notes", Trust::open("only this app's windows reach the core"))
 ///     .method("count", |_: NoArgs, _call| async { Ok::<_, EdgeError>(3) });
@@ -241,7 +241,7 @@ impl Edge {
     }
 }
 
-// The path is written like `@dune/rpc` writes it: `.field` and `[index]`.
+// The path is written like `@orni/rpc` writes it: `.field` and `[index]`.
 fn decode<A: DeserializeOwned>(method: &str, payload: Value) -> Result<A, Failure> {
     serde_path_to_error::deserialize(payload).map_err(|error| {
         let path = if error.path().iter().next().is_none() {

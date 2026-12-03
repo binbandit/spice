@@ -1,14 +1,14 @@
 {
-  "name": "@dune/conformance",
+  "name": "@orni/conformance",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@dune/core": "workspace:*",
-    "@dune/deep-links": "workspace:*",
-    "@dune/navigation": "workspace:*",
-    "@dune/react": "workspace:*",
-    "@dune/rpc": "workspace:*",
-    "@dune/scheduling": "workspace:*"
+    "@orni/core": "workspace:*",
+    "@orni/deep-links": "workspace:*",
+    "@orni/navigation": "workspace:*",
+    "@orni/react": "workspace:*",
+    "@orni/rpc": "workspace:*",
+    "@orni/scheduling": "workspace:*"
   }
 }

@@ -1,4 +1,4 @@
-import type { ReadableStore } from "@dune/core";
+import type { ReadableStore } from "@orni/core";
 
 import { evaluateEntrypointAvailability, unavailable } from "@/availability";
 import type { Availability, AvailabilityPolicy } from "@/availability";

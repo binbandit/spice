@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-/// The failure codes Dune's edge layer produces. Apps add their own codes as plain strings.
+/// The failure codes Orni's edge layer produces. Apps add their own codes as plain strings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EdgeCode {
     /// Client side: the transport rejected and the probe could not tell why.
@@ -50,7 +50,7 @@ impl Failure {
         }
     }
 
-    /// A failure with one of Dune's own codes.
+    /// A failure with one of Orni's own codes.
     pub fn edge(code: EdgeCode, detail: impl Into<String>) -> Self {
         Self::new(code.as_str(), detail)
     }
@@ -92,7 +92,7 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn envelopes_match_dune_shapes() {
+    fn envelopes_match_orni_shapes() {
         assert_eq!(
             Value::from(Envelope::Ok(Value::Null)),
             json!({"ok": true, "value": null})

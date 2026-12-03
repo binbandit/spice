@@ -2,7 +2,7 @@
 import {
   conformanceWire,
   runConformanceOver,
-} from "@dune/transport-frames/testing";
+} from "@orni/transport-frames/testing";
 
 import { createMemoryTransport } from "@/memory";
 

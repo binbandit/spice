@@ -1,6 +1,6 @@
-import { createFrameServer, framesOf } from "@dune/transport-frames";
-import type { FrameLink } from "@dune/transport-frames";
-import { throughJson } from "@dune/transport-frames/testing";
+import { createFrameServer, framesOf } from "@orni/transport-frames";
+import type { FrameLink } from "@orni/transport-frames";
+import { throughJson } from "@orni/transport-frames/testing";
 
 import { DEFAULT_PLUGIN } from "@/brand";
 import type { TauriIpc } from "@/tauri";
@@ -19,7 +19,7 @@ export const tauriRejection = (message: string): Promise<never> =>
   Promise.reject(message);
 
 /**
- * A stand-in for the `dune-edge-tauri` plugin: `connect` keeps the webview's channel, `post` takes call frames
+ * A stand-in for the `orni-edge-tauri` plugin: `connect` keeps the webview's channel, `post` takes call frames
  * and refuses anything else, values cross as JSON, and channel messages arrive in order on a later task.
  */
 export const fakeCore = <Sender>(sender: Sender) => {

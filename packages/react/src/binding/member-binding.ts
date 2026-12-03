@@ -3,8 +3,8 @@ import {
   isStoreDeclaration,
   createStore,
   ensureMember,
-} from "@dune/core";
-import type { ReadableStore, StoreFamily } from "@dune/core";
+} from "@orni/core";
+import type { ReadableStore, StoreFamily } from "@orni/core";
 import { useContext, useMemo } from "react";
 
 import { isObject } from "@/binding/guards";

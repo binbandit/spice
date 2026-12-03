@@ -9,7 +9,7 @@ export interface PublishMeasure {
   readonly listeners: number;
 }
 
-/** Recorded by `@dune/rpc` clients; declared here so one sink serves the whole app. */
+/** Recorded by `@orni/rpc` clients; declared here so one sink serves the whole app. */
 export interface RpcMeasure {
   readonly kind: "rpc";
   readonly edge: string;

@@ -1,4 +1,4 @@
-import { StoresProvider, useStoreValue } from "@dune/react";
+import { StoresProvider, useStoreValue } from "@orni/react";
 import {
   Activity,
   addTransitionType,
@@ -12,7 +12,7 @@ import {
 } from "react";
 import type { ComponentType, ReactNode, ViewTransitionClass } from "react";
 
-import type { DuneApp } from "@/app";
+import type { OrniApp } from "@/app";
 import {
   HOME_ACTIVITY,
   SURFACE_ATTRIBUTE,
@@ -104,7 +104,7 @@ const Root = ({
   children,
   home,
 }: {
-  readonly app: DuneApp;
+  readonly app: OrniApp;
   readonly home?: ComponentType;
   readonly children?: ReactNode;
 }) => {
@@ -211,8 +211,8 @@ const SlotView = ({
   readonly name: string;
   readonly transition?: SlotTransition;
 }) => {
-  const { app } = useRoot("<Dune.Slot>");
-  const { canonical } = useFrame("<Dune.Slot>");
+  const { app } = useRoot("<Orni.Slot>");
+  const { canonical } = useFrame("<Orni.Slot>");
   const { surfaces } = app.catalog;
   if (!hasSlot(surfaces, name)) {
     throw new SlotNotDeclaredError(name);
@@ -263,8 +263,8 @@ const Workspace = ({
 }: {
   readonly transition?: SlotTransition;
 }) => {
-  const { home: Home } = useRoot("<Dune.Workspace>");
-  const { canonical } = useFrame("<Dune.Workspace>");
+  const { home: Home } = useRoot("<Orni.Workspace>");
+  const { canonical } = useFrame("<Orni.Workspace>");
   const slot = (
     <SlotView
       name="workspace"
@@ -307,7 +307,7 @@ const Tile = ({
   readonly link: Link;
   readonly active: boolean;
 }) => {
-  const { internals } = useRoot("<Dune.Tile>");
+  const { internals } = useRoot("<Orni.Tile>");
   const slot = useContext(SlotContext);
   const within = useContext(ScopeContext);
   const { keep } = internals;
@@ -331,4 +331,4 @@ const Tile = ({
   );
 };
 
-export const Dune = { Overlay, Root, Slot, Tile, Workspace };
+export const Orni = { Overlay, Root, Slot, Tile, Workspace };

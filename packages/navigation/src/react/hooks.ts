@@ -2,7 +2,7 @@ import {
   useCommittedCallback,
   useStoreValue,
   useVisibleCoupling,
-} from "@dune/react";
+} from "@orni/react";
 import { useContext, useMemo } from "react";
 
 import { ScopeContext, useFrame, useRoot } from "@/react/context";

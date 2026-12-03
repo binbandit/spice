@@ -607,6 +607,10 @@ export interface Brand {
   readonly devtoolsHook: string;
   /** Prefix of view-transition types such as `${viewTransitionPrefix}:open`. Original "dune". */
   readonly viewTransitionPrefix: string;
+  /** Display name in error messages and on the namespace component (`<${name}.Root>`). Original "Dune". */
+  readonly name: string;
+  /** Standard Schema `vendor` stamped on rpc validators. Original "dune". */
+  readonly schemaVendor: string;
 }
 
 export interface Implementation {

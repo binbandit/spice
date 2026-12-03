@@ -14,7 +14,7 @@ const { buildCatalogFromModules, defineEntrypoint } = navigation;
 const EmptyView = () => null;
 
 /**
- * A params schema as a plain object. Dune accepts only object-valued Standard Schemas for entrypoint params, so a
+ * A params schema as a plain object. Orni accepts only object-valued Standard Schemas for entrypoint params, so a
  * callable schema (arktype's) is passed through its `~standard` property.
  */
 export const paramsSchema = <T>(

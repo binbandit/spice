@@ -520,14 +520,14 @@ export interface LinkPolicy {
   }) => "browser" | "app";
   readonly disposition?: (event: MouseEvent) => Disposition;
 }
-export interface DuneAppOptions<Facts, Deps> {
+export interface OrniAppOptions<Facts, Deps> {
   readonly surfaces?: Surfaces;
   readonly links?: LinkPolicy;
   readonly navigation: RuntimeOptions<Facts, Deps>;
   readonly stores?: StoreRegistry;
   readonly clock?: Clock;
 }
-export interface DuneApp {
+export interface OrniApp {
   readonly catalog: Catalog;
   readonly runtime: NavigationRuntime;
   readonly stores?: StoreRegistry;
@@ -538,9 +538,9 @@ export interface SlotTransition {
   readonly exit?: string;
   readonly update?: string;
 }
-export interface DuneComponents {
+export interface OrniComponents {
   Root(props: {
-    readonly app: DuneApp;
+    readonly app: OrniApp;
     readonly home?: ComponentType;
     readonly children?: ReactNode;
   }): ReactNode;
@@ -628,11 +628,11 @@ export interface NavigationApi {
   listTilePanes(panes: Panes): readonly PaneNode[];
   focusedTileTab(row: TileRow | null): Link | null;
 
-  readonly createDuneApp: <Facts, Deps>(
+  readonly createOrniApp: <Facts, Deps>(
     modules: readonly CatalogModule[],
-    options: DuneAppOptions<Facts, Deps>
-  ) => DuneApp;
-  readonly Dune: DuneComponents;
+    options: OrniAppOptions<Facts, Deps>
+  ) => OrniApp;
+  readonly Orni: OrniComponents;
   readonly Link: (props: LinkProps) => ReactNode;
   readonly EntrypointBoundary: ComponentType<{
     readonly resetKey: unknown;

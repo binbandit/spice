@@ -1,4 +1,4 @@
-import { createTaskBoundaryPolicy } from "@dune/scheduling";
+import { createTaskBoundaryPolicy } from "@orni/scheduling";
 
 // The named points where the store runtime defers work, so traces can tell them apart.
 

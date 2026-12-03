@@ -1,6 +1,6 @@
-# @dune/navigation
+# @orni/navigation
 
-File-based navigation for React apps built on `@dune/core`. Entrypoints are folders (`entrypoint.ts`, `view.tsx`, optionally `layout.tsx`, `loading.tsx`, `error.tsx`). A catalog discovers them, and a runtime opens them into named slots (`workspace`, `overlay`, and any you declare). Every open goes through one pipeline: resolve hook, availability, loader, leave guards, then a transition commit. History, per-key follow memory and tilesets (panes of tabs) all live in one canonical state.
+File-based navigation for React apps built on `@orni/core`. Entrypoints are folders (`entrypoint.ts`, `view.tsx`, optionally `layout.tsx`, `loading.tsx`, `error.tsx`). A catalog discovers them, and a runtime opens them into named slots (`workspace`, `overlay`, and any you declare). Every open goes through one pipeline: resolve hook, availability, loader, leave guards, then a transition commit. History, per-key follow memory and tilesets (panes of tabs) all live in one canonical state.
 
 - **Links are identities.** A link's canonical text is `<slot>:<entrypointId>[?<params JSON>]`, with sorted keys, no `undefined`, `-0` as `0`, and frozen params. Only links this package made (a catalog's `link()`, `parseLocation`, the codecs) have one.
 - **Every async step re-checks its ticket.** A newer navigation over the same slot supersedes an older one: its signal aborts, the loader runs it owned are let go, and it resolves `dropped` once its loader settles. It never commits.
@@ -16,14 +16,14 @@ File-based navigation for React apps built on `@dune/core`. Entrypoints are fold
 | `declareSurfaces(kinds, { retain?, follow?, keep?, covers?, persist? })` | Slots beyond `workspace` and `overlay` (both `single`), with every option validated up front. |
 | `buildCatalogFromModules(modules, { surfaces?, transcriptCardSchema? })` | Discovery from `import.meta.glob`-style records. It reports every problem in one `CatalogValidationError`. |
 | `createNavigationRuntime(catalog, options, { clock? })` | `{ catalog, store, navigation, actions, tilesets, slots }`, see below. |
-| `createDuneApp(modules, { surfaces?, links?, navigation, stores?, clock? })` | Catalog plus runtime plus what `<Dune.Root>` provides. |
+| `createOrniApp(modules, { surfaces?, links?, navigation, stores?, clock? })` | Catalog plus runtime plus what `<Orni.Root>` provides. |
 | `redirect(link, { history? })`, `external(url)`, `handled()` | What a loader (returns or throws a redirect) or `resolve` hook gives back. |
 | `available()`, `hidden()`, `retained(reason)`, `unavailable(reason)` | Availability policy results; the policies along an entry's path fold outermost first. |
 | `locationText`, `sameLink`, `parseLocation(catalog, text)` | Link identity and its inverse. |
 | `encodeHistory` / `decodeHistory`, `encodeTileSet` / `parseTileSet`, `listTilePanes`, `focusedTileTab` | Versioned JSON (`HISTORY_CODEC_VERSION`, `TILESET_CODEC_VERSION` = 1). |
-| `Dune.Root`, `Dune.Workspace`, `Dune.Overlay`, `Dune.Slot`, `Dune.Tile` | Rendering: slots as `<Activity>` layers (retained recents hidden), tiles kept alive per `keep`. |
+| `Orni.Root`, `Orni.Workspace`, `Orni.Overlay`, `Orni.Slot`, `Orni.Tile` | Rendering: slots as `<Activity>` layers (retained recents hidden), tiles kept alive per `keep`. |
 | `Link`, `useAppNavigation`, `useNavigationActions`, `useNavigationRuntime`, `useLeaveGuard`, `useMountedTiles`, `usePaneTransition`, `PaneTransition`, `EntrypointBoundary` | React surface. |
-| `dune({ root? })` from `@dune/navigation/vite` | Vite plugin: `import { modules } from "virtual:dune/catalog"`. |
+| `orni({ root? })` from `@orni/navigation/vite` | Vite plugin: `import { modules } from "virtual:orni/catalog"`. |
 
 ### Actions
 
@@ -33,7 +33,7 @@ File-based navigation for React apps built on `@dune/core`. Entrypoints are fold
 
 ```tsx
 // features/chat/workspace/entrypoint.ts
-import { defineEntrypoint } from "@dune/navigation";
+import { defineEntrypoint } from "@orni/navigation";
 import { type } from "arktype";
 
 const params = type({ id: "string" });
@@ -48,11 +48,11 @@ export default ({ preloaded }: ViewProps<{ readonly id: string }, Chat>) => (
 );
 
 // main.tsx
-import { createStore } from "@dune/core";
-import { createDuneApp, Dune } from "@dune/navigation";
-import { modules } from "virtual:dune/catalog";
+import { createStore } from "@orni/core";
+import { createOrniApp, Orni } from "@orni/navigation";
+import { modules } from "virtual:orni/catalog";
 
-const app = createDuneApp(modules, {
+const app = createOrniApp(modules, {
   navigation: {
     facts: createStore({ signedIn: true }, { name: "facts" }),
     onEntrypointError: (error) => console.error(error),
@@ -60,18 +60,18 @@ const app = createDuneApp(modules, {
 });
 
 export const Shell = () => (
-  <Dune.Root app={app} home={Home}>
-    <Dune.Workspace />
-    <Dune.Overlay />
-  </Dune.Root>
+  <Orni.Root app={app} home={Home}>
+    <Orni.Workspace />
+    <Orni.Overlay />
+  </Orni.Root>
 );
 ```
 
 Declare the virtual module for TypeScript once in the app:
 
 ```ts
-declare module "virtual:dune/catalog" {
-  export const modules: readonly import("@dune/navigation").CatalogModule[];
+declare module "virtual:orni/catalog" {
+  export const modules: readonly import("@orni/navigation").CatalogModule[];
 }
 ```
 

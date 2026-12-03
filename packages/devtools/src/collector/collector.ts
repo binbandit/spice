@@ -11,7 +11,7 @@ import type {
   RegistryTarget,
   StoreTarget,
   Unsubscribe,
-} from "@dune/core";
+} from "@orni/core";
 
 import type { DevtoolsChannel } from "@/channel/channel";
 import { encodeValue } from "@/collector/encode";
@@ -43,7 +43,7 @@ export interface CollectorOptions {
   readonly channel: DevtoolsChannel<ProcessMessage>;
   /** Shown by panels and the agent bridge; defaults to the page URL. */
   readonly label?: string;
-  /** Defaults to the hook installed by `@dune/devtools/install`, or a late one. */
+  /** Defaults to the hook installed by `@orni/devtools/install`, or a late one. */
   readonly hub?: DevtoolsHub;
   /** Runs `flush` once the current task is done; batches commits and patches per task. */
   readonly schedule?: (flush: () => void) => void;
@@ -96,7 +96,7 @@ const defaultSchedule = (flush: () => void): void => {
 };
 
 const defaultLabel = (): string =>
-  typeof location === "undefined" ? "dune app" : location.href;
+  typeof location === "undefined" ? "orni app" : location.href;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -418,7 +418,7 @@ export const startCollector = (options: CollectorOptions): Collector => {
     const warnings =
       hub.mode === "late"
         ? [
-            "The devtools hook was installed after the app started: stores created before it are missing. Import @dune/devtools/install before the app.",
+            "The devtools hook was installed after the app started: stores created before it are missing. Import @orni/devtools/install before the app.",
           ]
         : [];
     return { apps, edges, families, graphs, stores, warnings };

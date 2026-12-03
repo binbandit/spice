@@ -1,8 +1,8 @@
-# @dune/rpc
+# @orni/rpc
 
-Typed request/reply edges between processes: one declaration types both the client and the server, arguments are validated on the server with Standard Schema, and every reply is an envelope. Transport-agnostic (Electron IPC, a MessagePort, Tauri `invoke`); no dependency on `@dune/core`.
+Typed request/reply edges between processes: one declaration types both the client and the server, arguments are validated on the server with Standard Schema, and every reply is an envelope. Transport-agnostic (Electron IPC, a MessagePort, Tauri `invoke`); no dependency on `@orni/core`.
 
-- **Channels**: `dune-rpc:<edge>:m:<method>` per method, `dune-rpc:<edge>:e:<event>` per event, `dune-rpc:<edge>:probe` per edge.
+- **Channels**: `orni-rpc:<edge>:m:<method>` per method, `orni-rpc:<edge>:e:<event>` per event, `orni-rpc:<edge>:probe` per edge.
 - **Envelopes**: `{ ok: true, value }` or `{ ok: false, failure: { code, detail } }`; clients throw `EdgeCallFailure` (`message` is `${code}: ${detail}`).
 - **Server order**: trust policy first (`edge/untrusted-sender`, reported, handler never runs), then argument validation (`edge/invalid-args` with the path, `edge/validator-failed` for a broken validator, undeclared fields dropped), then the handler (`edge/handler-failed`, or the handler's own `fail(code, detail)`).
 - **Diagnosis**: when the transport rejects, the client asks the probe channel whether the method exists, so an older server answers `edge/unknown-method` instead of `edge/transport-failed`.
@@ -14,7 +14,7 @@ Typed request/reply edges between processes: one declaration types both the clie
 | `declareRpcEdge(edge, { methods, events? })` | A frozen edge declaration. |
 | `rpcMethod<Reply>()`, `rpcNullableMethod<Reply>()` | Method builders: `.noArgs`, `.args({ field: validator })` or `.args(anyStandardSchema)`. |
 | `rpcType<Events>()` | Declares the event payload types. |
-| `rpcString`, `rpcNumber` (finite), `rpcBoolean`, `rpcBytes`, `rpcLiteral`, `rpcOptional`, `rpcNullable`, `rpcUnion`, `rpcArray`, `rpcRecord`, `rpcObject`, `rpcUnknown` | Field validators; Standard Schema v1, vendor `dune`. |
+| `rpcString`, `rpcNumber` (finite), `rpcBoolean`, `rpcBytes`, `rpcLiteral`, `rpcOptional`, `rpcNullable`, `rpcUnion`, `rpcArray`, `rpcRecord`, `rpcObject`, `rpcUnknown` | Field validators; Standard Schema v1, vendor `orni`. |
 | `bridgeEdge(declaration, transport, { measures? })` | The client: one method per declared method, plus `subscribe(handlers)` when the edge has events. |
 | `serveEdge(declaration, { transport, trust, handlers, report? })` | The server: `emit(event, payload)` and `dispose()`. |
 | `methodChannel`, `eventChannel`, `probeChannel`, `EDGE_*` codes | The wire grammar. |
@@ -30,8 +30,8 @@ import {
   rpcString,
   rpcType,
   serveEdge,
-} from "@dune/rpc";
-import type { ClientTransport, ServerTransport } from "@dune/rpc";
+} from "@orni/rpc";
+import type { ClientTransport, ServerTransport } from "@orni/rpc";
 
 export const notes = declareRpcEdge("notes", {
   methods: {

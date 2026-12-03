@@ -18,7 +18,7 @@ const greeting = declareStore({
     readonly name: "greeting";
     readonly ports: EnginePorts;
   }) => ({
-    value: createStore(ports.engine.greet("dune"), { name }),
+    value: createStore(ports.engine.greet("orni"), { name }),
   }),
   dependencies: [],
   name: "greeting",
@@ -40,7 +40,7 @@ test("createStores demands the ports its declarations need and returns what crea
   const handle = stores.get(greeting);
   expectTypeOf(handle).toEqualTypeOf<{ value: Store<string> }>();
   expectTypeOf(stores.get(shout)).toEqualTypeOf<Store<string>>();
-  expect(handle.value.get()).toBe("hello dune");
+  expect(handle.value.get()).toBe("hello orni");
 
   const withoutEngine = () =>
     // @ts-expect-error the greeting declaration needs an engine port

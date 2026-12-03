@@ -3,6 +3,7 @@
 import { expect, test } from "bun:test";
 
 import type { Validator } from "@/impl/types";
+import { brand } from "@/support/brand";
 import { impl } from "@/support/harness";
 
 const {
@@ -28,10 +29,10 @@ const rejects = (message: string, path: readonly (string | number)[] = []) => ({
   issues: [{ message, path }],
 });
 
-test("rpc validators are Standard Schema v1 values from vendor dune", () => {
+test("rpc validators are Standard Schema v1 values from the implementation's vendor", () => {
   const schema = rpcObject({ id: rpcString() });
   expect(schema["~standard"].version).toBe(1);
-  expect(schema["~standard"].vendor).toBe("dune");
+  expect(schema["~standard"].vendor).toBe(brand.schemaVendor);
   expect(schema.expects).toBe("object");
   expect(Object.keys(schema.fields)).toEqual(["id"]);
 });

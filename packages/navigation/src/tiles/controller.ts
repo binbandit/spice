@@ -1,5 +1,5 @@
-import type { ReadableStore } from "@dune/core";
-import type { Clock } from "@dune/scheduling";
+import type { ReadableStore } from "@orni/core";
+import type { Clock } from "@orni/scheduling";
 
 import { locationText, sameLink } from "@/links/link";
 import type { Link } from "@/links/link";

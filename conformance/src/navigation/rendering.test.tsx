@@ -1,4 +1,4 @@
-// Rendering navigation: Dune.Root and slots, view props, loading and error views, retained overlays, tiles, leave
+// Rendering navigation: Orni.Root and slots, view props, loading and error views, retained overlays, tiles, leave
 // guards and Link (spec 4.7.3 tests 22, 23, 31-34, 37; research/01b-dune-navigation.md 2.10-2.12).
 
 import { describe, expect, test } from "bun:test";
@@ -15,23 +15,24 @@ import type {
   ViewProps,
 } from "@/impl/navigation-types";
 import { deferred, flushMicrotasks } from "@/support/async";
+import { brand } from "@/support/brand";
 import { entrypointModules, paramsSchema } from "@/support/catalog";
 import { ErrorBoundary, muteConsoleError } from "@/support/error-boundary";
 import { impl } from "@/support/harness";
 import { navigation } from "@/support/navigation";
 import { actOn, renderInAct } from "@/support/render";
 
-const { Dune, createDuneApp, defineEntrypoint, useLeaveGuard } = navigation;
+const { Orni, createOrniApp, defineEntrypoint, useLeaveGuard } = navigation;
 
 const idParams = paramsSchema(type({ id: "string" }));
 
-/** A Dune app over the given module records, recording entrypoint errors. */
+/** A Orni app over the given module records, recording entrypoint errors. */
 const appOf = (
   modules: readonly CatalogModule[],
   options: { readonly surfaces?: Surfaces; readonly links?: LinkPolicy } = {}
 ) => {
   const errors: unknown[] = [];
-  const app = createDuneApp(modules, {
+  const app = createOrniApp(modules, {
     ...options,
     navigation: {
       facts: impl.core.createStore({}, { name: "facts" }),
@@ -151,10 +152,10 @@ const linkApp = (links?: LinkPolicy) => {
 
 const renderLinkApp = async (harness: ReturnType<typeof linkApp>) => {
   await renderInAct(
-    <Dune.Root app={harness.app}>
-      <Dune.Overlay />
-      <Dune.Workspace />
-    </Dune.Root>
+    <Orni.Root app={harness.app}>
+      <Orni.Overlay />
+      <Orni.Workspace />
+    </Orni.Root>
   );
   await openInAct(() => harness.actions.open(harness.home.link()));
   return screen.getByText("go");
@@ -170,9 +171,9 @@ describe("Root and views", () => {
     try {
       await renderInAct(
         <ErrorBoundary>
-          <Dune.Root app={app} home={Home}>
-            <Dune.Workspace />
-          </Dune.Root>
+          <Orni.Root app={app} home={Home}>
+            <Orni.Workspace />
+          </Orni.Root>
         </ErrorBoundary>
       );
     } finally {
@@ -180,7 +181,7 @@ describe("Root and views", () => {
     }
     expect(
       screen.getByText(
-        'caught: <Dune.Root> received a home prop while "view:start" is the workspace index. Remove one of the two.'
+        `caught: <${brand.name}.Root> received a home prop while "view:start" is the workspace index. Remove one of the two.`
       )
     ).toBeTruthy();
   });
@@ -196,9 +197,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Dune.Root app={app}>
-        <Dune.Workspace />
-      </Dune.Root>
+      <Orni.Root app={app}>
+        <Orni.Workspace />
+      </Orni.Root>
     );
     await openInAct(() => actions.open(chat.link({ id: "a" })));
     expect(screen.getByText("view a: loaded a")).toBeTruthy();
@@ -214,9 +215,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Dune.Root app={app}>
-        <Dune.Workspace />
-      </Dune.Root>
+      <Orni.Root app={app}>
+        <Orni.Workspace />
+      </Orni.Root>
     );
     expect(screen.getByText("loading")).toBeTruthy();
     await actOn(() => chunk.resolve({ default: IndexView }));
@@ -239,9 +240,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Dune.Root app={app}>
-        <Dune.Workspace />
-      </Dune.Root>
+      <Orni.Root app={app}>
+        <Orni.Workspace />
+      </Orni.Root>
     );
     const restore = muteConsoleError();
     try {
@@ -266,9 +267,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Dune.Root app={app}>
-        <Dune.Workspace />
-      </Dune.Root>
+      <Orni.Root app={app}>
+        <Orni.Workspace />
+      </Orni.Root>
     );
     const restore = muteConsoleError();
     try {
@@ -296,9 +297,9 @@ describe("retained overlays", () => {
       { surfaces: navigation.declareSurfaces({}, { retain: { overlay: 1 } }) }
     );
     const { container } = await renderInAct(
-      <Dune.Root app={app}>
-        <Dune.Overlay />
-      </Dune.Root>
+      <Orni.Root app={app}>
+        <Orni.Overlay />
+      </Orni.Root>
     );
     await openInAct(() => actions.open(counter.link()));
     await actOn(() => fireEvent.click(screen.getByText("count 0")));
@@ -332,9 +333,9 @@ describe("leave guards", () => {
       },
     ]);
     await renderInAct(
-      <Dune.Root app={app}>
-        <Dune.Workspace />
-      </Dune.Root>
+      <Orni.Root app={app}>
+        <Orni.Workspace />
+      </Orni.Root>
     );
     await openInAct(() => actions.open(editor.link()));
     const outcome: { value?: unknown } = {};
@@ -368,9 +369,9 @@ describe("leave guards", () => {
       },
     ]);
     await renderInAct(
-      <Dune.Root app={app}>
-        <Dune.Workspace />
-      </Dune.Root>
+      <Orni.Root app={app}>
+        <Orni.Workspace />
+      </Orni.Root>
     );
     await openInAct(() => actions.open(editor.link()));
     const first: { outcome?: Promise<unknown> } = {};
@@ -429,7 +430,7 @@ describe("Link", () => {
 });
 
 describe("tiles", () => {
-  test("an inactive Dune.Tile stays mounted, hidden, and keeps its view", async () => {
+  test("an inactive Orni.Tile stays mounted, hidden, and keeps its view", async () => {
     const doc = defineEntrypoint<{ readonly id: string }>({
       params: idParams,
       tileset: true,
@@ -443,7 +444,7 @@ describe("tiles", () => {
     const Tiles = ({ active }: { readonly active: string }) => (
       <>
         {links.map((link) => (
-          <Dune.Tile
+          <Orni.Tile
             active={link.params.id === active}
             key={link.params.id}
             link={link}
@@ -452,16 +453,16 @@ describe("tiles", () => {
       </>
     );
     const { rerender } = await renderInAct(
-      <Dune.Root app={app}>
+      <Orni.Root app={app}>
         <Tiles active="a" />
-      </Dune.Root>
+      </Orni.Root>
     );
     expect(isHidden(screen.getByText("doc b"))).toBe(true);
     await actOn(() =>
       rerender(
-        <Dune.Root app={app}>
+        <Orni.Root app={app}>
           <Tiles active="b" />
-        </Dune.Root>
+        </Orni.Root>
       )
     );
     expect(isHidden(screen.getByText("doc a"))).toBe(true);

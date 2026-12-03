@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["dune-edge", "dune-edge-tauri"]
+members = ["orni-edge", "orni-edge-tauri"]
 
 [workspace.package]
 version = "0.1.0"
@@ -10,7 +10,7 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1.0.105"
-dune-edge = { path = "dune-edge" }
+orni-edge = { path = "orni-edge" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 serde_path_to_error = "0.1.20"

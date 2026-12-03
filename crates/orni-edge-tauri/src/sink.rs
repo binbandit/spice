@@ -1,5 +1,5 @@
 use anyhow::anyhow;
-use dune_edge::FrameSink;
+use orni_edge::FrameSink;
 use tauri::ipc::{Channel, InvokeResponseBody};
 use tokio::sync::mpsc::{self, UnboundedReceiver, error::TryRecvError};
 

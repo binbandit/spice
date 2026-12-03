@@ -1,4 +1,4 @@
-import type { BoundaryPolicy } from "@dune/scheduling";
+import type { BoundaryPolicy } from "@orni/scheduling";
 
 import { unobservedBoundary } from "@/store/boundaries";
 import type { ObservedCleanup, Unsubscribe } from "@/store/types";

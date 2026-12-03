@@ -1,7 +1,7 @@
 // Turns any store value into plain JSON the panel can render, within a size budget.
 //
-// What JSON cannot say directly becomes a tagged node: `{ "~dune": tag, ...fields }`. A plain object that happens to
-// own a `~dune` key is itself tagged (`object`), so a tag can never be forged by a value.
+// What JSON cannot say directly becomes a tagged node: `{ "~orni": tag, ...fields }`. A plain object that happens to
+// own a `~orni` key is itself tagged (`object`), so a tag can never be forged by a value.
 
 import { valueTagKey } from "@/brand";
 

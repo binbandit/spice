@@ -27,8 +27,8 @@ export type {
   StoresOptions,
   StoreSpec,
 } from "@/registry/types";
-export { realClock } from "@dune/scheduling";
-export type { Clock } from "@dune/scheduling";
+export { realClock } from "@orni/scheduling";
+export type { Clock } from "@orni/scheduling";
 export { createDerivedStore } from "@/store/derived";
 export { DerivedCycleError } from "@/store/derived-cycle-error";
 export { DerivedWriteError } from "@/store/derived-write-error";

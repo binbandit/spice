@@ -1,6 +1,6 @@
-// The panel side of the protocol: connects to a collector and keeps what it reported in one Dune store.
-import { createStore } from "@dune/core";
-import type { MeasureEntry, ReadableStore } from "@dune/core";
+// The panel side of the protocol: connects to a collector and keeps what it reported in one Orni store.
+import { createStore } from "@orni/core";
+import type { MeasureEntry, ReadableStore } from "@orni/core";
 
 import type { DevtoolsChannel } from "@/channel/channel";
 import type { EncodedValue } from "@/collector/encode";

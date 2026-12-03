@@ -1,9 +1,9 @@
 {
-  "name": "@dune/devtools",
+  "name": "@orni/devtools",
   "version": "0.0.0",
   "private": true,
   "bin": {
-    "dune-devtools": "./src/bridge/cli.ts"
+    "orni-devtools": "./src/bridge/cli.ts"
   },
   "type": "module",
   "sideEffects": [
@@ -21,8 +21,8 @@
     "dev": "vite dev"
   },
   "dependencies": {
-    "@dune/core": "workspace:*",
-    "@dune/react": "workspace:*"
+    "@orni/core": "workspace:*",
+    "@orni/react": "workspace:*"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^6.3.1",

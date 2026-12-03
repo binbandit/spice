@@ -3,7 +3,7 @@
   "exchanges": [
     {
       "name": "a no-args call replies an ok envelope",
-      "call": { "k": "call", "id": 1, "ch": "dune-rpc:notes:m:count", "p": {} },
+      "call": { "k": "call", "id": 1, "ch": "orni-rpc:notes:m:count", "p": {} },
       "reply": {
         "k": "reply",
         "id": 1,
@@ -16,7 +16,7 @@
       "call": {
         "k": "call",
         "id": 2,
-        "ch": "dune-rpc:notes:m:rows",
+        "ch": "orni-rpc:notes:m:rows",
         "p": { "sessionId": "s1", "start": 2, "extra": true }
       },
       "reply": {
@@ -31,7 +31,7 @@
       "call": {
         "k": "call",
         "id": 3,
-        "ch": "dune-rpc:notes:m:find",
+        "ch": "orni-rpc:notes:m:find",
         "p": { "id": "missing" }
       },
       "reply": {
@@ -46,7 +46,7 @@
       "call": {
         "k": "call",
         "id": 4,
-        "ch": "dune-rpc:notes:m:find",
+        "ch": "orni-rpc:notes:m:find",
         "p": { "id": "a" }
       },
       "reply": {
@@ -59,7 +59,7 @@
     {
       "name": "an untrusted sender gets the denial, before argument validation",
       "sender": "untrusted",
-      "call": { "k": "call", "id": 5, "ch": "dune-rpc:notes:m:find", "p": 42 },
+      "call": { "k": "call", "id": 5, "ch": "orni-rpc:notes:m:find", "p": 42 },
       "reply": {
         "k": "reply",
         "id": 5,
@@ -78,7 +78,7 @@
       "call": {
         "k": "call",
         "id": 6,
-        "ch": "dune-rpc:notes:m:rows",
+        "ch": "orni-rpc:notes:m:rows",
         "p": { "sessionId": "boom", "start": 0 }
       },
       "reply": {
@@ -99,7 +99,7 @@
       "call": {
         "k": "call",
         "id": 7,
-        "ch": "dune-rpc:notes:m:rows",
+        "ch": "orni-rpc:notes:m:rows",
         "p": { "sessionId": "typed", "start": 0 }
       },
       "reply": {
@@ -120,7 +120,7 @@
       "call": {
         "k": "call",
         "id": 8,
-        "ch": "dune-rpc:notes:m:rows",
+        "ch": "orni-rpc:notes:m:rows",
         "p": { "sessionId": 1, "start": 0 }
       },
       "failure": {
@@ -133,7 +133,7 @@
       "call": {
         "k": "call",
         "id": 9,
-        "ch": "dune-rpc:notes:m:count",
+        "ch": "orni-rpc:notes:m:count",
         "p": "x"
       },
       "failure": {
@@ -143,7 +143,7 @@
     },
     {
       "name": "a missing payload is invalid args, not a crash",
-      "call": { "k": "call", "id": 10, "ch": "dune-rpc:notes:m:count" },
+      "call": { "k": "call", "id": 10, "ch": "orni-rpc:notes:m:count" },
       "failure": {
         "code": "edge/invalid-args",
         "detailPrefix": "count: args: "
@@ -154,7 +154,7 @@
       "call": {
         "k": "call",
         "id": 11,
-        "ch": "dune-rpc:notes:probe",
+        "ch": "orni-rpc:notes:probe",
         "p": "rows"
       },
       "reply": {
@@ -169,7 +169,7 @@
       "call": {
         "k": "call",
         "id": 12,
-        "ch": "dune-rpc:notes:probe",
+        "ch": "orni-rpc:notes:probe",
         "p": "nope"
       },
       "reply": {
@@ -187,7 +187,7 @@
     },
     {
       "name": "the probe rejects a payload that is not a method name",
-      "call": { "k": "call", "id": 13, "ch": "dune-rpc:notes:probe", "p": 1 },
+      "call": { "k": "call", "id": 13, "ch": "orni-rpc:notes:probe", "p": 1 },
       "reply": {
         "k": "reply",
         "id": 13,
@@ -203,12 +203,12 @@
     },
     {
       "name": "an unserved method channel is a transport miss",
-      "call": { "k": "call", "id": 14, "ch": "dune-rpc:notes:m:nope", "p": {} },
+      "call": { "k": "call", "id": 14, "ch": "orni-rpc:notes:m:nope", "p": {} },
       "reply": {
         "k": "reply",
         "id": 14,
         "ok": false,
-        "v": "no handler for dune-rpc:notes:m:nope"
+        "v": "no handler for orni-rpc:notes:m:nope"
       }
     },
     {
@@ -216,14 +216,14 @@
       "call": {
         "k": "call",
         "id": 15,
-        "ch": "dune-rpc:ghost:probe",
+        "ch": "orni-rpc:ghost:probe",
         "p": "ping"
       },
       "reply": {
         "k": "reply",
         "id": 15,
         "ok": false,
-        "v": "no handler for dune-rpc:ghost:probe"
+        "v": "no handler for orni-rpc:ghost:probe"
       }
     }
   ]

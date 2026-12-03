@@ -1,15 +1,15 @@
-# @dune/conformance
+# @orni/conformance
 
-The behavioral contract for `@dune/core`, `@dune/react` and `@dune/rpc`. Every test describes behavior through the public API in `src/impl/types.ts` (names from `research/01-dune-core.md`), and every test has been run against the original Dune shipped in the Grok Build app.
+The behavioral contract for `@orni/core`, `@orni/react` and `@orni/rpc`. Every test describes behavior through the public API in `src/impl/types.ts` (names from `research/01-dune-core.md`), and every test has been run against the original Dune shipped in the Grok Build app.
 
 ```sh
-bun run test:oracle   # against the original Dune (DUNE_IMPL=original)
-bun run test:ours     # against our packages (DUNE_IMPL=ours, the default)
+bun run test:oracle   # against the original Dune (ORNI_IMPL=original)
+bun run test:ours     # against our packages (ORNI_IMPL=ours, the default)
 ```
 
 ## How it works
 
-- `src/impl/select.ts` picks the implementation from `DUNE_IMPL`; tests import it through `src/support/harness.ts`.
+- `src/impl/select.ts` picks the implementation from `ORNI_IMPL`; tests import it through `src/support/harness.ts`.
 - `src/impl/original.ts` loads the original at test time from the installed app (`DUNE_ORACLE_BUNDLE`, default `../Grok Build.app/.../renderer/assets/startup-shared-BXJ3Jgzh.js`). `scripts/prepare-oracle.ts` writes a rewritten copy to `.oracle-cache/` (gitignored): the chunk's bundled React is swapped for the repo's React, the document chunk's boot statements are dropped, and the internal store/RPC functions get named exports. The serve side of RPC edges comes from the app's `electron-main/dune-devtools.cjs`. Every rewrite is anchored, so another build fails loudly.
 - `src/impl/ours.ts` maps our packages onto the same `Implementation` type. The implementer owns that file.
 - React tests use the repo's React and Testing Library in both modes. Initial renders go through `renderInAct`, because React 19 only retries a Suspense boundary that suspended inside an awaited `act`.

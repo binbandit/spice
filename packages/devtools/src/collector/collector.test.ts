@@ -8,7 +8,7 @@ import {
   declareStore,
   memberOf,
   storeFamily,
-} from "@dune/core";
+} from "@orni/core";
 
 import { hookGlobal } from "@/brand";
 import { memoryChannelPair } from "@/channel/memory";
@@ -222,8 +222,8 @@ test("read-store encodes the value, cuts it at the budget, and reports a missing
     truncated: false,
     type: "store-value",
     value: {
-      "~dune": "map",
-      entries: [["k", { "~dune": "set", values: [1] }]],
+      "~orni": "map",
+      entries: [["k", { "~orni": "set", values: [1] }]],
     },
     version: 0,
   });

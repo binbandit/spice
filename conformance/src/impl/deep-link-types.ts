@@ -1,4 +1,4 @@
-// Deep-link contract (spec 4.7.1 `@dune/deep-links`, behavior in research/01b-dune-navigation.md 2.13).
+// Deep-link contract (spec 4.7.1 `@orni/deep-links`, behavior in research/01b-dune-navigation.md 2.13).
 import type { Clock, Validator } from "@/impl/types";
 
 export interface RouteStringOptions {

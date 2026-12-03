@@ -1,9 +1,9 @@
-import * as core from "@dune/core";
-import * as deepLinks from "@dune/deep-links";
-import * as navigation from "@dune/navigation";
-import * as react from "@dune/react";
-import * as rpc from "@dune/rpc";
-import * as scheduling from "@dune/scheduling";
+import * as core from "@orni/core";
+import * as deepLinks from "@orni/deep-links";
+import * as navigation from "@orni/navigation";
+import * as react from "@orni/react";
+import * as rpc from "@orni/rpc";
+import * as scheduling from "@orni/scheduling";
 
 import type { NavigationApi } from "@/impl/navigation-types";
 import type { CoreApi, Implementation, ReactApi, RpcApi } from "@/impl/types";
@@ -66,7 +66,7 @@ const rpcApi: RpcApi = {
 
 const navigationApi: NavigationApi = {
   CatalogValidationError: navigation.CatalogValidationError,
-  Dune: navigation.Dune,
+  Orni: navigation.Orni,
   EntrypointBoundary: navigation.EntrypointBoundary,
   HISTORY_CODEC_VERSION: navigation.HISTORY_CODEC_VERSION,
   HomeAndIndexError: navigation.HomeAndIndexError,
@@ -77,7 +77,7 @@ const navigationApi: NavigationApi = {
   TILESET_CODEC_VERSION: navigation.TILESET_CODEC_VERSION,
   available: navigation.available,
   buildCatalogFromModules: navigation.buildCatalogFromModules,
-  createDuneApp: navigation.createDuneApp,
+  createOrniApp: navigation.createOrniApp,
   createNavigationRuntime: navigation.createNavigationRuntime,
   declareSurfaces: navigation.declareSurfaces,
   decodeHistory: navigation.decodeHistory,
@@ -111,7 +111,9 @@ export const loadOurs = (): Promise<Implementation> =>
     brand: {
       devtoolsHook: core.DEVTOOLS_HOOK_GLOBAL,
       edgeFramePrefix: rpc.EDGE_FRAME_SOURCE,
+      name: navigation.PRODUCT,
       rpcPrefix: rpc.CHANNEL_PREFIX,
+      schemaVendor: rpc.SCHEMA_VENDOR,
       viewTransitionPrefix: navigation.VIEW_TRANSITION_PREFIX,
     },
     core: coreApi,

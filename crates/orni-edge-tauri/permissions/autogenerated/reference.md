@@ -1,6 +1,6 @@
 ## Default Permission
 
-Lets a webview connect its channel to the core and post call frames: everything `@dune/transport-tauri` needs.
+Lets a webview connect its channel to the core and post call frames: everything `@orni/transport-tauri` needs.
 
 #### This default permission set includes the following:
 
@@ -19,7 +19,7 @@ Lets a webview connect its channel to the core and post call frames: everything 
 <tr>
 <td>
 
-`dune-edge-tauri:allow-connect`
+`orni-edge-tauri:allow-connect`
 
 </td>
 <td>
@@ -32,7 +32,7 @@ Enables the connect command without any pre-configured scope.
 <tr>
 <td>
 
-`dune-edge-tauri:deny-connect`
+`orni-edge-tauri:deny-connect`
 
 </td>
 <td>
@@ -45,7 +45,7 @@ Denies the connect command without any pre-configured scope.
 <tr>
 <td>
 
-`dune-edge-tauri:allow-post`
+`orni-edge-tauri:allow-post`
 
 </td>
 <td>
@@ -58,7 +58,7 @@ Enables the post command without any pre-configured scope.
 <tr>
 <td>
 
-`dune-edge-tauri:deny-post`
+`orni-edge-tauri:deny-post`
 
 </td>
 <td>

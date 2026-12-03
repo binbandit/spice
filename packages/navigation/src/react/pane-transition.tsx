@@ -1,4 +1,4 @@
-import { useRenderCommitted } from "@dune/react";
+import { useRenderCommitted } from "@orni/react";
 import {
   addTransitionType,
   startTransition,

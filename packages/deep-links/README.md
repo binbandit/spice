@@ -1,4 +1,4 @@
-# @dune/deep-links
+# @orni/deep-links
 
 A strict URL grammar for links that cross a trust boundary (OS open-url events, argv, a browser handing off to the app): `scheme://authority/v<N>/<route>?key=value`. Parsing is total and deterministic, every parsed link has exactly one canonical URL, and nothing here depends on React or the DOM, so the same declaration runs in a main process.
 
@@ -25,7 +25,7 @@ import {
   declareDeepLinkSurface,
   deepLinkRoute,
   routeString,
-} from "@dune/deep-links";
+} from "@orni/deep-links";
 
 export const links = declareDeepLinkSurface({
   authority: "app",
@@ -52,4 +52,4 @@ intake.markRendererReady();
 ## Notes
 
 - `locationRoute()` is the one piece the original build does not ship (tree-shaken), so its signature is ours.
-- Route params share the shape of `@dune/rpc` validators (`expects`, `check`, Standard Schema), without depending on it.
+- Route params share the shape of `@orni/rpc` validators (`expects`, `check`, Standard Schema), without depending on it.

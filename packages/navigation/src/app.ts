@@ -1,4 +1,4 @@
-import type { Clock, StoreRegistry } from "@dune/core";
+import type { Clock, StoreRegistry } from "@orni/core";
 
 import { buildCatalogFromModules } from "@/catalog/catalog";
 import type { Catalog } from "@/catalog/catalog";
@@ -8,7 +8,7 @@ import type { LinkPolicy } from "@/react/link-policy";
 import { createNavigationRuntime } from "@/runtime/runtime";
 import type { NavigationRuntime, RuntimeOptions } from "@/runtime/runtime";
 
-export interface DuneAppOptions<Facts, Deps> {
+export interface OrniAppOptions<Facts, Deps> {
   readonly surfaces?: Surfaces;
   readonly links?: LinkPolicy;
   readonly navigation: RuntimeOptions<Facts, Deps>;
@@ -17,7 +17,7 @@ export interface DuneAppOptions<Facts, Deps> {
   readonly transcriptCardSchema?: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
-export interface DuneApp {
+export interface OrniApp {
   readonly catalog: Catalog;
   readonly runtime: NavigationRuntime;
   readonly stores?: StoreRegistry;
@@ -25,13 +25,13 @@ export interface DuneApp {
 }
 
 /**
- * An app from its module records (`import.meta.glob` maps, or the `dune()` Vite plugin's): the catalog, the
- * navigation runtime over it, and what `<Dune.Root>` provides (stores, link policy).
+ * An app from its module records (`import.meta.glob` maps, or the `orni()` Vite plugin's): the catalog, the
+ * navigation runtime over it, and what `<Orni.Root>` provides (stores, link policy).
  */
-export const createDuneApp = <Facts, Deps>(
+export const createOrniApp = <Facts, Deps>(
   modules: readonly CatalogModule[],
-  options: DuneAppOptions<Facts, Deps>
-): DuneApp => {
+  options: OrniAppOptions<Facts, Deps>
+): OrniApp => {
   const catalog = buildCatalogFromModules(modules, {
     ...(options.surfaces === undefined ? {} : { surfaces: options.surfaces }),
     ...(options.transcriptCardSchema === undefined

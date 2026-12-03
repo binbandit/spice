@@ -78,3 +78,4 @@ export type {
   ServerTransport,
   Unsubscribe,
 } from "@/transport";
+export { SCHEMA_VENDOR } from "@/brand";

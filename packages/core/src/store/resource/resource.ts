@@ -1,5 +1,5 @@
-import { realClock } from "@dune/scheduling";
-import type { Clock } from "@dune/scheduling";
+import { realClock } from "@orni/scheduling";
+import type { Clock } from "@orni/scheduling";
 
 import { registerDevtools } from "@/devtools/hook";
 import { attachMeasures } from "@/devtools/measures";

@@ -1,4 +1,4 @@
-# @dune/core
+# @orni/core
 
 Versioned observable stores with demand-driven loading, for apps that keep their state outside React. No React, no DOM.
 
@@ -24,7 +24,7 @@ Versioned observable stores with demand-driven loading, for apps that keep their
 | `contentEquals(a, b)` | Structural equality for selectors (arrays and plain objects by content, Maps by value, Sets and other objects by identity). |
 | `declareStore({ name, dependencies, create })`, `createStores(declarations, ports, { measures? })` | The store graph; `StoreGraphError` names duplicates, missing dependencies and cycles. |
 | `realClock`, `Clock` | The time seam resources use. |
-| `DevtoolsHook`, `Measures` | `globalThis.__DUNE_DEVTOOLS_HOOK__` registration and the publish/rpc timing sink. Absent hook, zero cost. |
+| `DevtoolsHook`, `Measures` | `globalThis.__ORNI_DEVTOOLS_HOOK__` registration and the publish/rpc timing sink. Absent hook, zero cost. |
 
 ## Example
 
@@ -35,7 +35,7 @@ import {
   createStore,
   createStores,
   declareStore,
-} from "@dune/core";
+} from "@orni/core";
 
 interface Ports {
   readonly engine: {

@@ -22,7 +22,7 @@ pub trait FrameSink: Send + Sync + 'static {
 /// A push payload. The type names its channel, so emitting an event cannot misspell it.
 ///
 /// ```
-/// use dune_edge::Event;
+/// use orni_edge::Event;
 ///
 /// #[derive(serde::Serialize)]
 /// struct Page { count: u32 }
@@ -35,7 +35,7 @@ pub trait FrameSink: Send + Sync + 'static {
 pub trait Event: Serialize {
     /// The edge the event belongs to.
     const EDGE: &'static str;
-    /// The event's name; the channel is `dune-rpc:<EDGE>:e:<NAME>`.
+    /// The event's name; the channel is `orni-rpc:<EDGE>:e:<NAME>`.
     const NAME: &'static str;
 }
 
@@ -154,7 +154,7 @@ enum Route {
     },
 }
 
-/// Routes call frames to served edges, keyed by full channel name like Dune's `ServerTransport`.
+/// Routes call frames to served edges, keyed by full channel name like Orni's `ServerTransport`.
 #[derive(Default)]
 pub struct EdgeServer {
     routes: HashMap<String, Route>,
