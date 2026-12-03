@@ -1,3 +1,6 @@
+import type { BoundaryPolicy } from "@dune/scheduling";
+
+import { unobservedBoundary } from "@/store/boundaries";
 import type { ObservedCleanup, Unsubscribe } from "@/store/types";
 
 /**
@@ -7,6 +10,7 @@ import type { ObservedCleanup, Unsubscribe } from "@/store/types";
  */
 export class Observation {
   readonly #start: () => ObservedCleanup;
+  readonly #boundary: BoundaryPolicy;
   #count = 0;
   #active = false;
   #cleanup: ObservedCleanup = undefined;
@@ -15,8 +19,13 @@ export class Observation {
   // Releases of the observers that arrived while `start` ran; undone together if it throws.
   #starting: Unsubscribe[] | null = null;
 
-  constructor(start: () => ObservedCleanup) {
+  /** `boundary` is where the cleanup waits after the last observer leaves. */
+  constructor(
+    start: () => ObservedCleanup,
+    boundary: BoundaryPolicy = unobservedBoundary
+  ) {
     this.#start = start;
+    this.#boundary = boundary;
   }
 
   get count(): number {
@@ -91,11 +100,13 @@ export class Observation {
       return;
     }
     this.#releaseArmed = true;
-    queueMicrotask(() => {
-      this.#releaseArmed = false;
-      if (this.#count === 0) {
-        this.end();
-      }
-    });
+    this.#boundary.arm(this.#releaseIfUnobserved);
   }
+
+  readonly #releaseIfUnobserved = (): void => {
+    this.#releaseArmed = false;
+    if (this.#count === 0) {
+      this.end();
+    }
+  };
 }

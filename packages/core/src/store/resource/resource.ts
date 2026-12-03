@@ -1,8 +1,9 @@
+import { realClock } from "@dune/scheduling";
+import type { Clock } from "@dune/scheduling";
+
 import { registerDevtools } from "@/devtools/hook";
 import { attachMeasures } from "@/devtools/measures";
 import type { Measures } from "@/devtools/measures";
-import { realClock } from "@/scheduling/clock";
-import type { Clock } from "@/scheduling/clock";
 import { ClassifiedFailure } from "@/store/classified-failure";
 import type { Failure } from "@/store/classified-failure";
 import { Observation } from "@/store/observation";

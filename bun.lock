@@ -33,6 +33,9 @@
     "packages/core": {
       "name": "@dune/core",
       "version": "0.0.0",
+      "dependencies": {
+        "@dune/scheduling": "workspace:*",
+      },
     },
     "packages/deep-links": {
       "name": "@dune/deep-links",
@@ -76,6 +79,10 @@
       "dependencies": {
         "@standard-schema/spec": "^1.1.0",
       },
+    },
+    "packages/scheduling": {
+      "name": "@dune/scheduling",
+      "version": "0.0.0",
     },
     "packages/transport-frames": {
       "name": "@dune/transport-frames",
@@ -149,6 +156,8 @@
     "@dune/react": ["@dune/react@workspace:packages/react"],
 
     "@dune/rpc": ["@dune/rpc@workspace:packages/rpc"],
+
+    "@dune/scheduling": ["@dune/scheduling@workspace:packages/scheduling"],
 
     "@dune/transport-frames": ["@dune/transport-frames@workspace:packages/transport-frames"],
 

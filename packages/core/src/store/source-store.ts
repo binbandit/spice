@@ -1,5 +1,6 @@
 import { attachMeasures } from "@/devtools/measures";
 import type { Measures } from "@/devtools/measures";
+import { notifyBoundary } from "@/store/boundaries";
 import { Emitter } from "@/store/emitter";
 import { recordWrite } from "@/store/epoch";
 import { deferToBatch, inFlush } from "@/store/flush";
@@ -58,7 +59,7 @@ export class SourceStore<T> implements Store<T> {
       this.#transitionPending = true;
       if (!this.#transitionArmed) {
         this.#transitionArmed = true;
-        queueMicrotask(this.#publishTransition);
+        notifyBoundary.arm(this.#publishTransition);
       }
       return;
     }

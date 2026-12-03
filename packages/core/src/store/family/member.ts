@@ -1,5 +1,6 @@
 import { attachMeasures, isMeasurable } from "@/devtools/measures";
 import type { Measures } from "@/devtools/measures";
+import { memberUnobservedBoundary } from "@/store/boundaries";
 import type { MemberEntry, MemberHost } from "@/store/family/types";
 import {
   disposerOf,
@@ -63,7 +64,10 @@ export class Member<K, M> implements MemberEntry<K, M> {
     this.#observation =
       onObserved === undefined
         ? null
-        : new Observation(() => onObserved({ key, member: this.view, text }));
+        : new Observation(
+            () => onObserved({ key, member: this.view, text }),
+            memberUnobservedBoundary
+          );
     if (isReadableStore(created)) {
       this.#store = created;
       this.view = { ...created, ...this.#storeView(created, true) };

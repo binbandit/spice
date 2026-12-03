@@ -1,4 +1,5 @@
-import type { Clock } from "@/scheduling/clock";
+import type { Clock } from "@dune/scheduling";
+
 import type { Failure } from "@/store/classified-failure";
 import type { SuspenseThenable } from "@/store/thenable";
 import type {
