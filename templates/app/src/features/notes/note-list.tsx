@@ -1,5 +1,4 @@
 import { Link, useAppNavigation } from "@orni/navigation";
-import type { Committed } from "@orni/navigation";
 import { useStoreHandle, useStoreValue } from "@orni/react";
 
 import { notes } from "@/features/notes/store";
@@ -10,19 +9,12 @@ const dateFormat = new Intl.DateTimeFormat(undefined, {
   month: "short",
 });
 
-// The workspace slot holds one link; only declared stack slots hold several.
-const isSingle = (
-  committed: Committed
-): committed is Exclude<Committed, readonly unknown[]> =>
-  !Array.isArray(committed);
-
 /** The sidebar list. Suspends on its first load, so render it inside a Suspense boundary. */
 export const NoteList = () => {
   const { list } = useStoreHandle(notes);
   const snapshot = useStoreValue(list);
   const { workspace } = useAppNavigation();
-  const shown = isSingle(workspace) ? workspace : null;
-  const openId = noteEntry.is(shown) ? shown.params.id : null;
+  const openId = noteEntry.is(workspace) ? workspace.params.id : null;
 
   if (snapshot.status !== "ready" || snapshot.value.length === 0) {
     return <p className="text-muted px-2 py-1.5 text-sm">No notes yet.</p>;

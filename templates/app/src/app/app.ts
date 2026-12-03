@@ -39,3 +39,10 @@ export const createApp = ({
 };
 
 export type App = ReturnType<typeof createApp>;
+
+// Types useAppNavigation() from this app's slots (each declared slot: one Link or null, or a stack of links).
+declare module "@orni/navigation" {
+  interface Register {
+    app: App;
+  }
+}

@@ -17,9 +17,11 @@ const SettingsView = () => {
   const navigation = useAppNavigation();
   const dialog = useRef<HTMLDialogElement>(null);
 
-  // A modal <dialog> gives focus trapping, Escape and the top layer for free.
+  // A modal <dialog> gives focus trapping, Escape and the top layer for free. It focuses its first
+  // control; a radio group should start on the checked option instead.
   useEffect(() => {
     dialog.current?.showModal();
+    dialog.current?.querySelector<HTMLInputElement>("input:checked")?.focus();
   }, []);
 
   return (
