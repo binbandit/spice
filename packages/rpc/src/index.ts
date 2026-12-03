@@ -1,6 +1,6 @@
 export { eventChannel, methodChannel, probeChannel } from "@/channels";
 export { bridgeEdge } from "@/client";
-export type { BridgeOptions, RpcMeasure, RpcMeasures } from "@/client";
+export type { BridgeOptions } from "@/client";
 export {
   EDGE_HANDLER_FAILED,
   EDGE_INVALID_ARGS,
@@ -30,6 +30,7 @@ export { EdgeCallFailure } from "@/edge-call-failure";
 export { EdgeTrustPolicyMissingError } from "@/edge-trust-policy-missing-error";
 export type { EdgeClient, EventHandlers } from "@/edge-types";
 export type { Envelope } from "@/envelope";
+export type { RpcMeasure, RpcMeasures } from "@/measures";
 export { RpcMethodDeclarationError } from "@/rpc-method-declaration-error";
 export {
   rpcArray,
