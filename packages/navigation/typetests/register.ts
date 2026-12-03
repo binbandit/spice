@@ -33,6 +33,8 @@ export const NavigationProbe = () => {
   const notAList: readonly Link[] = navigation.rhs;
   // @ts-expect-error a slot the app does not declare
   const missing: unknown = navigation.sidebar;
+  // @ts-expect-error rekey moves follow memory; it is on useNavigationActions
+  navigation.rekey("rhs", { from: "a", to: "b" });
   return [workspace, panel, rhs, notAList, missing] as const;
 };
 

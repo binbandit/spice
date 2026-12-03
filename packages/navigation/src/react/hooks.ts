@@ -23,8 +23,14 @@ export function useNavigationRuntime(): NavigationRuntime {
 export const useNavigationActions = (): NavigationActions =>
   useRoot("useNavigationActions").app.runtime.actions;
 
+/** The actions apps navigate with: `rekey` (moving follow memory) stays on `useNavigationActions`. */
+export type AppActions = Omit<NavigationActions, "rekey">;
+
 export type AppNavigation<S extends Surfaces = RegisteredSurfaces> =
-  NavigationActions & PresentedState<S> & { readonly tilesets: TilesetReader };
+  AppActions & PresentedState<S> & { readonly tilesets: TilesetReader };
+
+const appActionsOf = ({ rekey, ...actions }: NavigationActions): AppActions =>
+  actions;
 
 /**
  * The actions with what the root committed: each slot's links (typed by the registered app's slots: a single
@@ -35,7 +41,11 @@ export function useAppNavigation(): AppNavigation<Surfaces> {
   const { runtime } = useRoot("useAppNavigation").app;
   const { presented } = useFrame("useAppNavigation");
   return useMemo(
-    () => ({ ...presented, ...runtime.actions, tilesets: runtime.tilesets }),
+    () => ({
+      ...presented,
+      ...appActionsOf(runtime.actions),
+      tilesets: runtime.tilesets,
+    }),
     [presented, runtime]
   );
 }
