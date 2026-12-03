@@ -1,3 +1,4 @@
+import { isHoldableStore } from "@dune/core";
 import type {
   Commit,
   CommitKind,
@@ -5,8 +6,6 @@ import type {
   Unsubscribe,
 } from "@dune/core";
 import { startTransition } from "react";
-
-import { isHoldable } from "@/binding/guards";
 
 export interface Receiver {
   readonly deliver: (store: ReadableStore<unknown>, kind: CommitKind) => void;
@@ -28,7 +27,7 @@ export class FanOut {
   }
 
   get holdable(): boolean {
-    return isHoldable(this.#store);
+    return isHoldableStore(this.#store);
   }
 
   /** Holdable stores are joined through `holdCommits` (no demand); others through `subscribeCommits`. */
@@ -36,7 +35,7 @@ export class FanOut {
     this.#receivers.add(receiver);
     if (this.#receivers.size === 1) {
       const store = this.#store;
-      this.#release = isHoldable(store)
+      this.#release = isHoldableStore(store)
         ? store.holdCommits(this.#onCommit)
         : store.subscribeCommits(this.#onCommit);
     }
@@ -52,7 +51,7 @@ export class FanOut {
   observe(): Unsubscribe {
     this.#observers += 1;
     const store = this.#store;
-    if (this.#observers === 1 && isHoldable(store)) {
+    if (this.#observers === 1 && isHoldableStore(store)) {
       this.#observation = store.observeWork();
     }
     let observing = true;

@@ -1,11 +1,6 @@
-type Seen = Map<object, Set<object>>;
+import { isPlainObject } from "@/store/guards";
 
-const isPlainObject = (
-  value: object
-): value is Record<PropertyKey, unknown> => {
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-};
+type Seen = Map<object, Set<object>>;
 
 /** Records that `a` is being compared with `b`; true when it already was (a cycle: assume equal). */
 const revisits = (seen: Seen, a: object, b: object): boolean => {

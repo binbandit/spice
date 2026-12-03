@@ -1,8 +1,13 @@
-import { createStore, ensureMember } from "@dune/core";
+import {
+  isReadableStore,
+  isStoreDeclaration,
+  createStore,
+  ensureMember,
+} from "@dune/core";
 import type { ReadableStore, StoreDeclaration, StoreFamily } from "@dune/core";
 import { useContext, useMemo } from "react";
 
-import { isDeclaration, isObject, isStoreLike } from "@/binding/guards";
+import { isObject } from "@/binding/guards";
 import type { Equality, Selector } from "@/binding/shown";
 import { resolveDeclaration, targetOf } from "@/binding/source";
 import type { SourceValue } from "@/binding/source";
@@ -60,10 +65,10 @@ const familyStoreOf = (
   parent: unknown
 ): ReadableStore<StoreFamily<unknown, unknown>> => {
   const store =
-    isObject(parent) && !isStoreLike(parent) && "value" in parent
+    isObject(parent) && !isReadableStore(parent) && "value" in parent
       ? parent.value
       : parent;
-  if (!(isStoreLike(store) && isFamilyStore(store))) {
+  if (!(isReadableStore(store) && isFamilyStore(store))) {
     throw new TypeError(
       "useMemberValue needs a store whose value is a storeFamily, or a handle with one as value"
     );
@@ -106,7 +111,7 @@ export function useMemberValue(
 ): unknown {
   const registry = useContext(StoresContext);
   const family = familyStoreOf(
-    isDeclaration(parent) ? resolveDeclaration(registry, parent) : parent
+    isStoreDeclaration(parent) ? resolveDeclaration(registry, parent) : parent
   );
   ensureMember(family, key);
   const peek = useMemo(() => peekWith(family, key), [family, key]);

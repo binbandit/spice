@@ -6,7 +6,7 @@ import type {
   MemberOptions,
   StoreFamily,
 } from "@/store/family/types";
-import { isWritable } from "@/store/guards";
+import { isWritableStore } from "@/store/guards";
 import type { ReadableStore, Store } from "@/store/types";
 
 /** The initial value of a store that holds a keyed family of member stores. */
@@ -53,7 +53,7 @@ export const ensureMember = <K, M>(
   key: K
 ): void => {
   const family = parent.get();
-  if (family instanceof Membership && isWritable(parent)) {
+  if (family instanceof Membership && isWritableStore(parent)) {
     family.ensure(parent, key);
   }
 };

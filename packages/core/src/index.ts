@@ -13,7 +13,11 @@ export type {
   PublishMeasure,
   RpcMeasure,
 } from "@/devtools/measures";
-export { createStores, declareStore } from "@/registry/declare";
+export {
+  createStores,
+  declareStore,
+  isStoreDeclaration,
+} from "@/registry/declare";
 export { StoreGraphError } from "@/registry/store-graph-error";
 export type {
   StoreContext,
@@ -54,6 +58,11 @@ export type {
   Settled,
   WriteRun,
 } from "@/store/resource/types";
+export {
+  isHoldableStore,
+  isReadableStore,
+  isWritableStore,
+} from "@/store/guards";
 export { createStore } from "@/store/store";
 export type {
   Commit,

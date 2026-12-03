@@ -7,7 +7,7 @@ import { DerivedWriteError } from "@/store/derived-write-error";
 import { Emitter } from "@/store/emitter";
 import { writeEpoch } from "@/store/epoch";
 import { deferToFlushEnd, flushCommitKind, inFlush } from "@/store/flush";
-import { isHoldable } from "@/store/guards";
+import { isHoldableStore } from "@/store/guards";
 import { Observation } from "@/store/observation";
 import { SourceStore } from "@/store/source-store";
 import type {
@@ -40,7 +40,9 @@ const listenToNothing = () => {
 };
 
 const observe = (store: ReadableStore<unknown>): Unsubscribe =>
-  isHoldable(store) ? store.observeWork() : store.subscribe(listenToNothing);
+  isHoldableStore(store)
+    ? store.observeWork()
+    : store.subscribe(listenToNothing);
 
 type Dependencies = Map<ReadableStore<unknown>, number>;
 
@@ -278,7 +280,7 @@ class Derived<T> implements DerivedStore<T> {
       }
       inFlush(commit.kind, this.#onPoke);
     };
-    return isHoldable(store)
+    return isHoldableStore(store)
       ? store.holdCommits(poke)
       : store.subscribeCommits(poke);
   };

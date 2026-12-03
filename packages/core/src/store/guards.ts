@@ -3,7 +3,18 @@ import type { HoldableStore, ReadableStore, Store } from "@/store/types";
 export const isObject = (value: unknown): value is object =>
   typeof value === "object" && value !== null;
 
-export const isStoreLike = (value: unknown): value is ReadableStore<unknown> =>
+/** An object literal or a null-prototype record: what equality and registry walks look into. */
+export const isPlainObject = (
+  value: object
+): value is Record<PropertyKey, unknown> => {
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+};
+
+/** Has the readable store surface; stores from anywhere qualify, not just Dune-built ones. */
+export const isReadableStore = (
+  value: unknown
+): value is ReadableStore<unknown> =>
   isObject(value) &&
   "get" in value &&
   typeof value.get === "function" &&
@@ -11,13 +22,14 @@ export const isStoreLike = (value: unknown): value is ReadableStore<unknown> =>
   "subscribe" in value &&
   "subscribeCommits" in value;
 
-export const isHoldable = <T>(
+export const isHoldableStore = <T>(
   store: ReadableStore<T>
 ): store is HoldableStore<T> =>
   "holdCommits" in store && "observeWork" in store;
 
-export const isWritable = <T>(store: ReadableStore<T>): store is Store<T> =>
-  "set" in store && "update" in store;
+export const isWritableStore = <T>(
+  store: ReadableStore<T>
+): store is Store<T> => "set" in store && "update" in store;
 
 /** A bound `dispose`, when the value has one. */
 export const disposerOf = (value: unknown): (() => void) | null => {

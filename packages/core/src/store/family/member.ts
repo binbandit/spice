@@ -3,10 +3,10 @@ import type { Measures } from "@/devtools/measures";
 import type { MemberEntry, MemberHost } from "@/store/family/types";
 import {
   disposerOf,
-  isHoldable,
+  isHoldableStore,
   isObject,
-  isStoreLike,
-  isWritable,
+  isReadableStore,
+  isWritableStore,
 } from "@/store/guards";
 import { Observation } from "@/store/observation";
 import type {
@@ -20,7 +20,7 @@ import type {
 const hasSnapshots = (
   value: object
 ): value is { readonly snapshots: ReadableStore<unknown> } =>
-  "snapshots" in value && isStoreLike(value.snapshots);
+  "snapshots" in value && isReadableStore(value.snapshots);
 
 const releaseNothing = () => {
   // a member that is gone takes no new holds
@@ -64,7 +64,7 @@ export class Member<K, M> implements MemberEntry<K, M> {
       onObserved === undefined
         ? null
         : new Observation(() => onObserved({ key, member: this.view, text }));
-    if (isStoreLike(created)) {
+    if (isReadableStore(created)) {
       this.#store = created;
       this.view = { ...created, ...this.#storeView(created, true) };
     } else if (isObject(created) && hasSnapshots(created)) {
@@ -172,7 +172,7 @@ export class Member<K, M> implements MemberEntry<K, M> {
       version: () =>
         this.#frozen === null ? inner.version() : this.#frozen.version,
     };
-    const holds = isHoldable(inner)
+    const holds = isHoldableStore(inner)
       ? {
           holdCommits: (listener: (commit: Commit) => void) =>
             this.#through(() => inner.holdCommits(listener), false),
@@ -180,7 +180,7 @@ export class Member<K, M> implements MemberEntry<K, M> {
         }
       : {};
     const writes =
-      writable && isWritable(inner)
+      writable && isWritableStore(inner)
         ? {
             set: (next: unknown, options?: WriteOptions) => {
               if (this.#phase === "live") {

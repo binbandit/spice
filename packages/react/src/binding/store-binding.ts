@@ -1,3 +1,4 @@
+import { isStoreDeclaration } from "@dune/core";
 import {
   use,
   useContext,
@@ -9,7 +10,6 @@ import {
 } from "react";
 
 import { Binding } from "@/binding/binding";
-import { isDeclaration } from "@/binding/guards";
 import { evaluate, rebase } from "@/binding/shown";
 import type { Equality, Selector, Shown } from "@/binding/shown";
 import { resolveDeclaration, storeOf, targetOf } from "@/binding/source";
@@ -80,7 +80,7 @@ export function useStoreValue(
   equals?: Equality
 ): unknown {
   const registry = useContext(StoresContext);
-  const resolved = isDeclaration(source)
+  const resolved = isStoreDeclaration(source)
     ? resolveDeclaration(registry, source)
     : source;
   return useBoundValue(targetOf(resolved, "useStoreValue"), selector, equals);

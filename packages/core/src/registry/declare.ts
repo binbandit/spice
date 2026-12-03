@@ -25,7 +25,7 @@ interface Declared {
   readonly site: Error | null;
 }
 
-const declared = new WeakMap<StoreDeclaration, Declared>();
+const declared = new WeakMap<object, Declared>();
 
 /** Declares a store for `createStores`; the frozen token carries the created type and the ports `create` needs. */
 export function declareStore<
@@ -50,6 +50,10 @@ export function declareStore(
   });
   return declaration;
 }
+
+/** True for a token `declareStore` made (a look-alike object is not one). */
+export const isStoreDeclaration = (value: unknown): value is StoreDeclaration =>
+  typeof value === "object" && value !== null && declared.has(value);
 
 type PortsOf<Declaration> = (
   Declaration extends StoreDeclaration<string, unknown, infer Ports>

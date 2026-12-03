@@ -1,17 +1,12 @@
 import { attachMeasures, isMeasurable } from "@/devtools/measures";
 import type { Measures } from "@/devtools/measures";
 import { attachFamilyMeasures, isStoreFamily } from "@/store/family/family";
-import { isObject, isStoreLike } from "@/store/guards";
+import { isObject, isPlainObject, isReadableStore } from "@/store/guards";
 import type { ReadableStore } from "@/store/types";
 
 // What a declaration's `create` returned: a store, a resource, or a handle object holding stores.
-const isPlainContainer = (value: object): boolean => {
-  if (Array.isArray(value)) {
-    return true;
-  }
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-};
+const isPlainContainer = (value: object): boolean =>
+  Array.isArray(value) || isPlainObject(value);
 
 const WALK_DEPTH = 4;
 
@@ -80,21 +75,21 @@ export const attachMeasuresTo = (
   measures: Measures
 ): void => {
   walk(created, (value) => {
-    if (isStoreLike(value)) {
+    if (isReadableStore(value)) {
       attachFamilyMeasures(value.get(), measures);
     }
     if (isMeasurable(value)) {
       value[attachMeasures](measures);
       return true;
     }
-    return isStoreLike(value);
+    return isReadableStore(value);
   });
 };
 
 export const familyStoresOf = (created: unknown): ReadableStore<unknown>[] => {
   const stores: ReadableStore<unknown>[] = [];
   walk(created, (value) => {
-    if (!isStoreLike(value)) {
+    if (!isReadableStore(value)) {
       return false;
     }
     if (isStoreFamily(value.get())) {

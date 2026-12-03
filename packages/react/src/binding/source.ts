@@ -1,3 +1,4 @@
+import { isReadableStore } from "@dune/core";
 import type {
   ReadableStore,
   Settled,
@@ -5,7 +6,7 @@ import type {
   StoreRegistry,
 } from "@dune/core";
 
-import { isObject, isResourceLike, isStoreLike } from "@/binding/guards";
+import { isObject, isResourceLike } from "@/binding/guards";
 import type { ResourceLike } from "@/binding/guards";
 import { PendingRead } from "@/binding/pending-read";
 import { StoresProviderMissingError } from "@/stores-provider-missing-error";
@@ -44,12 +45,12 @@ export const resolveDeclaration = (
 };
 
 export const targetOf = (source: unknown, hook: string): Target => {
-  if (isResourceLike(source) || isStoreLike(source)) {
+  if (isResourceLike(source) || isReadableStore(source)) {
     return source;
   }
   const inner =
     isObject(source) && "value" in source ? source.value : undefined;
-  if (isResourceLike(inner) || isStoreLike(inner)) {
+  if (isResourceLike(inner) || isReadableStore(inner)) {
     return inner;
   }
   throw new TypeError(
