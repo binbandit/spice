@@ -32,7 +32,7 @@ export function createStore<T>(
       ? new SourceStore(initial, name, observation)
       : new DisposableSourceStore(initial, name, observation, () => {
           release?.();
-          onDispose.call(options);
+          onDispose();
         });
   if (options.name !== undefined) {
     release = registerDevtools(() => ({

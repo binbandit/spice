@@ -7,7 +7,6 @@ export class DisposableSourceStore<T>
   extends SourceStore<T>
   implements DisposableStore<T>
 {
-  readonly #observation: Observation | null;
   readonly #onDispose: () => void;
   #disposed = false;
 
@@ -18,7 +17,6 @@ export class DisposableSourceStore<T>
     onDispose: () => void
   ) {
     super(initial, name, observation);
-    this.#observation = observation;
     this.#onDispose = onDispose;
   }
 
@@ -28,7 +26,7 @@ export class DisposableSourceStore<T>
     }
     this.#disposed = true;
     try {
-      this.#observation?.close();
+      this.closeObservation();
     } finally {
       this.#onDispose();
     }

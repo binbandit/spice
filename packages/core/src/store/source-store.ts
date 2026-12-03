@@ -90,6 +90,11 @@ export class SourceStore<T> implements Store<T> {
     return this.#emitter.listenerCount;
   }
 
+  /** Ends observation for good; for the disposable variant. */
+  protected closeObservation(): void {
+    this.#observation?.close();
+  }
+
   #observe(detach: Unsubscribe): Unsubscribe {
     return this.#observation === null
       ? detach
