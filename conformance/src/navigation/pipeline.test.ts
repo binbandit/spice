@@ -218,7 +218,9 @@ describe("resolve", () => {
   test("17. a resolve promise marks the slot pending.resolving until it settles", async () => {
     const gate = deferred<null>();
     const slow = entrypoint("/features/slow/workspace", {
-      resolve: () => gate.promise,
+      resolve: async () => {
+        await gate.promise;
+      },
     });
     const { actions, runtime, state } = runtimeOf([slow]);
     const opening = actions.open(slow.declaration.link());
