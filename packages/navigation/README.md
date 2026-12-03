@@ -67,13 +67,27 @@ export const Shell = () => (
 );
 ```
 
-Declare the virtual module for TypeScript once in the app:
+## Vite plugin
+
+`orni()` from `@orni/navigation/vite` serves one virtual module, `virtual:orni/catalog` (also exported as `CATALOG_MODULE`). Its only export, `modules`, holds the records `createOrniApp` and `buildCatalogFromModules` take: every `entrypoint.ts`, `card.ts`, `loading.tsx` and `error.tsx` under `root` as eager modules, and every `view.tsx` and `layout.tsx` as lazy ones, so views are code-split per entrypoint.
+
+```ts
+// vite.config.ts
+import { orni } from "@orni/navigation/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({ plugins: [orni({ root: "/src" })] }); // root defaults to /src
+```
+
+Declare the module for TypeScript once in the app:
 
 ```ts
 declare module "virtual:orni/catalog" {
   export const modules: readonly import("@orni/navigation").CatalogModule[];
 }
 ```
+
+Without Vite, pass the same records yourself, for example from `import.meta.glob` or a hand-written list of `{ path, module }`.
 
 ## Devtools
 
