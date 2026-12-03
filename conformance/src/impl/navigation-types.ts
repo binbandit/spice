@@ -565,6 +565,19 @@ export interface LeaveGuard {
   readonly confirm: (signal: AbortSignal) => boolean | Promise<boolean>;
 }
 
+/**
+ * What `useAppNavigation()` returns: the actions plus the presented state. Every declared slot is present (a stack
+ * slot reads `[]` when empty); slots beyond workspace and overlay depend on the app, so only those two are named.
+ */
+export type AppNavigation = NavigationActions & {
+  readonly workspace: Committed;
+  readonly overlay: Committed;
+  readonly pending: Readonly<Record<string, boolean>>;
+  readonly canGoBack: boolean;
+  readonly canGoForward: boolean;
+  readonly cause: NavCause;
+};
+
 export interface NavigationApi {
   readonly redirect: (
     link: Link,
@@ -642,8 +655,7 @@ export interface NavigationApi {
     readonly onCaught: (error: unknown, componentStack: string | null) => void;
     readonly children?: ReactNode;
   }>;
-  readonly useAppNavigation: () => NavigationActions &
-    Readonly<Record<string, unknown>>;
+  readonly useAppNavigation: () => AppNavigation;
   readonly useNavigationActions: () => NavigationActions;
   readonly useNavigationRuntime: () => NavigationRuntime;
   readonly useLeaveGuard: (guard: LeaveGuard) => void;

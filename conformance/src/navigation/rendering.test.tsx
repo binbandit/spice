@@ -5,9 +5,10 @@ import { describe, expect, test } from "bun:test";
 
 import { act, fireEvent, screen } from "@testing-library/react";
 import { type } from "arktype";
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 
 import type {
+  AppNavigation,
   CatalogModule,
   ErrorViewProps,
   LinkPolicy,
@@ -22,7 +23,13 @@ import { impl } from "@/support/harness";
 import { navigation } from "@/support/navigation";
 import { actOn, renderInAct } from "@/support/render";
 
-const { Orni, createOrniApp, defineEntrypoint, useLeaveGuard } = navigation;
+const {
+  Orni,
+  createOrniApp,
+  defineEntrypoint,
+  useAppNavigation,
+  useLeaveGuard,
+} = navigation;
 
 const idParams = paramsSchema(type({ id: "string" }));
 
@@ -278,6 +285,55 @@ describe("Root and views", () => {
       restore();
     }
     expect(screen.getByText("This view failed to load.")).toBeTruthy();
+  });
+});
+
+describe("useAppNavigation", () => {
+  test("returns the actions with every presented slot, pending flags, history flags and cause", async () => {
+    const chat = defineEntrypoint();
+    const side = defineEntrypoint();
+    const { app } = appOf(
+      [
+        ...entrypointModules("/features/chat/workspace", chat as never),
+        ...entrypointModules("/features/side/rhs", side as never),
+      ],
+      { surfaces: navigation.declareSurfaces({ rhs: "single", tray: "stack" }) }
+    );
+    const seen: AppNavigation[] = [];
+    const Probe = () => {
+      const current = useAppNavigation();
+      useLayoutEffect(() => {
+        seen.push(current);
+      });
+      return null;
+    };
+    await renderInAct(
+      <Orni.Root app={app}>
+        <Probe />
+      </Orni.Root>
+    );
+    await openInAct(() => app.runtime.actions.open(chat.link()));
+    await openInAct(() => app.runtime.actions.open(side.link()));
+    const current = seen.at(-1);
+    expect(typeof current?.open).toBe("function");
+    expect(typeof current?.rekey).toBe("function");
+    expect(current?.workspace).toMatchObject({ entrypointId: "view:chat" });
+    expect(current?.overlay).toBeNull();
+    expect(
+      current === undefined ? null : Reflect.get(current, "rhs")
+    ).toMatchObject({ entrypointId: "rhs:side" });
+    expect(current === undefined ? null : Reflect.get(current, "tray")).toEqual(
+      []
+    );
+    expect(current?.pending).toEqual({
+      overlay: false,
+      rhs: false,
+      tray: false,
+      workspace: false,
+    });
+    expect([current?.canGoBack, current?.canGoForward, current?.cause]).toEqual(
+      [true, false, "open"]
+    );
   });
 });
 
