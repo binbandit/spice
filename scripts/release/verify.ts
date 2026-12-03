@@ -110,6 +110,10 @@ const runPublint = async (stagedDir: string, manifest: Manifest) => {
 };
 
 const runAttw = async (tarball: string, manifest: Manifest) => {
+  // A command-line package (no exports) has no types to check.
+  if (manifest.exports === undefined) {
+    return;
+  }
   const data = new Uint8Array(await Bun.file(tarball).arrayBuffer());
   const result = await checkPackage(createPackageFromTarballData(data));
   if (!result.types) {

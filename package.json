@@ -16,7 +16,8 @@
     "test:transports": "bun run --filter './packages/transport-*' test:conformance",
     "build": "bun scripts/release/build.ts",
     "release:verify": "bun scripts/release/verify.ts",
-    "release:check": "bun run build && bun run release:verify"
+    "release:check": "bun run build && bun run release:verify && bun run release:starter",
+    "release:starter": "bun scripts/release/starter.ts"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "^0.18.5",

@@ -3,7 +3,8 @@
 ```sh
 bun run build            # every package -> .release/packages/<folder> (ESM + bundled .d.ts + publish manifest)
 bun run release:verify   # pack each one, lint it, and prove a consumer can install, type-check and import it
-bun run release:check    # both
+bun run release:starter  # generate an app with create-orni-app, check and build it, type-check the docs' samples
+bun run release:check    # all three
 ```
 
 `.release/` is gitignored. Packages are never built or packed in place: their `exports` keep pointing at `./src/*.ts`, so Bun, Vite and `tsc -b` keep running sources with no build step, and `tsc -b`'s declaration output in `packages/*/dist` never meets the published files.
@@ -30,6 +31,7 @@ What a package builds and publishes comes from its `package.json` by convention 
 | `files` | `files` if set, else `dist` plus the data folders |
 | `scripts`, `devDependencies` | dropped |
 | `publishConfig.exports` / `.bin` | used instead of the derived ones, when a package states them |
+| `bundledDirs: { "<to>": "<from>" }` | `<from>` (relative to the package) copied to `<to>` and published; `create-orni-app` ships `templates/app` as `template` this way |
 
 The package's `README.md` and `LICENSE` (or the repository's) are copied next to the build.
 
@@ -48,8 +50,18 @@ Then one consumer in `.release/consumer` installs every tarball (inter-package d
 
 Any problem exits 1 with the package and the reason.
 
+## Starter (`starter.ts`)
+
+Proves `bun create orni-app` gives a working app, against the packages as they would publish:
+
+1. The built `create-orni-app` generates an app in a temporary directory with `--local <repo>`, which points every `@orni/*` dependency at its tarball in `.release/tarballs` (tarballs, not folders, so the app gets one copy of `@orni/core`).
+2. In the app: `bun install`, `bun run check` (tsc, Ultracite, `bun test`) and `bun run build`.
+3. **Doc samples** (`snippets.ts`): every `ts`/`tsx` block in `README.md`, `docs/**` and `skills/orni/SKILL.md` type-checks as its own module inside that app, so `@/...` imports resolve to the starter's real files and the app's registered ports apply. A block marked `ts file=src/<path>` is written into the app first (a walkthrough's new files) and removed after its document; a block marked `ts fragment` is skipped and counted.
+
+The app stays on disk when a step fails, and the failure names it.
+
 ## CI
 
-`.github/workflows/ci.yml` runs on Ubuntu and macOS: `bun install --frozen-lockfile`, `bunx tsc -b`, `bunx ultracite check`, `bun run test:ours`, `bun run test:transports`, `bun test packages`, and `bun run release:check` (Ubuntu only; packing does not depend on the OS). A Rust job runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test` in `crates/` (Linux installs Tauri's WebKitGTK libraries first).
+`.github/workflows/ci.yml` runs on Ubuntu and macOS: `bun install --frozen-lockfile`, `bunx tsc -b`, `bunx ultracite check`, `bun run test:ours`, `bun run test:transports`, `bun test packages`, and `bun run release:check` (Ubuntu only, since packing does not depend on the OS; it includes the starter and the doc samples). A Rust job runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test` in `crates/` (Linux installs Tauri's WebKitGTK libraries first).
 
 `bun run test:oracle` is not in CI: it runs the conformance suite against the original implementation, which `conformance/` loads from a locally installed copy of the app it was extracted from. CI machines do not have it.

@@ -27,6 +27,8 @@ const isExternal = (id: string) =>
     id.startsWith("\0")
   );
 
+const LOCAL_ONLY = new Set(["node_modules", "dist", "bun.lock", ".DS_Store"]);
+
 const copyIfPresent = async (from: string, to: string) => {
   if (await Bun.file(from).exists()) {
     await cp(from, to);
@@ -77,6 +79,13 @@ const buildOne = async (workspace: (typeof workspaces)[number]) => {
   await copyIfPresent(license, path.join(stagedDir, "LICENSE"));
   for (const data of copiedDirs(manifest)) {
     await cp(path.join(dir, data), path.join(stagedDir, data), {
+      recursive: true,
+    });
+  }
+  // Never ship what installing or building a bundled folder in place leaves behind.
+  for (const [published, from] of Object.entries(manifest.bundledDirs ?? {})) {
+    await cp(path.join(dir, from), path.join(stagedDir, published), {
+      filter: (source) => !LOCAL_ONLY.has(path.basename(source)),
       recursive: true,
     });
   }

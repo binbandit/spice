@@ -1,0 +1,71 @@
+// Proves the starter works as a user gets it: the built create-orni-app generates an app against the built
+// packages (`--local`), which then installs, type-checks, lints, passes its tests and builds for production.
+// Then, inside that app, every code sample of the public docs type-checks (snippets.ts).
+// Run after `bun run build && bun run release:verify`: `bun run release:starter`. Exits 1 on the first failure.
+/* oxlint-disable no-await-in-loop, no-console */
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+import { $ } from "bun";
+
+import { checkSnippets } from "./snippets";
+import { releaseDir, root } from "./workspace";
+
+// Outside the repository: inside it, the repository's .gitignore (which ignores .release/) hides the app's
+// files from its own linter.
+const starterDir = path.join(
+  await mkdtemp(path.join(tmpdir(), "orni-starter-")),
+  "starter"
+);
+const cli = path.join(
+  releaseDir,
+  "packages",
+  "create-orni-app",
+  "dist",
+  "cli.js"
+);
+
+// Packages the docs use that the starter does not depend on.
+const docsOnly = ["deep-links", "transport-tauri"].map((name) => {
+  const [tarball] = [
+    ...new Bun.Glob(`orni-${name}-*.tgz`).scanSync(
+      path.join(releaseDir, "tarballs")
+    ),
+  ];
+  if (tarball === undefined) {
+    throw new Error(`no @orni/${name} tarball: run bun run release:verify`);
+  }
+  return `@orni/${name}@${path.join(releaseDir, "tarballs", tarball)}`;
+});
+
+const fail = (message: string) => {
+  console.error(`FAILED (kept in ${starterDir}) ${message}`);
+  process.exit(1);
+};
+
+const steps: readonly (readonly [string, readonly string[], string])[] = [
+  ["generate", ["bun", cli, starterDir, "--local", root], releaseDir],
+  ["install", ["bun", "install"], starterDir],
+  ["check", ["bun", "run", "check"], starterDir],
+  ["build", ["bun", "run", "build"], starterDir],
+  ["docs packages", ["bun", "add", "--dev", ...docsOnly], starterDir],
+];
+for (const [step, command, cwd] of steps) {
+  const result = await $`${command}`.cwd(cwd).quiet().nothrow();
+  if (result.exitCode !== 0) {
+    fail(
+      `${step}: ${command.join(" ")}\n${result.stdout.toString()}${result.stderr.toString()}`
+    );
+  }
+  console.log(`ok     starter ${step}`);
+}
+
+const snippets = await checkSnippets(starterDir);
+if (snippets.failures.length > 0) {
+  fail(`doc snippets:\n${snippets.failures.join("\n")}`);
+}
+console.log(
+  `ok     doc snippets: ${snippets.checked} type-check, ${snippets.fragments.length} fragments skipped`
+);
+await rm(path.dirname(starterDir), { force: true, recursive: true });

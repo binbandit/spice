@@ -23,6 +23,8 @@ export interface Manifest {
   readonly devDependencies?: Dependencies;
   readonly scripts?: Dependencies;
   readonly files?: readonly string[];
+  /** Folders from elsewhere in the repo to ship inside the package: `{ "<published folder>": "<path from the package>" }`. */
+  readonly bundledDirs?: Readonly<Record<string, string>>;
   readonly sideEffects?: boolean | readonly string[];
   readonly publishConfig?: Readonly<Record<string, unknown>> & {
     readonly exports?: Readonly<Record<string, ExportTarget>>;
@@ -59,7 +61,7 @@ const readManifest = async (dir: string): Promise<Manifest | null> => {
   return manifest;
 };
 
-/** Every `packages/*` package with `exports`: the ones a release builds. */
+/** Every `packages/*` package with `exports` or a `bin`: the ones a release builds. */
 export const findWorkspaces = async (): Promise<Workspace[]> => {
   const packagesDir = path.join(root, "packages");
   const listed = await readdir(packagesDir, { withFileTypes: true });
@@ -72,7 +74,7 @@ export const findWorkspaces = async (): Promise<Workspace[]> => {
     const dir = path.join(packagesDir, folder);
     // oxlint-disable-next-line no-await-in-loop
     const manifest = await readManifest(dir);
-    if (manifest?.exports !== undefined) {
+    if (manifest?.exports !== undefined || manifest?.bin !== undefined) {
       workspaces.push({
         dir,
         folder,
@@ -193,6 +195,7 @@ export const publishManifest = (
   versions: ReadonlyMap<string, string>
 ): Record<string, unknown> => {
   const {
+    bundledDirs: _bundled,
     devDependencies: _dev,
     publishConfig = {},
     scripts: _scripts,
@@ -215,8 +218,15 @@ export const publishManifest = (
       : {}),
     ...(Object.keys(bin).length > 0 ? { bin } : {}),
     dependencies: resolveWorkspaceRanges(manifest.dependencies, versions),
-    exports: publishedExports(manifest),
-    files: manifest.files ?? ["dist", ...copiedDirs(manifest)],
+    // A command-line package publishes no `exports`.
+    ...(manifest.exports === undefined
+      ? {}
+      : { exports: publishedExports(manifest) }),
+    files: manifest.files ?? [
+      "dist",
+      ...copiedDirs(manifest),
+      ...Object.keys(manifest.bundledDirs ?? {}),
+    ],
     optionalDependencies: resolveWorkspaceRanges(
       manifest.optionalDependencies,
       versions

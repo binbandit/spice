@@ -1,8 +1,62 @@
-# Ultracite Code Standards
+# Working on Orni
+
+This file is for agents and people changing the Orni repository itself. To build an app on Orni, read `docs/agents/building-an-app.md` or install `skills/orni`.
+
+## Repo map
+
+| Path | What lives there |
+| --- | --- |
+| `packages/core` | `@orni/core`: stores, commits, derived stores, resources, families, the registry, the devtools hook. No React, no DOM. |
+| `packages/react` | `@orni/react`: the React 19 binding and hooks. |
+| `packages/rpc` | `@orni/rpc`: edge declarations, client, server, validators. Ships no transport. |
+| `packages/navigation` | `@orni/navigation`: entrypoints, catalog, runtime, tilesets, history, `createOrniApp`, `Orni.*`, the `orni()` Vite plugin. |
+| `packages/deep-links` | `@orni/deep-links`: URL grammar and main-process intake. |
+| `packages/scheduling` | `@orni/scheduling`: named timing policies and the clock seam. |
+| `packages/devtools` | `@orni/devtools`: collector, panel, overlay, agent bridge, `orni-devtools` CLI. `bun run dev` here starts a playground. |
+| `packages/transport-*` | `frames` (the shared frame protocol), `memory`, `message-port`, `tauri`. |
+| `packages/create-orni-app` | `bun create orni-app`; copies `templates/app`. |
+| `crates/` | Cargo workspace: `orni-edge` (serve edges in Rust) and `orni-edge-tauri` (the Tauri 2 plugin). |
+| `conformance/` | The behavioral contract every package is held to. Read `conformance/README.md` before changing behavior. |
+| `templates/app` | The starter app `create-orni-app` generates. |
+| `docs/`, `llms.txt`, `skills/orni` | Public docs, the agent index, and the installable agent skill. |
+| `scripts/release` | Build, pack and verify the publishable packages. |
+
+## Commands
+
+Run from the repo root unless noted.
+
+| Command | What it does |
+| --- | --- |
+| `bun install` | Install the workspace. |
+| `bun run test:ours` | The conformance suite against our packages. This is the main test run. |
+| `bun run test:oracle` | The same suite against the reference implementation. Needs a local reference bundle that CI does not have; see `conformance/README.md`. A test that passes here and fails in `test:ours` is our bug; one that fails here is a spec bug. |
+| `bun run test:transports` | The RPC conformance suite over every real transport (memory, MessagePort, Tauri with a fake core). |
+| `bun test packages` | Package-local tests (codecs, bridge, CLI, transports). |
+| `bunx tsc -b` | Type-check every package, `conformance/` and `scripts/` (project references). |
+| `bunx ultracite check` / `bunx ultracite fix` | Lint and format (Oxlint + Oxfmt). |
+| `bun run release:check` | Build every package into `.release/`, pack it, prove a consumer can install, type-check and import it, then generate the starter from the tarballs, check and build it, and type-check every doc sample in it. |
+| `cd crates && cargo fmt --all --check && cargo clippy --all-targets --workspace -- -D warnings && cargo test --workspace` | Rust checks. `orni-edge` runs the golden frame fixtures from `packages/transport-frames/fixtures`. |
+| `bun run release:starter` | Just the starter and doc-sample step (after `bun run build && bun run release:verify`). The template cannot be checked in place: the packages export their sources, which use their own `@/` aliases. |
+
+CI runs type-check, lint, `test:ours`, `test:transports`, package tests and `release:check` on Linux and macOS (`release:check` on Linux only), plus the Rust checks. Keep all of it green; fix flaky tests when you see them, even when they are not yours.
+
+## Conventions
+
+- **Conformance is the contract.** Behavior changes start with a test in `conformance/` that describes the behavior through the public API. Do not change a conformance expectation to make an implementation pass.
+- **One brand constants module per package** (`src/brand.ts`). Every string that carries the library's name (globals, channel prefixes, symbol descriptions, the CLI name, schema vendors) derives from it. Never hard-code `orni` elsewhere.
+- **`@/` imports** inside a package (`"@/store/store"`), never `../`. Each package exports only from `src/index.ts` (and the subpaths in its `exports`). The one exception is code Vite loads without tsconfig paths (`packages/devtools/src/vite`), which uses relative imports and says why.
+- **One class per file**, error classes included (a lint rule).
+- **Packages run from source.** `exports` point at `src/*.ts`; never build in place. Publishable output comes only from `bun run build`.
+- **Zero cost when unobserved.** Devtools registration, stack capture and measures do nothing without the hook.
+- **Docs move with the code.** When an export, option or behavior changes, update the package README, `docs/`, the skill (`skills/orni/SKILL.md`) and the starter in the same change. Every `ts`/`tsx` sample in the README, `docs/` and the skill is type-checked inside a generated starter (`bun run release:starter`; see `scripts/release/README.md` for the `file=` and `fragment` markers).
+- **Commits** are small conventional commits scoped to a package: `fix(core): ...`, `feat(navigation): ...`, `docs: ...`, `test(conformance): ...`. No co-author lines.
+- Public docs present Orni on its own terms; contributor notes about how conformance was established stay in `conformance/README.md`.
+
+## Ultracite code standards
 
 This project uses **Ultracite**, a zero-config preset that enforces strict code quality standards through automated formatting and linting.
 
-## Quick Reference
+### Quick Reference
 
 - **Format code**: `bunx ultracite fix`
 - **Check for issues**: `bunx ultracite check`
@@ -12,11 +66,11 @@ Oxlint + Oxfmt (the underlying engine) provides robust linting and formatting. M
 
 ---
 
-## Core Principles
+### Core Principles
 
 Write code that is **accessible, performant, type-safe, and maintainable**. Focus on clarity and explicit intent over brevity.
 
-### Type Safety & Explicitness
+#### Type Safety & Explicitness
 
 - Use explicit types for function parameters and return values when they enhance clarity
 - Prefer `unknown` over `any` when the type is genuinely unknown
@@ -24,7 +78,7 @@ Write code that is **accessible, performant, type-safe, and maintainable**. Focu
 - Leverage TypeScript's type narrowing instead of type assertions
 - Use meaningful variable names instead of magic numbers - extract constants with descriptive names
 
-### Modern JavaScript/TypeScript
+#### Modern JavaScript/TypeScript
 
 - Write functions as arrow functions assigned to `const`, and define them above where they're used
 - Prefer `for...of` loops over `.forEach()` and indexed `for` loops
@@ -33,14 +87,14 @@ Write code that is **accessible, performant, type-safe, and maintainable**. Focu
 - Use destructuring for object and array assignments
 - Use `const` by default, `let` only when reassignment is needed, never `var`
 
-### Async & Promises
+#### Async & Promises
 
 - Always `await` promises in async functions - don't forget to use the return value
 - Use `async/await` syntax instead of promise chains for better readability
 - Handle errors appropriately in async code with try-catch blocks
 - Don't use async functions as Promise executors
 
-### React & JSX
+#### React & JSX
 
 - Use function components over class components
 - Call hooks at the top level only, never conditionally
@@ -50,7 +104,7 @@ Write code that is **accessible, performant, type-safe, and maintainable**. Focu
 - Don't define components inside other components
 - In JSX, work out a multi-way condition in a variable or helper above the `return`, not in a chain of ternaries
 
-### Accessibility
+#### Accessibility
 
 - Use semantic HTML first; add ARIA only when no native element fits
 - Provide meaningful alt text for images
@@ -59,14 +113,14 @@ Write code that is **accessible, performant, type-safe, and maintainable**. Focu
 - Make anything clickable a `<button>` or a link, so it works from the keyboard; don't add key handlers to a `<div>`
 - Use semantic elements (`<button>`, `<nav>`, etc.) instead of divs with roles
 
-### Error Handling & Debugging
+#### Error Handling & Debugging
 
 - Remove `console.log`, `debugger`, and `alert` statements from production code
 - Throw `Error` objects with descriptive messages, not strings or other values
 - Use `try-catch` blocks meaningfully - don't catch errors just to rethrow them
 - Prefer early returns over nested conditionals for error cases
 
-### Code Organization
+#### Code Organization
 
 - Keep functions focused and under reasonable cognitive complexity limits
 - Extract complex conditions into well-named boolean variables
@@ -76,21 +130,21 @@ Write code that is **accessible, performant, type-safe, and maintainable**. Focu
 - Avoid import cycles; move shared code into a module both sides import
 - Don't leave TODO or FIXME comments in new code. For an existing one, do the task, delete it if it's done, or leave it; never reword it to get past the linter
 
-### Security
+#### Security
 
 - Add `rel="noopener noreferrer"` when using `target="_blank"` on links
 - Avoid `dangerouslySetInnerHTML` unless absolutely necessary
 - Don't use `eval()` or assign directly to `document.cookie`
 - Validate and sanitize user input
 
-### Performance
+#### Performance
 
 - Avoid spread syntax in accumulators within loops
 - Use top-level regex literals instead of creating them in loops, unless the regex has the `g` or `y` flag (a shared one keeps its position between calls)
 - Avoid barrel files (index files that only re-export other modules) inside an app; a package's entry point is fine
 - Use proper image components (e.g., Next.js `<Image>`) over `<img>` tags
 
-### Framework-Specific Guidance
+#### Framework-Specific Guidance
 
 **Next.js:**
 
@@ -108,14 +162,14 @@ Write code that is **accessible, performant, type-safe, and maintainable**. Focu
 
 ---
 
-## Testing
+### Testing
 
 - Write assertions inside `it()` or `test()` blocks
 - Avoid done callbacks in async tests - use async/await instead
 - Don't use `.only` or `.skip` in committed code
 - Keep test suites reasonably flat - avoid excessive `describe` nesting
 
-## When Oxlint + Oxfmt Can't Help
+### When Oxlint + Oxfmt Can't Help
 
 Oxlint + Oxfmt will catch most mechanical issues automatically. Focus your attention on:
 
