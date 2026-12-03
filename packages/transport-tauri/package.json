@@ -1,0 +1,22 @@
+{
+  "name": "@dune/transport-tauri",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test:conformance": "cd ../.. && bun test --preload ./packages/transport-tauri/src/testing/conformance.ts conformance/src/rpc"
+  },
+  "dependencies": {
+    "@dune/rpc": "workspace:*",
+    "@dune/transport-frames": "workspace:*"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "peerDependencies": {
+    "@tauri-apps/api": "^2.0.0"
+  }
+}
