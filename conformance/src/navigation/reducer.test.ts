@@ -115,6 +115,17 @@ describe("opening", () => {
 });
 
 describe("stacks", () => {
+  test("an empty stack slot holds [] in canonical and presented state, at boot and after its last pop", async () => {
+    const { actions, runtime, state } = slots();
+    expect(state().surfaces.panel?.committed).toEqual([]);
+    expect(state().idle.panel).toEqual([]);
+    expect(runtime.store.getState().panel).toEqual([]);
+    await actions.open(first.declaration.link());
+    await actions.pop("panel");
+    expect(state().surfaces.panel?.committed).toEqual([]);
+    expect(runtime.store.getState().panel).toEqual([]);
+  });
+
   test("8. push and pop on a single slot throw", () => {
     const { actions } = slots();
     expect(
