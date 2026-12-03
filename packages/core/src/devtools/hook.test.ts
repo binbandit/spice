@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import type { DevtoolsTarget } from "@/devtools/hook";
 import { createStores, declareStore } from "@/registry/declare";
 import { createDerivedStore } from "@/store/derived";
-import { createResourceStore } from "@/store/resource";
+import { createResourceStore } from "@/store/resource/resource";
 import { createStore } from "@/store/store";
 
 const installHook = () => {

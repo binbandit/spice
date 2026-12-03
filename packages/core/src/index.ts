@@ -45,14 +45,15 @@ export { batch } from "@/store/flush";
 export type { SuspenseThenable } from "@/store/thenable";
 export { ClassifiedFailure } from "@/store/classified-failure";
 export type { Failure } from "@/store/classified-failure";
-export { createResourceStore, valueOf } from "@/store/resource";
+export { valueOf } from "@/store/resource/content";
+export { createResourceStore } from "@/store/resource/resource";
 export type {
   ResourceSnapshot,
   ResourceSpec,
   ResourceStore,
   Settled,
   WriteRun,
-} from "@/store/resource";
+} from "@/store/resource/types";
 export { createStore } from "@/store/store";
 export type {
   Commit,
