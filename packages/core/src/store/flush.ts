@@ -27,16 +27,19 @@ const drain = (queue: (() => void)[]): unknown => {
   return failure;
 };
 
-/** Runs `run` inside the active flush, or opens one (`null` counts as a default commit). The first error wins. */
+/**
+ * Runs `run` inside the active flush, or opens one. A default commit makes the whole flush default; `null` (a batch
+ * draining) counts as neither kind, so a batch inside a transition flush keeps it a transition. The first error wins.
+ */
 export const inFlush = <R>(kind: CommitKind | null, run: () => R): R => {
   if (flushing) {
-    if (kind !== "transition") {
+    if (kind === "default") {
       transitionOnly = false;
     }
     return run();
   }
   flushing = true;
-  transitionOnly = kind === "transition";
+  transitionOnly = kind !== "default";
   let value: R;
   try {
     value = run();

@@ -110,9 +110,10 @@ export class SourceStore<T> implements Store<T> {
     }
   };
 
+  // Runs inside the batch's flush; publishing as a default commit makes that flush default.
   readonly #publishBatched = (): void => {
     this.#batched = false;
     this.#transitionPending = false;
-    this.#emitDefault();
+    inFlush("default", this.#emitDefault);
   };
 }
