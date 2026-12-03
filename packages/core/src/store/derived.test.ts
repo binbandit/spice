@@ -4,7 +4,9 @@ import { afterEach, expect, test } from "bun:test";
 
 import { createStores, declareStore } from "@/registry/declare";
 import { createDerivedStore } from "@/store/derived";
+import { DerivedCycleError } from "@/store/derived-cycle-error";
 import { createStore } from "@/store/store";
+import type { ReadableStore } from "@/store/types";
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "__DUNE_DEVTOOLS_HOOK__");
@@ -88,4 +90,17 @@ test("disposing a derived store releases its devtools registration, once", () =>
   derived.dispose();
   derived.dispose();
   expect(released).toEqual(["derived-store"]);
+});
+
+test("a derived cycle fails with an error naming the cycle instead of overflowing the stack", () => {
+  const holder: { a: ReadableStore<number> | null } = { a: null };
+  const b = createDerivedStore({
+    name: "b",
+    read: (get) => (holder.a === null ? 0 : get(holder.a)) + 1,
+  });
+  const a = createDerivedStore({ name: "a", read: (get) => get(b) + 1 });
+  holder.a = a;
+  expect(() => a.get()).toThrow(new DerivedCycleError(["a", "b", "a"]));
+  holder.a = null;
+  expect(a.get()).toBe(2);
 });

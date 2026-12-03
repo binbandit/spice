@@ -25,6 +25,7 @@ export type {
 export { realClock } from "@/scheduling/clock";
 export type { Clock } from "@/scheduling/clock";
 export { createDerivedStore } from "@/store/derived";
+export { DerivedCycleError } from "@/store/derived-cycle-error";
 export { DerivedWriteError } from "@/store/derived-write-error";
 export type { DerivedSpec, DerivedStore, Track } from "@/store/derived";
 export { contentEquals } from "@/store/equality";

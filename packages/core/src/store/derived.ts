@@ -2,6 +2,7 @@ import { registerDevtools } from "@/devtools/hook";
 import type { DerivedInspection } from "@/devtools/hook";
 import { attachMeasures } from "@/devtools/measures";
 import type { Measures } from "@/devtools/measures";
+import { DerivedCycleError } from "@/store/derived-cycle-error";
 import { DerivedWriteError } from "@/store/derived-write-error";
 import { Emitter } from "@/store/emitter";
 import { deferToFlushEnd, flushCommitKind, inFlush } from "@/store/flush";
@@ -41,6 +42,9 @@ const observe = (store: ReadableStore<unknown>): Unsubscribe =>
 
 type Dependencies = Map<ReadableStore<unknown>, number>;
 
+// Names of the derived stores refreshing right now, outermost first; meeting one of them again is a cycle.
+const refreshing: string[] = [];
+
 /** Releases entries `next` no longer has and attaches the ones it gained. */
 const rewire = (
   attached: Map<ReadableStore<unknown>, Unsubscribe>,
@@ -78,6 +82,8 @@ class Derived<T> implements DerivedStore<T> {
   #holds: Map<ReadableStore<unknown>, Unsubscribe> | null = null;
   #observed: Map<ReadableStore<unknown>, Unsubscribe> | null = null;
   #dirty = false;
+  // This store's position in `refreshing` while it refreshes, else -1.
+  #refreshing = -1;
   #queued = false;
   #disposed = false;
   #recomputes = 0;
@@ -179,10 +185,23 @@ class Derived<T> implements DerivedStore<T> {
   }
 
   #refresh(): { readonly value: T } {
-    const computed = this.#computed;
-    return computed !== null && !this.#dependenciesMoved()
-      ? computed
-      : this.#recompute(computed);
+    if (this.#refreshing !== -1) {
+      throw new DerivedCycleError([
+        ...refreshing.slice(this.#refreshing),
+        this.name,
+      ]);
+    }
+    this.#refreshing = refreshing.length;
+    refreshing.push(this.name);
+    try {
+      const computed = this.#computed;
+      return computed !== null && !this.#dependenciesMoved()
+        ? computed
+        : this.#recompute(computed);
+    } finally {
+      refreshing.pop();
+      this.#refreshing = -1;
+    }
   }
 
   #recompute(previous: { readonly value: T } | null): { readonly value: T } {
