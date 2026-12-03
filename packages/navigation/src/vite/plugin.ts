@@ -39,8 +39,8 @@ const trimmed = (root: string): string => {
 };
 
 /**
- * Catalog discovery for Vite: `import { modules } from "virtual:<brand>/catalog"` gives the module records of
- * every entrypoint and transcript card under `root`, ready for `createDuneApp(modules, ...)`.
+ * Catalog discovery for Vite: the `modules` export of the `CATALOG_MODULE` module holds the records of every
+ * entrypoint and transcript card under `root`, ready for `createDuneApp(modules, ...)`.
  */
 export const dune = (options: DunePluginOptions = {}): DunePlugin => {
   const root = trimmed(options.root ?? "/src");
