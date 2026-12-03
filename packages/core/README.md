@@ -1,0 +1,81 @@
+# @dune/core
+
+Versioned observable stores with demand-driven loading, for apps that keep their state outside React. No React, no DOM.
+
+- A **store** is a value plus an integer version. Writes are `default` commits (published synchronously, or once at the end of a `batch`) or `transition` commits (coalesced to one publish per store per microtask).
+- **Demand** is explicit: `subscribe`, `subscribeCommits` and `observeWork` count as observers and start `onObserved`; its cleanup runs one microtask after the last observer leaves. `holdCommits` listens without creating demand.
+- **Derived stores** track their dependencies per computation and publish once per flush, as a transition only when every commit that caused it was one.
+- **Resource stores** load async values with single-flight reads, supersession, freshness and classified failures, and hand Suspense a thenable.
+- **Families** are keyed collections of member stores held by a parent store; `keep` decides when an unheld member is collected.
+- **Registries** build `declareStore` declarations in dependency order and type the ports each one needs.
+
+## API
+
+| Export | What it does |
+| --- | --- |
+| `createStore(initial, { name?, onObserved?, onDispose? })` | A writable store; `onDispose` adds `dispose()`. |
+| `batch(run)` | Defers default publishes made in `run` to its end. |
+| `createDerivedStore({ name, read, equals? })` | A store computed from others through `read(get)`; writing a store it read throws `DerivedWriteError`. |
+| `createResourceStore({ read, freshMs?, quietRevalidation?, unavailableCodes?, failurePolicy?, readObserver?, clock?, commit? })` | `snapshots`, `promise`, `onSettle`, `load`, `refresh`, `heal`, `expire`, `write`, `settleWrite`, `ingest`, `reset`, `dispose`. Only `ClassifiedFailure` becomes a `failed`/`unavailable` snapshot. |
+| `valueOf(snapshot)` | The value a resource snapshot carries, or `null`. |
+| `storeFamily({ create, key?, keep?, onObserved? })` | The initial value of a store holding a family. |
+| `memberOf(parent, key, { seed?, commit? })` | The member for `key`, created on first use. |
+| `familyText(family, key)`, `ensureMember(parent, key)` | Key text; create-if-current for bindings that create members during render. |
+| `contentEquals(a, b)` | Structural equality for selectors (arrays and plain objects by content, Maps by value, Sets and other objects by identity). |
+| `declareStore({ name, dependencies, create })`, `createStores(declarations, ports, { measures? })` | The store graph; `StoreGraphError` names duplicates, missing dependencies and cycles. |
+| `realClock`, `Clock` | The time seam resources use. |
+| `DevtoolsHook`, `Measures` | `globalThis.__DUNE_DEVTOOLS_HOOK__` registration and the publish/rpc timing sink. Absent hook, zero cost. |
+
+## Example
+
+```ts
+import {
+  ClassifiedFailure,
+  createResourceStore,
+  createStore,
+  createStores,
+  declareStore,
+} from "@dune/core";
+
+interface Ports {
+  readonly engine: {
+    readonly profile: (signal: AbortSignal) => Promise<{ name: string } | null>;
+  };
+}
+
+export const profile = declareStore({
+  name: "profile",
+  dependencies: [],
+  create: ({
+    name,
+    ports,
+  }: {
+    readonly name: "profile";
+    readonly ports: Ports;
+  }) => ({
+    resource: createResourceStore({
+      name,
+      read: (signal) => ports.engine.profile(signal),
+      unavailableCodes: ["signed-out"],
+    }),
+    editing: createStore(false, { name: `${name}.editing` }),
+  }),
+});
+
+// `createStores` demands exactly the ports the declarations need.
+const stores = createStores([profile], {
+  engine: {
+    profile: async () => {
+      throw new ClassifiedFailure({ code: "signed-out" });
+    },
+  },
+});
+const { resource } = stores.get(profile);
+await resource.load();
+resource.snapshots.get(); // { status: "unavailable", reason: "signed-out" }
+```
+
+## Notes
+
+- Layout follows the spec's 4.2 with one class per file (the repo's lint rule): `store/family/` holds the member, membership and table modules, and error classes have their own files.
+- Phase 1 scheduling is the microtask boundaries the store semantics need plus `realClock`; task, retry, deadline and debounce policies wait for a consumer.
