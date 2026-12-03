@@ -646,8 +646,11 @@ export interface NavigationApi {
       readonly transcriptCardSchema?: ReadonlyMap<string, ReadonlySet<string>>;
     }
   ) => Catalog;
-  /** Loads a discovered card's `view.tsx` and resolves with its default export. Optional until ours provides it. */
-  loadTranscriptCard?(card: TranscriptCardEntry): Promise<ComponentType>;
+  /**
+   * Loads a discovered card's `view.tsx` and resolves with its default export, the card's component. Typed `unknown`
+   * because its props are the implementation's (the transcript entry it renders). Optional until ours provides it.
+   */
+  loadTranscriptCard?(card: TranscriptCardEntry): Promise<unknown>;
 
   createNavigationRuntime<Facts, Deps>(
     catalog: Catalog,
