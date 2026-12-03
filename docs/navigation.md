@@ -1,0 +1,259 @@
+# Navigation
+
+`@orni/navigation` turns folders into screens. A screen is an **entrypoint**: a declaration file with typed params, optional loaders and guards, and a lazily loaded view. Screens render into named **surfaces** (slots), links are plain values, history persists, and panes and tabs are built in.
+
+## Files
+
+```
+src/features/
+  notes/
+    workspace/                 # feature "notes", shown in the "workspace" slot
+      entrypoint.ts            # the declaration (eager)
+      view.tsx                 # the screen (lazy)
+      layout.tsx               # optional, wraps this screen and its nested ones (lazy)
+      loading.tsx              # optional Suspense fallback (eager)
+      error.tsx                # optional error view (eager)
+      archive/
+        entrypoint.ts          # nested: id "view:notes/archive"
+        view.tsx
+  settings/
+    overlay/
+      entrypoint.ts            # id "overlay:settings"
+      view.tsx
+```
+
+- The path grammar is `features/<feature>/<slot>[/<nested>...]/entrypoint.ts`; feature and nested segments are lowercase kebab-case.
+- An entrypoint's **id** is `<prefix>:<feature>[/<nested>]`, with prefix `view` for the `workspace` slot, `overlay` for `overlay`, and the slot name otherwise (`page:settings`). `id` in the declaration overrides it.
+- A nested entrypoint needs a parent `entrypoint.ts` one folder up. Every entrypoint needs a `view.tsx`.
+- Discovery checks the whole tree at once and throws one `CatalogValidationError` listing every problem: duplicate ids, two index entrypoints in a slot, a missing parent or view, bad `params` schemas, and near-miss file names (`views.tsx`, `page.tsx`, `route.ts`).
+
+The `orni()` Vite plugin finds these files and hands them to the catalog:
+
+```ts
+// vite.config.ts
+import { orni } from "@orni/navigation/vite";
+import react from "@vitejs/plugin-react";
+import { defineConfig } from "vite";
+
+export default defineConfig({ plugins: [react(), orni()] });
+```
+
+`import { modules } from "virtual:orni/catalog"` is that list (declare the module once in `src/env.d.ts`, as the starter does). Without Vite, build the same list yourself (`{ path, module }`, with `view.tsx` and `layout.tsx` as lazy `() => import(...)` loaders) and pass it to `createOrniApp` or `buildCatalogFromModules`.
+
+## Declaring a screen
+
+```ts
+// src/features/notes/workspace/entrypoint.ts
+import { defineEntrypoint } from "@orni/navigation";
+import type { NavContext } from "@orni/navigation";
+import { rpcObject, rpcString } from "@orni/rpc";
+
+import type { AppDeps } from "@/app/deps";
+import { notes } from "@/features/notes/store";
+
+export default defineEntrypoint({
+  params: rpcObject({ id: rpcString() }),
+  // Warm the note while the screen's code loads.
+  preload: ({ params }, { deps }: NavContext<AppDeps>) => {
+    void deps.stores.get(notes).note(params.id).load();
+  },
+});
+```
+
+```tsx
+// src/features/notes/workspace/view.tsx
+import type { ViewProps } from "@orni/navigation";
+
+import { NoteEditor } from "@/features/notes/note-editor";
+
+const NoteView = ({ params }: ViewProps<{ id: string }, undefined>) => (
+  <NoteEditor id={params.id} />
+);
+
+export default NoteView;
+```
+
+Options (all optional):
+
+| Option | What it does |
+| --- | --- |
+| `params` | A Standard Schema for the link's params (an object schema; `@orni/rpc` validators and Zod/Valibot objects work). Params must be plain data: they become the link's text. |
+| `index: true` | The slot's idle screen: shown when nothing else is open, and what `close` returns to. No params, loader, availability or children. |
+| `loader(link, { signal, deps, cause })` | Data the view needs before it shows. Returns a value (the view's `preloaded` prop), or a `redirect(...)` (returned or thrown). Must honor `signal`. |
+| `preload(link, { signal, deps, cause })` | Fire-and-forget warming, in parallel with the loader. `cause` is `open`, `restore`, `prepare` or `intent` (hover/focus on a `Link`). |
+| `resolve(link, { signal, deps, disposition })` | Runs before anything else: return `redirect(link)`, `external(url)`, `handled()`, or nothing to continue. |
+| `availability(facts, link)` | `available()`, `hidden()` (openable, not advertised), `retained(reason)` (stays if open, cannot be opened anew) or `unavailable(reason)` (blocked, and closed when facts change). |
+| `tileset` | `true` for screens that open as tabs in panes; `"route"` or `{ role: "route", ... }` for the screen that hosts a tileset. |
+| `viewBoundary` | Share one error boundary between screens. |
+
+Prefer stores over loaders for data: a resource read in the view suspends into `loading.tsx` and stays live. Use `loader` for what decides _whether_ or _where_ to show the screen (redirects, existence checks), and `preload` to warm stores.
+
+## Links
+
+```ts
+import notesEntry from "@/features/notes/workspace/entrypoint";
+
+// In a handler or render, never at module top level (see below).
+export const shareNote = (id: string) => {
+  const link = notesEntry.link({ id }); // frozen { entrypointId, surface, params }
+  return notesEntry.uri({ id }); // 'workspace:view:notes?{"id":"n1"}'
+};
+```
+
+- `notesEntry.is(link)` narrows any link to this screen's params.
+- Links compare by canonical text (`sameLink(a, b)`): keys sorted, `undefined` dropped, `-0` is `0`.
+- `parseLocation(catalog, text)` turns text back into a validated link, or a typed failure.
+- `link()` works only after the catalog was built (`EntrypointLinkBeforeDiscoveryError` otherwise), so call it in handlers and render, not at module top level.
+
+```tsx
+import { Link } from "@orni/navigation";
+
+import type { NoteSummary } from "@/edges/notes";
+import notesEntry from "@/features/notes/workspace/entrypoint";
+
+export const NoteLink = ({ note }: { readonly note: NoteSummary }) => (
+  <Link to={notesEntry.link({ id: note.id })}>{note.title}</Link>
+);
+```
+
+`<Link>` renders a real anchor: modified clicks go to the browser, hover and focus `prepare` the target (`cause: "intent"`), and while the target is resolving it has `aria-busy` and `data-pending`.
+
+## The app
+
+```ts
+// src/app/app.ts
+import { createStore, createStores } from "@orni/core";
+import {
+  createOrniApp,
+  declareSurfaces,
+  decodeHistory,
+  encodeHistory,
+} from "@orni/navigation";
+import type { HistoryRecord } from "@orni/navigation";
+import { modules } from "virtual:orni/catalog";
+
+import { createPorts } from "@/app/ports";
+import { declarations } from "@/app/stores";
+
+const stores = createStores(declarations, createPorts());
+// Availability policies read facts: signed-in state, plans, flags.
+const session = createStore({ signedIn: false }, { name: "app.session" });
+
+export const app = createOrniApp(modules, {
+  surfaces: declareSurfaces({ page: "single" }, { retain: { workspace: 2 } }),
+  stores,
+  navigation: {
+    facts: session,
+    deps: { stores },
+    onEntrypointError: ({ entrypointId, phase, error }) =>
+      console.error(`${entrypointId} failed in ${phase}`, error),
+    history: {
+      // Annotated: `app` is still being initialized here.
+      load: async (): Promise<HistoryRecord | null> =>
+        decodeHistory(
+          app.catalog,
+          JSON.parse(localStorage.getItem("history") ?? "null")
+        ).history,
+      save: (history) =>
+        localStorage.setItem(
+          "history",
+          JSON.stringify(encodeHistory(app.catalog, history))
+        ),
+    },
+  },
+});
+```
+
+```tsx
+// src/app/root.tsx
+import { Orni } from "@orni/navigation";
+
+import type { App } from "@/app/app";
+import { Home } from "@/app/home";
+import { Shell } from "@/app/shell";
+
+export const Root = ({ app }: { readonly app: App }) => (
+  <Orni.Root app={app} home={Home}>
+    <Shell>
+      <Orni.Workspace />
+      <Orni.Slot name="page" />
+    </Shell>
+    <Orni.Overlay />
+  </Orni.Root>
+);
+```
+
+- `Orni.Root` renders `StoresProvider` when the app has `stores`, mirrors navigation state into React, and publishes what React committed back into a store named `navigation` (so devtools and stores see the screen that is actually shown).
+- `Orni.Workspace` renders `home` (when the workspace has no `index` entrypoint; having both throws `HomeAndIndexError`) and the workspace slot. `Orni.Overlay` and `Orni.Slot name` render the others.
+- Each screen gets an error boundary (`error.tsx`, or a default with Retry), a Suspense boundary (`loading.tsx`), and its ancestors' `layout.tsx`.
+- Opens and history moves commit as transitions, with view transition types `orni:open`, `orni:replace`, `orni:close`, `orni:back`, `orni:forward`. Pass `transition={{ enter, exit, update }}` to a slot for `<ViewTransition>` classes.
+
+## Surfaces
+
+`workspace` and `overlay` always exist (both `single`). `declareSurfaces(kinds, options)` adds more:
+
+- `single` holds one link; `stack` holds a list (`push`, `pop`).
+- `retain: { slot: n }` keeps the last `n` screens mounted in hidden `<Activity>` so going back is instant (and their stores stop loading while hidden).
+- `follow: { rhs: "workspace" }` gives a slot a per-key memory keyed by what another slot shows; `createOrniApp` then needs `navigation.follow.rhs: (link) => key | null`.
+- `covers: { overlay: ["workspace"] }` resets the covering slot when the covered one changes.
+- `keep: { slot: { max, idleMs } }` keeps hidden tiles alive.
+- `persist: { slot: false }` leaves a slot out of saved history.
+
+## Navigating
+
+```tsx
+import { useAppNavigation } from "@orni/navigation";
+
+const BackButton = () => {
+  const navigation = useAppNavigation();
+  return (
+    <button
+      disabled={!navigation.canGoBack}
+      onClick={() => void navigation.back()}
+      type="button"
+    >
+      Back
+    </button>
+  );
+};
+```
+
+`useAppNavigation()` returns the actions plus `workspace`, `overlay`, `pending`, `canGoBack`, `canGoForward` and `history`. Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a guard said no, or the screen was not available).
+
+| Action | Effect |
+| --- | --- |
+| `open(link, { history?, disposition?, pane? })` | Resolve, check availability, load, ask leave guards, commit. `history: "replace"` rewrites the current entry. |
+| `replace(link)` | `open` with `history: "replace"`. |
+| `prepare(link)` | Warm a screen (code, loader, preload); returns a cancel. |
+| `invalidate(link)` | Drop a cached loader result. |
+| `close(slot)`, `dismiss(slot)` | Back to the slot's idle screen; `dismiss` goes back instead when the screen was opened over another one. |
+| `push(link)`, `pop(slot)` | Stack slots. |
+| `back()`, `forward()`, `goTo(delta or key)` | History. At most 50 entries, never two equal ones in a row. |
+
+Every step of an open re-checks a per-slot ticket, so a superseded open never commits. Redirects stop after `MAX_REDIRECT_HOPS` (5) with a `RedirectLimitError` reported to `onEntrypointError`.
+
+## Leave guards
+
+```tsx
+import { useLeaveGuard } from "@orni/navigation";
+
+const Editor = ({ dirty }: { readonly dirty: boolean }) => {
+  useLeaveGuard({
+    active: dirty,
+    confirm: async () => window.confirm("Discard your changes?"),
+  });
+  return <textarea />;
+};
+```
+
+Guards are asked in order, only when a navigation would remove their screen, and only while visible. Any `false` drops the navigation; a newer navigation aborts a pending confirmation (its `signal`).
+
+## History persistence
+
+`navigation.history` takes `load()` and `save(history)`. `encodeHistory(catalog, history)` gives versioned JSON; `decodeHistory(catalog, raw)` never throws: it re-validates every link against the current catalog and returns what survived plus typed `dropped` entries. Renaming a screen or changing its params schema just drops old entries.
+
+## Tilesets: panes and tabs
+
+A screen with `tileset: true` can open as a tab. A **tileset route** (`tileset: "route"` or `{ role: "route", ... }`, with a `tilesetId` param) is the screen that hosts panes of tabs. `open(link, { pane: "new" | "focused" | paneId, disposition: "side" })` places tabs; the tile actions (`split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `reopenClosedTab`, `createTileset`, ...) edit layouts, and `<Orni.Tile link active>` renders one tab with keep-alive. Layouts persist through `navigation.tilesets` with `encodeTileSet`/`parseTileSet`, which, like history, never throw.
+
+Route options: `close` (`"neighbour"`, `"recent"`, `"row-recent"`: which tab activates after a close), `history` (`"location"`, `"tab"`, `{ tab: "shown" }`: whether tab focus creates history entries), `minPanes`, `maxRows`, `rows: "per-key"`, `reopen: { max }`, `reveal: "existing"`, `join`.

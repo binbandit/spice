@@ -1,0 +1,180 @@
+---
+name: orni
+description: Build and extend apps on Orni, the React 19 framework with demand-driven stores (@orni/core, @orni/react), typed RPC edges (@orni/rpc and its transports), file-based navigation (@orni/navigation, features/<feature>/<slot>/entrypoint.ts) and devtools (orni-devtools). Use when creating an Orni app (bun create orni-app), adding a feature, screen, store, resource, family or backend edge to one, debugging an Orni app, or when a project depends on @orni/* packages or has src/features/**/entrypoint.ts files.
+---
+
+# Building with Orni
+
+Orni apps keep state in stores outside React. Stores load only while something reads them, talk to the backend only through typed edges, and screens are files under `src/features/`. Follow the conventions below; they are what keep an Orni app predictable.
+
+## Workflow
+
+1. **Orient.** Read the app's `AGENTS.md`, `src/app/stores.ts` (every store), `src/app/ports.ts` (every edge client) and `src/edges/` (every contract). List `src/features/*/` to see features and screens.
+2. **Plan the data path** for the change: which edge method, which store (and which part of its handle), which component. Data flows backend -> edge -> store -> component; commands flow back the same way.
+3. **Change in order:** edge contract (`src/edges/`) -> backend handler (`src/backend/`) -> store (`src/features/<f>/store.ts`, registered in `src/app/stores.ts`, ports in `src/app/ports.ts`) -> screen or component.
+4. **Test** at the store level over `@orni/transport-memory` with the real handlers, and render components under happy-dom when UI behavior matters. Run `bun run check`.
+5. **Verify in the running app.** `bun run dev`, open the page, use the feature in light and dark. Inspect with `bunx orni-devtools stores '<feature>*'`, `read <store>`, `watch '<feature>*'`. Look at the result at real size; fix anything that looks off.
+
+## Conventions
+
+- Components never call edges or `fetch`. They read with `useStoreValue` / `useMemberValue` and act with commands from `useStoreHandle(declaration)`.
+- One `store.ts` per feature, one `declareStore` in it. The handle: `value` (the main store, named exactly as the declaration) plus other stores (`<name>.<part>`), families (members `<family>:<key>`) and commands.
+- Ports are app-wide: add a client to `AppPorts` and `createPorts()` in `src/app/ports.ts` (registered on `@orni/core`'s `Register`), and every `create({ ports })` sees it typed. Do not annotate `create`'s context unless a store needs ports the app does not register.
+- `dependencies: [otherDeclaration]` types `deps.<name>` with what that store creates.
+- Start subscriptions and watches in `onObserved` and return the cleanup. Never load from a component effect or at import time.
+- Resources for backend data: `createResourceStore({ name, read })`. Pushes go in with `ingest(value)` or `refresh()` (with `quietRevalidation` to avoid loading flashes).
+- `default` commits for direct input; `transition` for backend data and for writes during render.
+- Screens: `src/features/<feature>/<slot>/entrypoint.ts` (`export default defineEntrypoint({...})`) plus a default-exported `view.tsx`; optional `loading.tsx`, `error.tsx`, `layout.tsx`. Ids: `view:<feature>` (workspace), `overlay:<feature>`, `<slot>:<feature>`, nested `.../<child>`.
+- Params are a Standard Schema object (`rpcObject({ id: rpcString() })` works) and plain JSON data.
+- Expected backend failures: `throw fail("<feature>/<reason>", detail)` in the handler; map them to `ClassifiedFailure` in a resource `read` when the UI should show them.
+- `@/` imports everywhere except the `new URL("../backend/worker.ts", import.meta.url)` worker URL.
+
+## Recipes
+
+Each recipe is a whole file in the starter's layout (the notes edge from `src/edges/notes.ts`).
+
+Store with a resource and a push subscription (`src/features/<f>/store.ts`):
+
+```ts
+import { contentEquals, createResourceStore, declareStore } from "@orni/core";
+
+export const pinned = declareStore({
+  name: "pinned",
+  dependencies: [],
+  // ports: the app's registered AppPorts (src/app/ports.ts)
+  create: ({ name, ports }) => {
+    const list = createResourceStore({
+      name: `${name}.list`,
+      read: () => ports.notes.list(),
+      quietRevalidation: { isSameValue: contentEquals },
+      // While anything shows the list, re-read it on every push.
+      onObserved: () =>
+        ports.notes.subscribe({ changed: () => list.refresh() }),
+    });
+    return { list, create: (title: string) => ports.notes.create({ title }) };
+  },
+});
+```
+
+Family of per-id resources, collected after 30 s unshown:
+
+```ts
+import {
+  createResourceStore,
+  createStore,
+  declareStore,
+  memberOf,
+  storeFamily,
+} from "@orni/core";
+import type { MemberContext } from "@orni/core";
+import { createTtlPolicy } from "@orni/scheduling";
+
+export const drafts = declareStore({
+  name: "drafts",
+  dependencies: [],
+  create: ({ name, ports }) => {
+    const unshown = createTtlPolicy({ name: `${name}.unshown`, ttlMs: 30_000 });
+    const items = createStore(
+      storeFamily({
+        create: ({ key }: MemberContext<string>) =>
+          createResourceStore({
+            name: `${name}.items:${key}`,
+            read: () => ports.notes.get({ id: key }),
+          }),
+        keep: ({ key }, collect) => unshown.arm(key, collect).dispose,
+      }),
+      { name: `${name}.items` }
+    );
+    return { items, draft: (id: string) => memberOf(items, id) };
+  },
+});
+// component: const draft = useMemberValue(useStoreHandle(drafts).items, id);
+```
+
+Screen with params and a warming preload (`src/features/<f>/workspace/entrypoint.ts`):
+
+```ts
+import { defineEntrypoint } from "@orni/navigation";
+import type { NavContext } from "@orni/navigation";
+import { rpcObject, rpcString } from "@orni/rpc";
+
+import type { AppDeps } from "@/app/deps";
+import { notes } from "@/features/notes/store";
+
+export default defineEntrypoint({
+  params: rpcObject({ id: rpcString() }),
+  preload: ({ params }, { deps }: NavContext<AppDeps>) => {
+    void deps.stores.get(notes).note(params.id).load();
+  },
+});
+```
+
+Edge with validation and a typed failure (the contract in `src/edges/`, the handlers in `src/backend/`):
+
+```ts
+import { declareRpcEdge, rpcMethod, rpcString, serveEdge } from "@orni/rpc";
+import type { ServerTransport } from "@orni/rpc";
+
+export const labelsEdge = declareRpcEdge("labels", {
+  methods: {
+    rename: rpcMethod<string>().args({ id: rpcString(), title: rpcString() }),
+  },
+});
+
+export const serveLabels = <Sender>(transport: ServerTransport<Sender>) => {
+  const labels = new Map<string, string>();
+  return serveEdge(labelsEdge, {
+    transport,
+    trust: { page: { kind: "open", why: "the worker only talks to its page" } },
+    handlers: {
+      rename: {
+        trust: "page",
+        run: ({ id, title }, _sender, { fail }) => {
+          if (!labels.has(id)) {
+            throw fail("labels/not-found", `no label ${id}`);
+          }
+          labels.set(id, title);
+          return title;
+        },
+      },
+    },
+  });
+};
+```
+
+Store test over the memory transport (`src/test/memory-app.ts` serves the real backend in memory):
+
+```ts
+import { expect, test } from "bun:test";
+
+import { notes } from "@/features/notes/store";
+import { memoryStores } from "@/test/memory-app";
+
+test("the list loads", async () => {
+  const handle = memoryStores().get(notes);
+  await handle.list.load();
+  expect(handle.list.snapshots.get().status).toBe("ready");
+});
+```
+
+## Pitfalls
+
+- `entry.link()` at module top level throws `EntrypointLinkBeforeDiscoveryError`; call it in render or handlers.
+- `useStoreValue(declaration)` reads the handle's `value` (a store, or a resource as its settled snapshot); read other parts as `useStoreValue(useStoreHandle(declaration).list)`.
+- Only `ClassifiedFailure` thrown from `read` becomes a `failed` snapshot; other errors reject.
+- A resource read suspends on its first load: put it under `<Suspense>` (a screen's `loading.tsx` counts).
+- Selectors returning new arrays or objects need `contentEquals`.
+- Families without `keep` never collect members.
+- Without the React Compiler, give `useExternalCoupling` / `useVisibleCoupling` explicit `deps`.
+- Loaders must honor their `signal`.
+- `@orni/devtools/install` must load before the first store, or devtools miss stores.
+- A new store not added to `src/app/stores.ts` throws when read (`createStores` never built it).
+
+## Reference
+
+In the Orni repo (or `node_modules/@orni/*/README.md` in an app):
+
+- `docs/agents/building-an-app.md`: the full conventions and a worked feature.
+- `docs/concepts.md`: stores, commits, demand, derived stores, resources, families, the registry.
+- `docs/react.md`, `docs/rpc.md`, `docs/navigation.md`, `docs/deep-links.md`, `docs/scheduling.md`, `docs/devtools.md`, `docs/testing.md`.
+- `llms.txt`: an index of all of the above.

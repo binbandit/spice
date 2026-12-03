@@ -1,0 +1,49 @@
+# Orni
+
+> Orni is a framework for React 19 apps whose state lives outside React. Stores are versioned and load on demand (only while something reads them); every write is a `default` (urgent) or `transition` (interruptible) commit; the UI reaches its backend (a worker, a Rust core in Tauri, a server) through typed RPC edges; screens are files under `src/features/<feature>/<slot>/entrypoint.ts`; and devtools, including a CLI for coding agents, inspect the running app.
+
+Start an app with `bun create orni-app my-app`. Its `AGENTS.md` states the conventions; the full version is the app-building guide below. Packages: `@orni/core`, `@orni/react`, `@orni/rpc`, `@orni/navigation`, `@orni/deep-links`, `@orni/scheduling`, `@orni/devtools`, `@orni/transport-memory`, `@orni/transport-message-port`, `@orni/transport-tauri`, `@orni/transport-frames`; Rust crates `orni-edge` and `orni-edge-tauri`.
+
+## Guides
+
+- [Building an app](docs/agents/building-an-app.md): app layout, rules, adding a feature, a store, a screen, tests, inspecting the running app, pitfalls
+- [Agent skill](skills/orni/SKILL.md): the condensed workflow, conventions and recipes, installable as a skill
+- [Testing](docs/testing.md): backend, stores, components and the running app
+
+## Concepts
+
+- [Stores and commits](docs/concepts.md#stores-and-commits): `createStore`, versions, `default` vs `transition`, `batch`
+- [Observation and demand](docs/concepts.md#observation-and-demand): `onObserved`, observers vs `holdCommits`, `<Activity>`
+- [Derived stores](docs/concepts.md#derived-stores): `createDerivedStore`, dynamic dependencies, commit kinds
+- [Resources](docs/concepts.md#resources): `createResourceStore`, snapshots, `ClassifiedFailure`, `load`/`refresh`/`write`/`ingest`, Suspense
+- [Families](docs/concepts.md#families): `storeFamily`, `memberOf`, `keep`, per-member `onObserved`
+- [The registry](docs/concepts.md#the-registry): `declareStore`, `createStores`, ports, handles
+
+## API by area
+
+- [React](docs/react.md): `StoresProvider`, `useStoreValue`, `useStoreHandle`, `useMemberValue`, coupling hooks
+- [RPC edges and transports](docs/rpc.md): `declareRpcEdge`, validators, `serveEdge`, trust policies, `bridgeEdge`, failure codes, memory / MessagePort / Tauri transports, the Rust crates
+- [Navigation](docs/navigation.md): file layout, `defineEntrypoint`, links, `createOrniApp`, `Orni.Root`, surfaces, `useAppNavigation`, leave guards, history, tilesets
+- [Deep links](docs/deep-links.md): `declareDeepLinkSurface`, `deepLinkRoute`, `createDeepLinkIntake`
+- [Scheduling](docs/scheduling.md): retry, deadline, debounce, idle, TTL, serial and boundary policies, the clock seam
+- [Devtools](docs/devtools.md): overlay, standalone panel, agent bridge and the `orni-devtools` CLI
+
+## Package READMEs
+
+- [@orni/core](packages/core/README.md)
+- [@orni/react](packages/react/README.md)
+- [@orni/rpc](packages/rpc/README.md)
+- [@orni/navigation](packages/navigation/README.md)
+- [@orni/deep-links](packages/deep-links/README.md)
+- [@orni/scheduling](packages/scheduling/README.md)
+- [@orni/devtools](packages/devtools/README.md)
+- [@orni/transport-memory](packages/transport-memory/README.md)
+- [@orni/transport-message-port](packages/transport-message-port/README.md)
+- [@orni/transport-tauri](packages/transport-tauri/README.md)
+- [@orni/transport-frames](packages/transport-frames/README.md)
+- [orni-edge](crates/orni-edge/README.md) and [orni-edge-tauri](crates/orni-edge-tauri/README.md)
+
+## Optional
+
+- [Starter app](templates/app): the code `bun create orni-app` generates
+- [Contributing](AGENTS.md): working on the Orni repository itself
