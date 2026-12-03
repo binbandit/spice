@@ -14,6 +14,18 @@
       "path": "packages/deep-links"
     },
     {
+      "path": "packages/transport-frames"
+    },
+    {
+      "path": "packages/transport-memory"
+    },
+    {
+      "path": "packages/transport-message-port"
+    },
+    {
+      "path": "packages/transport-tauri"
+    },
+    {
       "path": "conformance"
     }
   ]
