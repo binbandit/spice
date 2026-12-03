@@ -1,5 +1,7 @@
 import { registerDevtools } from "@/devtools/hook";
 import type { DerivedInspection } from "@/devtools/hook";
+import { attachMeasures } from "@/devtools/measures";
+import type { Measures } from "@/devtools/measures";
 import { DerivedWriteError } from "@/store/derived-write-error";
 import { Emitter } from "@/store/emitter";
 import { deferToFlushEnd, flushCommitKind, inFlush } from "@/store/flush";
@@ -118,6 +120,10 @@ class Derived<T> implements DerivedStore<T> {
     this.#disposed = true;
     this.#observation.close();
     this.#setPushMode(false);
+  };
+
+  readonly [attachMeasures] = (measures: Measures): void => {
+    this.#emitter.measures = measures;
   };
 
   inspect(): DerivedInspection {

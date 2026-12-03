@@ -2,6 +2,7 @@
 // B3, B4, I3, I4).
 import { expect, test } from "bun:test";
 
+import { createStores, declareStore } from "@/registry/declare";
 import { createDerivedStore } from "@/store/derived";
 import { createStore } from "@/store/store";
 
@@ -40,4 +41,32 @@ test("a push-mode derived store does not publish when its value did not change",
   parity.subscribeCommits((commit) => versions.push(commit.version));
   source.set(4);
   expect(versions).toEqual([]);
+});
+
+test("derived stores built by a registry report publish measures", () => {
+  const source = createStore(1);
+  const declaration = declareStore({
+    create: ({ name }) =>
+      createDerivedStore({ name, read: (get) => get(source) * 2 }),
+    dependencies: [],
+    name: "doubled",
+  });
+  const published: string[] = [];
+  const registry = createStores(
+    [declaration],
+    {},
+    {
+      measures: {
+        now: () => 0,
+        record: (entry) => {
+          if (entry.detail.kind === "publish") {
+            published.push(entry.detail.store);
+          }
+        },
+      },
+    }
+  );
+  registry.get(declaration).subscribe(() => {});
+  source.set(2);
+  expect(published).toEqual(["doubled"]);
 });
