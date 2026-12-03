@@ -4,6 +4,8 @@ export type { ResourceLike } from "@/binding/guards";
 export type {
   Declared,
   HandleValue,
+  ResourceHandle,
+  ResourceHandleValue,
   SettledOf,
   StoreHandle,
   StoreValue,

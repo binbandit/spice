@@ -13,8 +13,8 @@ React 19 bindings for `@orni/core` stores, built on `useState` and effects rathe
 | --- | --- |
 | `<StoresProvider stores>` | Makes a `createStores` registry available to declaration reads. |
 | `useStoreHandle(declaration)` | The object the declaration's `create` returned. |
-| `useStoreValue(source, selector?, equals?)` | Reads a declaration, a store, a resource (as its settled snapshot) or a `{ value }` handle. |
-| `useMemberValue(parent, key, selector?, equals?)` | Reads a family member, creating it during render (as a transition) when absent; `null` while it cannot exist (a read-only parent). |
+| `useStoreValue(source, selector?, equals?)` | Reads a declaration, a store, a resource (as its settled snapshot) or a `{ value }` handle whose value is either. |
+| `useMemberValue(parent, key, selector?, equals?)` | Reads a family member (a store, a resource, or a handle of either), creating it during render (as a transition) when absent; `null` while it cannot exist (a read-only parent). |
 | `useCommittedCallback(fn)` | A stable function that always calls the latest committed `fn`. |
 | `useExternalCoupling(effect, deps?)`, `useVisibleCoupling(effect, deps?)` | `useEffect`/`useLayoutEffect` keyed on the effect's identity (or `deps`); the layout one only holds while visible. |
 | `useRenderCommitted(fn)` | Runs after every commit of the component. |

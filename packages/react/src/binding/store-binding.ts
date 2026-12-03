@@ -18,6 +18,8 @@ import { resolveDeclaration, storeOf, targetOf } from "@/binding/source";
 import type {
   Declared,
   HandleValue,
+  ResourceHandle,
+  ResourceHandleValue,
   SettledOf,
   StoreHandle,
   StoreValue,
@@ -91,6 +93,14 @@ export function useStoreValue<
 >(
   source: Declared<S>,
   selector?: (value: StoreValue<S>) => Selected,
+  equals?: Equals<Selected>
+): NoInfer<Selected>;
+export function useStoreValue<
+  H extends ResourceHandle,
+  Selected = ResourceHandleValue<H>,
+>(
+  source: Declared<H>,
+  selector?: (value: ResourceHandleValue<H>) => Selected,
   equals?: Equals<Selected>
 ): NoInfer<Selected>;
 export function useStoreValue<H extends StoreHandle, Selected = HandleValue<H>>(

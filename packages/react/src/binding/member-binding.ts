@@ -14,6 +14,8 @@ import { resolveDeclaration, targetOf } from "@/binding/source";
 import type {
   Declared,
   HandleValue,
+  ResourceHandle,
+  ResourceHandleValue,
   SettledOf,
   StoreHandle,
   StoreValue,
@@ -90,6 +92,16 @@ export function useMemberValue<
   parent: Declared<FamilySource<K, M>>,
   key: K,
   selector?: (value: StoreValue<M>) => Selected,
+  equals?: Equals<Selected>
+): NoInfer<Selected> | null;
+export function useMemberValue<
+  K,
+  M extends ResourceHandle,
+  Selected = ResourceHandleValue<M>,
+>(
+  parent: Declared<FamilySource<K, M>>,
+  key: K,
+  selector?: (value: ResourceHandleValue<M>) => Selected,
   equals?: Equals<Selected>
 ): NoInfer<Selected> | null;
 export function useMemberValue<

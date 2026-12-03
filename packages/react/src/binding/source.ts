@@ -15,6 +15,11 @@ export interface StoreHandle {
   readonly value: ReadableStore<unknown>;
 }
 
+/** A handle exposing a resource store as `value`. */
+export interface ResourceHandle {
+  readonly value: ResourceLike<unknown>;
+}
+
 /** A source given directly or through the declaration that creates it (resolved by `StoresProvider`). */
 export type Declared<S> = S | StoreDeclaration<string, S>;
 
@@ -31,6 +36,11 @@ export type HandleValue<H extends StoreHandle> = ReturnType<H["value"]["get"]>;
 export type SettledOf<R extends ResourceLike<unknown>> = Exclude<
   ReturnType<R["snapshots"]["get"]>,
   { readonly status: "loading" }
+>;
+
+/** What a resource handle reads as: its resource's settled snapshot. */
+export type ResourceHandleValue<H extends ResourceHandle> = SettledOf<
+  H["value"]
 >;
 
 /** A resolved source: the binding subscribes to the store (a resource's snapshots) and reads through the target. */

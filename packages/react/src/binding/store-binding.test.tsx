@@ -134,3 +134,20 @@ test("a reader that suspended on its first load resumes without React's conditio
   expect(screen.getByText("two")).toBeTruthy();
   expect(errors.filter((error) => error.includes("use()"))).toEqual([]);
 });
+
+test("a handle whose value is a resource store reads as the resource's settled snapshot", async () => {
+  await settledDoc.load();
+  const handle = { value: settledDoc };
+  const Probe = () => {
+    const doc = useStoreValue(handle);
+    expectTypeOf(doc).toEqualTypeOf<Settled<string>>();
+    const status = useStoreValue(handle, (snapshot) => snapshot.status);
+    expectTypeOf(status).toEqualTypeOf<Settled<string>["status"]>();
+    return <span>{`handle ${status}`}</span>;
+  };
+  await act(async () => {
+    render(<Probe />);
+    await Promise.resolve();
+  });
+  expect(screen.getByText("handle ready")).toBeTruthy();
+});
