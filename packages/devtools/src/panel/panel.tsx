@@ -8,6 +8,7 @@ import {
   usePanelClient,
   usePanelState,
 } from "@/panel/context";
+import { EdgesPage } from "@/panel/edges-page";
 import { GraphPage } from "@/panel/graph-page";
 import {
   CloseIcon,
@@ -19,7 +20,7 @@ import {
 import { StoresPage } from "@/panel/stores-page";
 import { ValuesPage } from "@/panel/values-page";
 
-export type PanelPage = "stores" | "graph" | "values" | "app";
+export type PanelPage = "stores" | "graph" | "values" | "edges" | "app";
 
 const Status = () => {
   const connection = usePanelState((state) => state.connection);
@@ -102,6 +103,7 @@ const Controls = ({
 const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
   const storeCount = usePanelState((state) => state.snapshot.stores.length);
   const hasApps = usePanelState((state) => state.snapshot.apps.length > 0);
+  const edgeCount = usePanelState((state) => state.snapshot.edges.length);
   const warnings = usePanelState((state) => state.snapshot.warnings);
   const [page, setPage] = useState<PanelPage>("stores");
   const [search, setSearch] = useState("");
@@ -114,9 +116,11 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
     { id: "stores", label: "Stores" },
     { id: "graph", label: "Graph" },
     { id: "values", label: "Values" },
+    ...(edgeCount > 0 ? [{ id: "edges", label: "Edges" } as const] : []),
     ...(hasApps ? [{ id: "app", label: "App" } as const] : []),
   ];
-  const shownPage = page === "app" && !hasApps ? "stores" : page;
+  // A page whose targets all went away falls back to Stores.
+  const shownPage = tabs.some((tab) => tab.id === page) ? page : "stores";
   let body = <StoresPage onOpen={open} search={search} selected={selected} />;
   if (shownPage === "graph") {
     body = <GraphPage onOpen={open} search={search} />;
@@ -124,6 +128,8 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
     body = (
       <ValuesPage onSelect={setSelected} search={search} selected={selected} />
     );
+  } else if (shownPage === "edges") {
+    body = <EdgesPage search={search} />;
   } else if (shownPage === "app") {
     body = <AppPage />;
   }
@@ -149,15 +155,18 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
               {tab.id === "stores" ? (
                 <span className="dd-count">{storeCount}</span>
               ) : null}
+              {tab.id === "edges" ? (
+                <span className="dd-count">{edgeCount}</span>
+              ) : null}
             </button>
           ))}
         </div>
         <span className="dd-spacer" />
         <input
-          aria-label="Filter stores"
+          aria-label={shownPage === "edges" ? "Filter edges" : "Filter stores"}
           className="dd-search"
           onChange={(event) => setSearch(event.currentTarget.value)}
-          placeholder="Filter stores"
+          placeholder={shownPage === "edges" ? "Filter edges" : "Filter stores"}
           type="search"
           value={search}
         />

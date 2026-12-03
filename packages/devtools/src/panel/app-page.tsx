@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { FormEvent } from "react";
 
 import { usePanelClient, usePanelState } from "@/panel/context";
+import { count } from "@/panel/count";
 import { ValueTree } from "@/panel/value-tree";
 import type { AppRow } from "@/protocol";
 
@@ -50,7 +51,9 @@ const AppView = ({ app }: { readonly app: AppRow }) => (
   <div className="dd-detail">
     <div className="dd-detail-head">
       <span className="dd-detail-title">{app.name}</span>
-      <span className="dd-muted">{app.entrypoints.length} entrypoints</span>
+      <span className="dd-muted">
+        {count(app.entrypoints.length, "entrypoint")}
+      </span>
     </div>
     {app.canNavigate ? <NavigateForm app={app.name} /> : null}
     <div className="dd-scroll">

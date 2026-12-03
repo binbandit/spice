@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import type { PublishStats } from "@/panel/client";
 import { usePanelState } from "@/panel/context";
+import { count, countShown } from "@/panel/count";
 import { groupStores } from "@/panel/grouping";
 import type { StoreGroup } from "@/panel/grouping";
 import { ChevronIcon } from "@/panel/icons";
@@ -150,8 +151,8 @@ const GroupHead = ({
   const { head, children } = group;
   const label =
     group.kind === "family"
-      ? `${children.length} member${children.length === 1 ? "" : "s"}`
-      : `${children.length} instances`;
+      ? count(children.length, "member")
+      : count(children.length, "instance");
   return (
     <tr data-selected={head !== null && selected === head.name}>
       <td>
@@ -285,11 +286,7 @@ export const StoresPage = ({
           Hide idle
         </label>
         <span className="dd-spacer" />
-        <span>
-          {shown === stores.length
-            ? `${stores.length} stores`
-            : `${shown} of ${stores.length} stores`}
-        </span>
+        <span>{countShown(shown, stores.length, "store")}</span>
       </div>
       {groups.length === 0 ? (
         <div className="dd-empty">

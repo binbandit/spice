@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { usePanelState } from "@/panel/context";
+import { count } from "@/panel/count";
 import { layoutGraph, neighborhood, nodeHeight } from "@/panel/graph-layout";
 import type { GraphLayout, GraphNode } from "@/panel/graph-layout";
 
@@ -115,8 +116,8 @@ export const GraphPage = ({
       <div className="dd-toolbar">
         {selectedNode === null ? (
           <span>
-            {layout.nodes.length} stores, {layout.edges.length} edges. Select a
-            store to trace it.
+            {count(layout.nodes.length, "store")},{" "}
+            {count(layout.edges.length, "link")}. Select a store to trace it.
           </span>
         ) : (
           <>
