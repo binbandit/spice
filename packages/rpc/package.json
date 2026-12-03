@@ -1,0 +1,30 @@
+{
+  "name": "@usespice/rpc",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Typed, transport-agnostic RPC edges with Standard Schema validation and trust policies.",
+  "keywords": [
+    "ipc",
+    "rpc",
+    "spice",
+    "standard-schema",
+    "typescript"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/rpc/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/rpc"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.1.0"
+  }
+}
