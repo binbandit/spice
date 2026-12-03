@@ -10,6 +10,7 @@
   "references": [
     { "path": "../packages/core" },
     { "path": "../packages/deep-links" },
+    { "path": "../packages/navigation" },
     { "path": "../packages/react" },
     { "path": "../packages/rpc" },
     { "path": "../packages/scheduling" }

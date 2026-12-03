@@ -1,6 +1,9 @@
 // Navigation contract (spec research/01-dune-core.md 4.7.1, behavior in research/01b-dune-navigation.md).
-// Same rules as types.ts: property signatures, no unique symbols, no `infer`, so a separately declared
-// implementation satisfies these types structurally.
+// Same rules as types.ts: no unique symbols, no `infer`, so a separately declared implementation satisfies these
+// types structurally. One exception to property signatures: members that take values the implementation itself made
+// (its catalog, app, runtime commands, history records, layouts) use method syntax, because method parameters compare
+// bivariantly; an implementation's richer types for those values still satisfy the contract's minimal ones.
+/* oxlint-disable typescript/method-signature-style -- bivariant parameters for implementation-made values, see above */
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type {
   AnchorHTMLAttributes,
@@ -290,11 +293,9 @@ export type NavigationEvent =
 export interface NavigationStore {
   readonly getState: () => PresentedState;
   readonly getCanonicalSnapshot: () => CanonicalState;
-  readonly preview: (command: NavigationCommand) => CanonicalState;
-  readonly dispatch: (
-    command: NavigationCommand,
-    kind?: "default" | "transition"
-  ) => void;
+  // Method syntax: an implementation may type `command` as its own union of the 14 commands.
+  preview(command: NavigationCommand): CanonicalState;
+  dispatch(command: NavigationCommand, kind?: "default" | "transition"): void;
   readonly subscribe: (
     listener: (event: NavigationEvent) => void
   ) => Unsubscribe;
@@ -538,11 +539,11 @@ export interface SlotTransition {
   readonly update?: string;
 }
 export interface DuneComponents {
-  readonly Root: (props: {
+  Root(props: {
     readonly app: DuneApp;
     readonly home?: ComponentType;
     readonly children?: ReactNode;
-  }) => ReactNode;
+  }): ReactNode;
   readonly Workspace: (props: {
     readonly transition?: SlotTransition;
   }) => ReactNode;
@@ -550,10 +551,7 @@ export interface DuneComponents {
     readonly transition?: SlotTransition;
   }) => ReactNode;
   readonly Slot: (props: { readonly name: string }) => ReactNode;
-  readonly Tile: (props: {
-    readonly link: Link;
-    readonly active: boolean;
-  }) => ReactNode;
+  Tile(props: { readonly link: Link; readonly active: boolean }): ReactNode;
 }
 export type LinkProps = {
   readonly to?: Link;
@@ -579,7 +577,7 @@ export interface NavigationApi {
     b: Link | null | undefined
   ) => boolean;
   readonly locationText: (link: Link) => string | null;
-  readonly parseLocation: (catalog: Catalog, text: unknown) => ParsedLocation;
+  parseLocation(catalog: Catalog, text: unknown): ParsedLocation;
 
   readonly available: () => Availability;
   readonly hidden: () => Availability;
@@ -615,20 +613,20 @@ export interface NavigationApi {
     options?: { readonly surfaces?: Surfaces }
   ) => Catalog;
 
-  readonly createNavigationRuntime: <Facts, Deps>(
+  createNavigationRuntime<Facts, Deps>(
     catalog: Catalog,
     options: RuntimeOptions<Facts, Deps>,
     extra?: { readonly clock?: Clock }
-  ) => NavigationRuntime;
+  ): NavigationRuntime;
   readonly MAX_REDIRECT_HOPS: number;
   readonly HISTORY_CODEC_VERSION: number;
   readonly TILESET_CODEC_VERSION: number;
-  readonly encodeHistory: (catalog: Catalog, history: HistoryRecord) => unknown;
-  readonly decodeHistory: (catalog: Catalog, raw: unknown) => DecodedHistory;
-  readonly encodeTileSet: (layout: TileLayout) => unknown;
-  readonly parseTileSet: (catalog: Catalog, raw: unknown) => ParsedTileSet;
-  readonly listTilePanes: (panes: Panes) => readonly PaneNode[];
-  readonly focusedTileTab: (row: TileRow | null) => Link | null;
+  encodeHistory(catalog: Catalog, history: HistoryRecord): unknown;
+  decodeHistory(catalog: Catalog, raw: unknown): DecodedHistory;
+  encodeTileSet(layout: TileLayout): unknown;
+  parseTileSet(catalog: Catalog, raw: unknown): ParsedTileSet;
+  listTilePanes(panes: Panes): readonly PaneNode[];
+  focusedTileTab(row: TileRow | null): Link | null;
 
   readonly createDuneApp: <Facts, Deps>(
     modules: readonly CatalogModule[],
