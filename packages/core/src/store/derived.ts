@@ -237,9 +237,11 @@ class Derived<T> implements DerivedStore<T> {
 
   #setPushMode(held: boolean): void {
     if (held && !this.#disposed) {
+      // Compute before holding: a value that moved while nobody listened is not a change to publish, and a read
+      // that throws leaves the store out of push mode.
+      this.#refresh();
       const holds = new Map<ReadableStore<unknown>, Unsubscribe>();
       this.#holds = holds;
-      this.#refresh();
       rewire(holds, this.#dependencies, this.#hold);
       return;
     }

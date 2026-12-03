@@ -30,7 +30,14 @@ export class Emitter {
 
   listen(listener: () => void): Unsubscribe {
     this.#plain = [...this.#plain, listener];
-    this.#added();
+    try {
+      this.#added();
+    } catch (error) {
+      // The caller gets no unsubscribe, so the listener must not stay attached.
+      this.#plain = withoutOne(this.#plain, listener);
+      this.#removed();
+      throw error;
+    }
     let attached = true;
     return () => {
       if (attached) {
@@ -43,7 +50,14 @@ export class Emitter {
 
   listenCommits(listener: (commit: Commit) => void): Unsubscribe {
     this.#commits = [...this.#commits, listener];
-    this.#added();
+    try {
+      this.#added();
+    } catch (error) {
+      // The caller gets no unsubscribe, so the listener must not stay attached.
+      this.#commits = withoutOne(this.#commits, listener);
+      this.#removed();
+      throw error;
+    }
     let attached = true;
     return () => {
       if (attached) {

@@ -1,0 +1,43 @@
+// Derived stores beyond the suite: failing first computes, push-mode entry, measures, devtools release (review B2,
+// B3, B4, I3, I4).
+import { expect, test } from "bun:test";
+
+import { createDerivedStore } from "@/store/derived";
+import { createStore } from "@/store/store";
+
+test("a subscribe that throws leaves no listener behind", () => {
+  const source = createStore(0);
+  const derived = createDerivedStore({
+    name: "d",
+    read: (get) => {
+      if (get(source) === 0) {
+        throw new Error("not yet");
+      }
+      return get(source);
+    },
+  });
+  let phantom = 0;
+  expect(() =>
+    derived.subscribe(() => {
+      phantom += 1;
+    })
+  ).toThrow("not yet");
+  source.set(1);
+  derived.subscribe(() => {});
+  source.set(2);
+  expect(phantom).toBe(0);
+});
+
+test("a push-mode derived store does not publish when its value did not change", () => {
+  const source = createStore(1);
+  const parity = createDerivedStore({
+    name: "parity",
+    read: (get) => get(source) % 2,
+  });
+  expect(parity.get()).toBe(1);
+  source.set(2);
+  const versions: number[] = [];
+  parity.subscribeCommits((commit) => versions.push(commit.version));
+  source.set(4);
+  expect(versions).toEqual([]);
+});
