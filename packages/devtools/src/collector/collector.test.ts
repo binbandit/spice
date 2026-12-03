@@ -330,6 +330,44 @@ test("several watching collectors share one location watch per app", () => {
   release();
 });
 
+test("navigate reports a navigation app's outcome: presented, dropped, or text it cannot parse", async () => {
+  const { panel, take } = setup();
+  const outcomes: Record<string, unknown> = {
+    "workspace:view:todos": "presented",
+    "workspace:view:slow": "dropped",
+  };
+  const hook = Reflect.get(globalThis, hookGlobal) as {
+    register: (target: unknown) => () => void;
+  };
+  const release = hook.register({
+    currentLocation: () => null,
+    kind: "app",
+    name: "app",
+    openLocation: (text: string) =>
+      text in outcomes
+        ? Promise.resolve(outcomes[text])
+        : { ok: false, reason: "grammar" },
+  });
+  const navigate = async (id: number, location: string) => {
+    panel.send({ app: "app", id, location, type: "navigate" });
+    await Promise.resolve();
+    await Promise.resolve();
+    return take().find((message) => message.type === "navigate-result");
+  };
+  expect(await navigate(1, "workspace:view:todos")).toMatchObject({
+    error: null,
+    ok: true,
+  });
+  expect(await navigate(2, "workspace:view:slow")).toMatchObject({
+    ok: false,
+  });
+  expect(await navigate(3, "nowhere")).toMatchObject({
+    error: '"nowhere" is not a location this app can open (grammar)',
+    ok: false,
+  });
+  release();
+});
+
 test("a store holding a family reports its members", () => {
   const { panel, take } = setup();
   const parent = createStore(

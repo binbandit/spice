@@ -1,17 +1,53 @@
 import { usePanelState } from "@/panel/context";
 import { countShown } from "@/panel/count";
+import { baseName } from "@/panel/grouping";
 import type { EdgeRow } from "@/protocol";
 
-const matches = (edge: EdgeRow, search: string) =>
+/** One edge as declared: every side this process registered (`todos#2` is a second side of `todos`). */
+interface Edge {
+  readonly name: string;
+  readonly roles: readonly string[];
+  readonly methods: readonly string[];
+}
+
+// An app in one realm can serve and bridge the same edge, so its sides fold into one row.
+const foldEdges = (rows: readonly EdgeRow[]): readonly Edge[] => {
+  const byName = new Map<
+    string,
+    { readonly roles: string[]; readonly methods: Set<string> }
+  >();
+  for (const row of rows) {
+    const name = baseName(row.name);
+    const edge = byName.get(name) ?? { methods: new Set(), roles: [] };
+    edge.roles.push(row.role);
+    for (const method of row.methods) {
+      edge.methods.add(method);
+    }
+    byName.set(name, edge);
+  }
+  return [...byName]
+    .map(([name, { methods, roles }]) => ({
+      methods: [...methods],
+      name,
+      roles: roles.toSorted(),
+    }))
+    .toSorted((left, right) => left.name.localeCompare(right.name));
+};
+
+/** How many edges the page shows: sides of one edge count once. */
+export const countEdges = (rows: readonly EdgeRow[]): number =>
+  new Set(rows.map((row) => baseName(row.name))).size;
+
+const matches = (edge: Edge, search: string) =>
   search === "" ||
-  edge.name.includes(search) ||
-  edge.methods.some((method) => method.includes(search));
+  edge.name.toLowerCase().includes(search) ||
+  edge.methods.some((method) => method.toLowerCase().includes(search));
 
 export const EdgesPage = ({ search }: { readonly search: string }) => {
-  const edges = usePanelState((state) => state.snapshot.edges);
-  const shown = edges
-    .filter((edge) => matches(edge, search))
-    .toSorted((left, right) => left.name.localeCompare(right.name));
+  const rows = usePanelState((state) => state.snapshot.edges);
+  const edges = foldEdges(rows);
+  const query = search.trim().toLowerCase();
+  const shown = edges.filter((edge) => matches(edge, query));
   return (
     <div className="dd-page">
       <div className="dd-toolbar">
@@ -31,7 +67,7 @@ export const EdgesPage = ({ search }: { readonly search: string }) => {
             <thead>
               <tr>
                 <th className="dd-fit">Name</th>
-                <th className="dd-fit">Role</th>
+                <th className="dd-fit">Sides</th>
                 <th>Methods</th>
               </tr>
             </thead>
@@ -42,7 +78,15 @@ export const EdgesPage = ({ search }: { readonly search: string }) => {
                     <span className="dd-name">{edge.name}</span>
                   </td>
                   <td>
-                    <span className="dd-badge">{edge.role}</span>
+                    <span className="dd-badges">
+                      {edge.roles.map((role, index) => (
+                        // A side can repeat (two bridges), so position is part of its identity.
+                        // oxlint-disable-next-line react/no-array-index-key
+                        <span className="dd-badge" data-tone={role} key={index}>
+                          {role}
+                        </span>
+                      ))}
+                    </span>
                   </td>
                   <td className="dd-muted">
                     <span className="dd-name">{edge.methods.join(", ")}</span>

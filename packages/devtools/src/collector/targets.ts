@@ -1,31 +1,6 @@
-// What the hook can receive. Core targets are typed by `@orni/core`; the rest are matched by shape, so packages
-// that register them (rpc edges, navigation apps) need no dependency on devtools, and an unknown kind is ignored.
-import type { DevtoolsTarget } from "@orni/core";
-
-export interface RpcEdgeTarget {
-  readonly kind: "rpc-edge";
-  readonly name: string;
-  readonly role: string;
-  readonly methods: readonly string[];
-}
-
-export interface AppEntrypoint {
-  readonly id: string;
-  readonly surface?: string | null;
-}
-
-/** A navigation app: its location, its catalog, and (when it allows it) a way to open a location. */
-export interface AppTarget {
-  readonly kind: "app";
-  readonly name: string;
-  readonly currentLocation: () => unknown;
-  readonly entrypoints?: () => readonly AppEntrypoint[];
-  readonly openLocation?: (location: string) => unknown;
-  /** Called when the location changes, so the panel can refresh the app row. */
-  readonly watchLocation?: (listener: () => void) => () => void;
-}
-
-export type KnownTarget = DevtoolsTarget | RpcEdgeTarget | AppTarget;
+// What the hook can receive, typed by `@orni/core` but checked by shape: some packages register without depending
+// on core (rpc reads the hook global itself), and an unknown kind or a malformed target is ignored.
+import type { AppTarget, DevtoolsTarget, RpcEdgeTarget } from "@orni/core";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -66,7 +41,7 @@ const isCoreTarget = (value: Record<string, unknown>): boolean => {
 };
 
 /** Narrows what a hook received to a target the collector understands. */
-export const asKnownTarget = (value: unknown): KnownTarget | null => {
+export const asDevtoolsTarget = (value: unknown): DevtoolsTarget | null => {
   if (!isRecord(value)) {
     return null;
   }
@@ -76,7 +51,7 @@ export const asKnownTarget = (value: unknown): KnownTarget | null => {
   if (
     value.kind === "rpc-edge" &&
     typeof value.name === "string" &&
-    typeof value.role === "string" &&
+    (value.role === "serve" || value.role === "bridge") &&
     isStringList(value.methods)
   ) {
     return value as unknown as RpcEdgeTarget;

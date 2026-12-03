@@ -1,5 +1,5 @@
-// A small app with every kind of target: a registry, plain, derived and resource stores, a family, an rpc edge
-// and a navigation app, so each panel page has something real to show.
+// A small app with every kind of target: a registry, plain, derived and resource stores, a family, a real rpc edge
+// (served and bridged in this one window) and a real navigation runtime, so each panel page has something to show.
 import "@orni/devtools/install";
 import {
   createDerivedStore,
@@ -17,7 +17,22 @@ import {
   startCollector,
 } from "@orni/devtools";
 import { mountDevtoolsOverlay } from "@orni/devtools/panel";
+import {
+  buildCatalogFromModules,
+  createNavigationRuntime,
+  defineEntrypoint,
+} from "@orni/navigation";
 import { StoresProvider, useStoreHandle, useStoreValue } from "@orni/react";
+import {
+  bridgeEdge,
+  declareRpcEdge,
+  rpcMethod,
+  rpcNumber,
+  rpcObject,
+  rpcString,
+  serveEdge,
+} from "@orni/rpc";
+import { createMemoryTransport } from "@orni/transport-memory";
 import { createRoot } from "react-dom/client";
 
 interface Todo {
@@ -155,39 +170,53 @@ memberOf(draftStore, 3).set("NDJSON over a unix socket");
 createStore({ message: "Saved" }, { name: "toast" });
 createStore({ message: "Copied" }, { name: "toast" });
 
-// A navigation app and an rpc edge, registered by shape the way @orni/navigation and @orni/rpc would.
-const route = createStore("/todos", { name: "navigation" });
-const hook: unknown = Reflect.get(globalThis, "__ORNI_DEVTOOLS_HOOK__");
-if (
-  typeof hook === "object" &&
-  hook !== null &&
-  "register" in hook &&
-  typeof hook.register === "function"
-) {
-  hook.register({
-    currentLocation: () => ({ params: {}, path: route.get(), slot: "main" }),
-    entrypoints: () => [
-      { id: "todos", surface: "main" },
-      { id: "todos/detail", surface: "main" },
-      { id: "settings", surface: "sheet" },
-    ],
-    kind: "app",
-    name: "playground",
-    openLocation: (location: string) => {
-      if (!location.startsWith("/")) {
-        throw new Error("locations start with /");
-      }
-      route.set(location, { commit: "transition" });
-    },
-    watchLocation: (listener: () => void) => route.holdCommits(listener),
-  });
-  hook.register({
-    kind: "rpc-edge",
-    methods: ["list", "save"],
-    name: "todos.sync",
-    role: "client",
-  });
-}
+// A real navigation runtime and a real rpc edge, which register themselves with the hook.
+const todosScreen = defineEntrypoint();
+const todoScreen = defineEntrypoint({
+  params: rpcObject({ id: rpcNumber() }),
+});
+const settingsScreen = defineEntrypoint();
+const view = () => Promise.resolve({ default: () => null });
+const catalog = buildCatalogFromModules([
+  {
+    module: { default: todosScreen },
+    path: "/features/todos/workspace/entrypoint.ts",
+  },
+  { module: view, path: "/features/todos/workspace/view.tsx" },
+  {
+    module: { default: todoScreen },
+    path: "/features/todo/workspace/entrypoint.ts",
+  },
+  { module: view, path: "/features/todo/workspace/view.tsx" },
+  {
+    module: { default: settingsScreen },
+    path: "/features/settings/overlay/entrypoint.ts",
+  },
+  { module: view, path: "/features/settings/overlay/view.tsx" },
+]);
+const navigation = createNavigationRuntime(catalog, {
+  facts: createStore({}, { name: "facts" }),
+  name: "playground",
+  onEntrypointError: (error) => console.error(error),
+});
+void navigation.actions.open(todosScreen.link());
+
+const sync = declareRpcEdge("todos.sync", {
+  methods: {
+    list: rpcMethod<readonly string[]>().noArgs,
+    save: rpcMethod<null>().args({ title: rpcString() }),
+  },
+});
+const transport = createMemoryTransport<null>();
+serveEdge(sync, {
+  handlers: {
+    list: { run: () => ["Sketch the store graph"], trust: "open" },
+    save: { run: () => null, trust: "open" },
+  },
+  transport: transport.server,
+  trust: { open: { kind: "open", why: "the playground has one window" } },
+});
+bridgeEdge(sync, transport.connect(null));
 
 const TodoList = () => {
   const list = useStoreValue(visible);

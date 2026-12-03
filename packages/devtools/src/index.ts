@@ -16,12 +16,6 @@ export {
   uninstallDevtoolsHook,
 } from "@/collector/hub";
 export type { DevtoolsHub } from "@/collector/hub";
-export type {
-  AppEntrypoint,
-  AppTarget,
-  KnownTarget,
-  RpcEdgeTarget,
-} from "@/collector/targets";
 export { connectBridge } from "@/bridge/page";
 export type { BridgeConnection, BridgeEndpoint } from "@/bridge/page";
 export { applyPatch, emptySnapshot, protocolVersion } from "@/protocol";

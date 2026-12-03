@@ -8,7 +8,7 @@ import {
   usePanelClient,
   usePanelState,
 } from "@/panel/context";
-import { EdgesPage } from "@/panel/edges-page";
+import { countEdges, EdgesPage } from "@/panel/edges-page";
 import { GraphPage } from "@/panel/graph-page";
 import {
   CloseIcon,
@@ -103,7 +103,7 @@ const Controls = ({
 const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
   const storeCount = usePanelState((state) => state.snapshot.stores.length);
   const hasApps = usePanelState((state) => state.snapshot.apps.length > 0);
-  const edgeCount = usePanelState((state) => state.snapshot.edges.length);
+  const edgeCount = usePanelState((state) => countEdges(state.snapshot.edges));
   const warnings = usePanelState((state) => state.snapshot.warnings);
   const [page, setPage] = useState<PanelPage>("stores");
   const [search, setSearch] = useState("");

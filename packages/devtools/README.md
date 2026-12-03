@@ -2,7 +2,7 @@
 
 See what a running Orni app holds: every named store, resource, derived store, family, registry graph, rpc edge and navigation app, with live commits and values on demand. Two front ends share one protocol:
 
-- **Panel**: a React UI with Stores, Graph, Values and App pages, mounted in the page as an overlay or opened as its own tab.
+- **Panel**: a React UI with Stores, Graph, Values, Edges and App pages, mounted in the page as an overlay or opened as its own tab.
 - **Agent bridge**: a local server and CLI so coding agents can list stores, read values, navigate and stream commits from a running app.
 
 Everything is for development builds. Nothing here should ship to users.
@@ -86,7 +86,7 @@ Agents then use the CLI from the project root:
 orni-devtools pages
 orni-devtools stores 'todo*'
 orni-devtools read todos
-orni-devtools navigate playground /settings
+orni-devtools navigate playground overlay:overlay:settings
 orni-devtools watch 'cart*' 'todos'   # NDJSON commit events until interrupted
 ```
 
@@ -113,16 +113,17 @@ bridge -> {"event":"orni-devtools:gap","dropped":12}
 
 Channels: `pages`, `snapshot`, `stores { glob? }`, `read-store { name }`, `navigate { app, location }`, `subscribe { stores }`. The bridge watches pages only while an agent is connected. A slow agent loses events instead of growing the bridge's memory, and then gets a gap event saying how many it lost.
 
-## Targets beyond core
+## Edges and apps
 
-Besides core's `store`, `derived-store` and `stores` targets, the collector matches these by shape, so other packages can register them without depending on devtools:
+`@orni/rpc` and `@orni/navigation` register these with the hook themselves (the types are `RpcEdgeTarget` and `AppTarget` in `@orni/core`). The collector checks every target's shape, because rpc registers without depending on core:
 
 ```ts
-{ kind: "rpc-edge", name, role, methods: string[] }
+{ kind: "rpc-edge", name, role: "serve" | "bridge", methods: string[] }
 { kind: "app", name, currentLocation(), entrypoints?(), openLocation?(location), watchLocation?(listener) }
 ```
 
-The App page appears once an `app` target registers.
+- **Edges** appears once an edge registers. An app in one realm that serves and bridges the same edge shows it as one row with both sides.
+- **App** appears once an app registers. A navigation runtime's location shows as its slots, history position and cause; any other app's as a value tree. Clicking an entrypoint fills in its location text (`<slot>:<entrypoint id>`), and an open that navigation drops or cannot parse is reported as a failure.
 
 ## Known limits
 
@@ -133,4 +134,4 @@ The App page appears once an `app` target registers.
 
 ## Development
 
-`bun run dev` in this package starts a playground (`dev/index.html`, with `?open` to open the overlay) and a standalone panel (`dev/panel.html`), with the bridge running.
+`bun run dev` in this package starts a playground (`dev/index.html`, with `?open` to open the overlay and `?theme=light|dark`) and a standalone panel (`dev/panel.html`), with the bridge running. The playground uses a real navigation runtime and a real rpc edge over the in-memory transport.

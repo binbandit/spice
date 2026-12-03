@@ -3,12 +3,27 @@ import type { FormEvent } from "react";
 
 import { usePanelClient, usePanelState } from "@/panel/context";
 import { count } from "@/panel/count";
-import { ValueTree } from "@/panel/value-tree";
+import { LocationView } from "@/panel/location-view";
 import type { AppRow } from "@/protocol";
 
-const NavigateForm = ({ app }: { readonly app: string }) => {
+type Entrypoint = AppRow["entrypoints"][number];
+
+/** The location text that opens an entrypoint in its own surface, when it has one. */
+const locationOf = (entrypoint: Entrypoint): string | null =>
+  entrypoint.surface === null ? null : `${entrypoint.surface}:${entrypoint.id}`;
+
+const NavigateForm = ({
+  app,
+  example,
+  location,
+  onLocation,
+}: {
+  readonly app: string;
+  readonly example: string | null;
+  readonly location: string;
+  readonly onLocation: (location: string) => void;
+}) => {
   const client = usePanelClient();
-  const [location, setLocation] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async (event: FormEvent) => {
@@ -30,8 +45,12 @@ const NavigateForm = ({ app }: { readonly app: string }) => {
         <input
           aria-label="Location to open"
           className="dd-search"
-          onChange={(event) => setLocation(event.currentTarget.value)}
-          placeholder="Open a location, e.g. /settings/profile"
+          onChange={(event) => onLocation(event.currentTarget.value)}
+          placeholder={
+            example === null
+              ? "Open a location"
+              : `Open a location, e.g. ${example}`
+          }
           value={location}
         />
         <button
@@ -42,51 +61,89 @@ const NavigateForm = ({ app }: { readonly app: string }) => {
           Open
         </button>
       </form>
-      {error === null ? null : <div className="dd-error">{error}</div>}
+      {error === null ? null : (
+        <div className="dd-error dd-form-error">{error}</div>
+      )}
     </>
   );
 };
 
-const AppView = ({ app }: { readonly app: AppRow }) => (
-  <div className="dd-detail">
-    <div className="dd-detail-head">
-      <span className="dd-detail-title">{app.name}</span>
-      <span className="dd-muted">
-        {count(app.entrypoints.length, "entrypoint")}
-      </span>
-    </div>
-    {app.canNavigate ? <NavigateForm app={app.name} /> : null}
-    <div className="dd-scroll">
-      <div className="dd-section-title">Current location</div>
-      <div className="dd-detail-body">
-        <ValueTree value={app.location} />
-      </div>
-      {app.entrypoints.length > 0 ? (
-        <>
-          <div className="dd-section-title">Entrypoints</div>
-          <table className="dd-table">
-            <thead>
-              <tr>
-                <th className="dd-fit">Id</th>
-                <th>Surface</th>
-              </tr>
-            </thead>
-            <tbody>
-              {app.entrypoints.map((entrypoint) => (
-                <tr key={entrypoint.id}>
-                  <td>
-                    <span className="dd-name">{entrypoint.id}</span>
-                  </td>
-                  <td className="dd-muted">{entrypoint.surface ?? "-"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
-      ) : null}
-    </div>
-  </div>
+const Entrypoints = ({
+  entrypoints,
+  onPick,
+}: {
+  readonly entrypoints: readonly Entrypoint[];
+  readonly onPick: ((location: string) => void) | null;
+}) => (
+  <table className="dd-table">
+    <thead>
+      <tr>
+        <th className="dd-fit">Id</th>
+        <th>Surface</th>
+      </tr>
+    </thead>
+    <tbody>
+      {entrypoints.map((entrypoint) => {
+        const location = locationOf(entrypoint);
+        return (
+          <tr key={entrypoint.id}>
+            <td>
+              {location === null || onPick === null ? (
+                <span className="dd-name">{entrypoint.id}</span>
+              ) : (
+                <button
+                  className="dd-name-button"
+                  onClick={() => onPick(location)}
+                  title={`Fill in ${location}`}
+                  type="button"
+                >
+                  <span className="dd-name">{entrypoint.id}</span>
+                </button>
+              )}
+            </td>
+            <td className="dd-muted">{entrypoint.surface ?? "-"}</td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
 );
+
+const AppView = ({ app }: { readonly app: AppRow }) => {
+  const [location, setLocation] = useState("");
+  const example = app.entrypoints.map(locationOf).find((text) => text !== null);
+  return (
+    <div className="dd-detail">
+      <div className="dd-detail-head">
+        <span className="dd-detail-title">{app.name}</span>
+        <span className="dd-muted">
+          {count(app.entrypoints.length, "entrypoint")}
+        </span>
+      </div>
+      {app.canNavigate ? (
+        <NavigateForm
+          app={app.name}
+          example={example ?? null}
+          location={location}
+          onLocation={setLocation}
+        />
+      ) : null}
+      <div className="dd-scroll">
+        <div className="dd-section-title">Current location</div>
+        <LocationView value={app.location} />
+        {app.entrypoints.length > 0 ? (
+          <>
+            <div className="dd-section-title">Entrypoints</div>
+            <Entrypoints
+              entrypoints={app.entrypoints}
+              onPick={app.canNavigate ? setLocation : null}
+            />
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+};
 
 export const AppPage = () => {
   const apps = usePanelState((state) => state.snapshot.apps);
@@ -117,7 +174,8 @@ export const AppPage = () => {
           </button>
         ))}
       </nav>
-      <AppView app={app} />
+      {/* Keyed so each app keeps its own location field. */}
+      <AppView app={app} key={app.name} />
     </div>
   );
 };

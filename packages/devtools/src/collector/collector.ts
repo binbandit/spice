@@ -4,11 +4,14 @@
 // serialization. Watching attaches non-demanding commit listeners (`holdCommits`), so a panel never keeps a store
 // observed or a derived store recomputing.
 import type {
+  AppTarget,
   Commit,
   DerivedStoreTarget,
+  DevtoolsTarget,
   MeasureEntry,
   Measures,
   RegistryTarget,
+  RpcEdgeTarget,
   StoreTarget,
   Unsubscribe,
 } from "@orni/core";
@@ -18,11 +21,6 @@ import { encodeValue } from "@/collector/encode";
 import { attachDevtoolsHook } from "@/collector/hub";
 import type { DevtoolsHub } from "@/collector/hub";
 import { declarationSite } from "@/collector/site";
-import type {
-  AppTarget,
-  KnownTarget,
-  RpcEdgeTarget,
-} from "@/collector/targets";
 import { isPanelMessage, protocolVersion } from "@/protocol";
 import type {
   AppRow,
@@ -120,7 +118,21 @@ const statusOf = (value: unknown): string | null =>
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-const baseName = (target: KnownTarget, id: number): string => {
+// What an app's `openLocation` gave back, as a failure for the panel (null when the open went through). Navigation
+// answers with its open's outcome, `presented` or `dropped`, or `{ ok: false, reason }` for text it cannot parse.
+const navigateFailure = (outcome: unknown, location: string): string | null => {
+  if (outcome === "dropped") {
+    return "the app dropped this open: a newer navigation or a guard stopped it";
+  }
+  if (isRecord(outcome) && outcome.ok === false) {
+    const reason =
+      typeof outcome.reason === "string" ? ` (${outcome.reason})` : "";
+    return `"${location}" is not a location this app can open${reason}`;
+  }
+  return null;
+};
+
+const baseName = (target: DevtoolsTarget, id: number): string => {
   if (target.kind === "stores") {
     return `registry#${id}`;
   }
@@ -133,9 +145,9 @@ const collectionOfTarget = {
   "rpc-edge": "edges",
   store: "stores",
   stores: "graphs",
-} as const satisfies Record<KnownTarget["kind"], Collection>;
+} as const satisfies Record<DevtoolsTarget["kind"], Collection>;
 
-const entryOf = (target: KnownTarget, name: string): Entry => {
+const entryOf = (target: DevtoolsTarget, name: string): Entry => {
   switch (target.kind) {
     case "store": {
       return { kind: "store", name, target };
@@ -579,8 +591,8 @@ export const startCollector = (options: CollectorOptions): Collector => {
       return;
     }
     try {
-      await open(location);
-      send({ error: null, id, ok: true, type: "navigate-result" });
+      const error = navigateFailure(await open(location), location);
+      send({ error, id, ok: error === null, type: "navigate-result" });
     } catch (error) {
       send({ error: errorText(error), id, ok: false, type: "navigate-result" });
     }

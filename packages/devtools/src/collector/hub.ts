@@ -1,13 +1,12 @@
-import type { Unsubscribe } from "@orni/core";
+import type { DevtoolsTarget, Unsubscribe } from "@orni/core";
 
 // The hook `@orni/core` looks for, plus the hub behind it that remembers live targets until a collector attaches.
 import { hookGlobal, hubSymbolKey } from "@/brand";
-import { asKnownTarget } from "@/collector/targets";
-import type { KnownTarget } from "@/collector/targets";
+import { asDevtoolsTarget } from "@/collector/targets";
 import type { HookMode } from "@/protocol";
 
 export interface HubListener {
-  readonly added: (id: number, target: KnownTarget) => void;
+  readonly added: (id: number, target: DevtoolsTarget) => void;
   readonly removed: (id: number) => void;
 }
 
@@ -64,7 +63,7 @@ const foreignRegister = (
 const install = (mode: HookMode): DevtoolsHub => {
   const previous = existingHook();
   const forward = foreignRegister(previous);
-  const live = new Map<number, KnownTarget>();
+  const live = new Map<number, DevtoolsTarget>();
   const listeners = new Set<HubListener>();
   let nextId = 0;
 
@@ -123,7 +122,7 @@ const install = (mode: HookMode): DevtoolsHub => {
         forwarded();
       }
     };
-    const known = asKnownTarget(target);
+    const known = asDevtoolsTarget(target);
     if (known === null) {
       return releaseForwarded;
     }
