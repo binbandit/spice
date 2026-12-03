@@ -377,14 +377,16 @@ const rekey = (
     : { ...state, follow: { ...state.follow, [command.surface]: moved } };
 };
 
+/** Unmounts every retained recent: each slot that keeps any starts over empty. */
 const forgetRecent = (state: CanonicalState): CanonicalState => {
-  const slots = slotNames(state.kinds);
-  return slots.every((slot) => (state.recent[slot] ?? noRecent).length === 0)
-    ? state
-    : {
-        ...state,
-        recent: Object.fromEntries(slots.map((slot) => [slot, noRecent])),
-      };
+  const recent = new Draft(state.recent);
+  for (const [slot, links] of Object.entries(state.recent)) {
+    if (links.length > 0) {
+      recent.set(slot, noRecent);
+    }
+  }
+  const forgotten = recent.done();
+  return forgotten === state.recent ? state : { ...state, recent: forgotten };
 };
 
 const apply = (
