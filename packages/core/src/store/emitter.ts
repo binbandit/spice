@@ -68,19 +68,31 @@ export class Emitter {
     };
   }
 
-  /** Plain listeners first, then commit listeners, then the publish measure. */
+  /**
+   * Plain listeners first, then commit listeners, then the publish measure. Each listener is isolated: one that
+   * throws does not keep the rest from hearing the commit, and the first error is rethrown once all have run.
+   */
   emit(kind: CommitKind, version: number): void {
     const { measures } = this;
     const startMs = measures?.now() ?? 0;
+    let failure: { readonly error: unknown } | null = null;
     const plain = this.#plain;
     for (const listener of plain) {
-      listener();
+      try {
+        listener();
+      } catch (error) {
+        failure ??= { error };
+      }
     }
     const commits = this.#commits;
     if (commits.length > 0) {
       const commit: Commit = { kind, version };
       for (const listener of commits) {
-        listener(commit);
+        try {
+          listener(commit);
+        } catch (error) {
+          failure ??= { error };
+        }
       }
     }
     measures?.record({
@@ -94,6 +106,9 @@ export class Emitter {
       durationMs: measures.now() - startMs,
       startMs,
     });
+    if (failure !== null) {
+      throw failure.error;
+    }
   }
 
   #added(): void {
