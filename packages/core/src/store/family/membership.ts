@@ -7,33 +7,34 @@ import type {
 } from "@/store/family/types";
 import type { Store } from "@/store/types";
 
-/** Members share one table; a snapshot sees only the members created before it (sequence below its limit). */
+/**
+ * Members share one table; a snapshot sees the live members created before it (sequence below its limit). Every
+ * read, `size` included, goes through that one view, so a snapshot always agrees with itself.
+ */
 export class Membership<K, M> implements StoreFamily<K, M> {
   readonly kind = "store-family";
-  readonly size: number;
   readonly #table: FamilyHost<K, M>;
   readonly #limit: number;
 
-  constructor(table: FamilyHost<K, M>, limit: number, size: number) {
+  constructor(table: FamilyHost<K, M>, limit: number) {
     this.#table = table;
     this.#limit = limit;
-    this.size = size;
     Object.freeze(this);
+  }
+
+  // The latest snapshot sees every live member, which the table already counts.
+  get size(): number {
+    return this === this.#table.latest
+      ? this.#table.members.size
+      : this.keys().length;
   }
 
   readonly has = (key: K): boolean => this.#visible(key) !== null;
 
   readonly peek = (key: K): M | null => this.#visible(key)?.view ?? null;
 
-  readonly keys = (): readonly K[] => {
-    const keys: K[] = [];
-    for (const member of this.#table.members.values()) {
-      if (member.sequence < this.#limit) {
-        keys.push(member.key);
-      }
-    }
-    return keys;
-  };
+  readonly keys = (): readonly K[] =>
+    Array.from(this.#visibleMembers(), (member) => member.key);
 
   readonly text = (key: K): string => this.#table.textOf(key);
 

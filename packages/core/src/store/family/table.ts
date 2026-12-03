@@ -21,7 +21,7 @@ export class FamilyTable<K, M> implements FamilyHost<K, M>, MemberHost<K, M> {
 
   constructor(spec: FamilySpec<K, M>) {
     this.spec = spec;
-    this.latest = new Membership(this, 0, 0);
+    this.latest = new Membership(this, 0);
   }
 
   get name(): string {
@@ -105,7 +105,7 @@ export class FamilyTable<K, M> implements FamilyHost<K, M>, MemberHost<K, M> {
   }
 
   #advance(): Membership<K, M> {
-    this.latest = new Membership(this, this.#sequence, this.members.size);
+    this.latest = new Membership(this, this.#sequence);
     return this.latest;
   }
 }

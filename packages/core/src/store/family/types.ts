@@ -27,7 +27,10 @@ export interface FamilySpec<K, M> {
   ) => ObservedCleanup;
 }
 
-/** An immutable membership snapshot; the value of the store that holds the family. */
+/**
+ * A membership snapshot, the value of the store that holds the family: the members created before it that are
+ * still live. An older snapshot never gains members, and a collected member leaves every snapshot.
+ */
 export interface StoreFamily<K, M> {
   readonly kind: "store-family";
   readonly size: number;
