@@ -1,9 +1,20 @@
 {
   "files": [],
   "references": [
-    { "path": "packages/core" },
-    { "path": "packages/react" },
-    { "path": "packages/rpc" },
-    { "path": "conformance" }
+    {
+      "path": "packages/core"
+    },
+    {
+      "path": "packages/react"
+    },
+    {
+      "path": "packages/rpc"
+    },
+    {
+      "path": "packages/deep-links"
+    },
+    {
+      "path": "conformance"
+    }
   ]
 }

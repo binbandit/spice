@@ -1,4 +1,5 @@
 import * as core from "@dune/core";
+import * as deepLinks from "@dune/deep-links";
 import * as react from "@dune/react";
 import * as rpc from "@dune/rpc";
 
@@ -70,6 +71,15 @@ export const loadOurs = (): Promise<Implementation> =>
       viewTransitionPrefix: core.BRAND,
     },
     core: coreApi,
+    deepLinks: {
+      DeepLinkBuildError: deepLinks.DeepLinkBuildError,
+      DeepLinkDeclarationError: deepLinks.DeepLinkDeclarationError,
+      createDeepLinkIntake: deepLinks.createDeepLinkIntake,
+      declareDeepLinkSurface: deepLinks.declareDeepLinkSurface,
+      deepLinkRoute: deepLinks.deepLinkRoute,
+      routeOptional: deepLinks.routeOptional,
+      routeString: deepLinks.routeString,
+    },
     name: "ours",
     react: reactApi,
     rpc: rpcApi,
