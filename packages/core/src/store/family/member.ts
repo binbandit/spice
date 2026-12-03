@@ -86,9 +86,10 @@ export class Member<K, M> implements MemberEntry<K, M> {
     return this.#store?.name ?? `${this.#host.name}:${this.text}`;
   }
 
-  /** A new member starts unheld, so `keep` is asked right away. */
-  start(): void {
+  /** A new member starts unheld, so `keep` is asked right away; true when the member is still live after it. */
+  start(): boolean {
     this.#askKeep();
+    return this.#phase === "live";
   }
 
   attach(measures: Measures): void {

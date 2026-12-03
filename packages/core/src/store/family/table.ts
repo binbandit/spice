@@ -67,7 +67,11 @@ export class FamilyTable<K, M> implements FamilyHost<K, M>, MemberHost<K, M> {
     }
     this.members.set(text, member);
     parent.set(this.#advance(), options);
-    member.start();
+    if (!member.start()) {
+      throw new Error(
+        `memberOf(${JSON.stringify(text)}) built a member that the family's keep collected before memberOf returned; keep must not collect a member in the call that hands it over`
+      );
+    }
     return member.view;
   }
 
