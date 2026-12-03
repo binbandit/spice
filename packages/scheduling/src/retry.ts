@@ -1,7 +1,7 @@
 import { abortError, abortReason, onAbort, raceAbort } from "@/abort";
 import { checkCount, checkDuration, checkPolicyName } from "@/checks";
 import { realClock } from "@/clock";
-import type { Clock } from "@/clock";
+import type { Clock, Disposable } from "@/clock";
 import { RetryExhaustedError } from "@/retry-exhausted-error";
 
 /** A server's hint for the next delay: use exactly this, or wait at least this long. */
@@ -56,6 +56,8 @@ export interface RetryPolicy {
 const JITTER_SPREAD = { equal: 0.5, full: 1, none: 0 } as const;
 
 const ignore = (): undefined => undefined;
+
+const nothingToDispose: Disposable = Object.freeze({ dispose: ignore });
 
 // A call, so each check reads the signal now instead of reusing a narrowing from before an await.
 const isAborted = (signal: AbortSignal | undefined): signal is AbortSignal =>
@@ -131,28 +133,36 @@ export const createRetryPolicy = (options: RetryPolicyOptions): RetryPolicy => {
     const waiting = Promise.withResolvers<undefined>();
     // A wait nobody awaits may still be cancelled; that must not surface as an unhandled rejection.
     waiting.promise.catch(ignore);
+    if (signal?.aborted === true) {
+      // Already cancelled: nothing to wait for, and no timer or listener to undo.
+      waiting.reject(abortReason(signal, name));
+      return { delayMs, dispose: ignore, elapsed: waiting.promise };
+    }
+    // Whichever of the timer and the abort comes first settles the wait and undoes the other. Both start out as
+    // nothing to undo, so neither can run before the other exists.
+    let timer: Disposable = nothingToDispose;
+    let listening: Disposable = nothingToDispose;
     let open = true;
-    const close = (): boolean => {
-      const wasOpen = open;
-      open = false;
-      return wasOpen;
-    };
-    const timer = clock.schedule(delayMs, () => {
-      if (close()) {
-        listening.dispose();
-        waiting.resolve(undefined);
+    const settle = (): boolean => {
+      if (!open) {
+        return false;
       }
-    });
-    const cancel = (reason: unknown) => {
-      if (close()) {
-        timer.dispose();
-        listening.dispose();
+      open = false;
+      timer.dispose();
+      listening.dispose();
+      return true;
+    };
+    const cancel = (reason: unknown): void => {
+      if (settle()) {
         waiting.reject(reason);
       }
     };
-    const listening = onAbort(signal, (reason) =>
-      cancel(reason ?? abortError(name))
-    );
+    listening = onAbort(signal, (reason) => cancel(reason ?? abortError(name)));
+    timer = clock.schedule(delayMs, () => {
+      if (settle()) {
+        waiting.resolve(undefined);
+      }
+    });
     return {
       delayMs,
       dispose: () => cancel(abortError(name)),
