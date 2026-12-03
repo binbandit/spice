@@ -1,0 +1,53 @@
+import {
+  useCommittedCallback,
+  useStoreValue,
+  useVisibleCoupling,
+} from "@dune/react";
+import { useContext, useMemo } from "react";
+
+import { ScopeContext, useFrame, useRoot } from "@/react/context";
+import { LeaveGuardOutsideViewError } from "@/react/leave-guard-outside-view-error";
+import type { LeaveGuard } from "@/runtime/guards";
+import type { NavigationActions, NavigationRuntime } from "@/runtime/runtime";
+import type { PresentedState } from "@/state/presented";
+import type { TilesetReader } from "@/tiles/types";
+
+export const useNavigationRuntime = (): NavigationRuntime =>
+  useRoot("useNavigationRuntime").app.runtime;
+
+export const useNavigationActions = (): NavigationActions =>
+  useRoot("useNavigationActions").app.runtime.actions;
+
+export type AppNavigation = NavigationActions &
+  PresentedState & { readonly tilesets: TilesetReader };
+
+/** The actions with what the root committed: each slot's links, pending opens, history and its targets. */
+export const useAppNavigation = (): AppNavigation => {
+  const { runtime } = useRoot("useAppNavigation").app;
+  const { presented } = useFrame("useAppNavigation");
+  return useMemo(
+    () => ({ ...presented, ...runtime.actions, tilesets: runtime.tilesets }),
+    [presented, runtime]
+  );
+};
+
+/**
+ * Asks `guard.confirm` before a navigation takes this view (or tile) away while `guard.active`. Guards only hold
+ * while visible (a hidden retained view never blocks), and always see the latest committed props.
+ */
+export const useLeaveGuard = (guard: LeaveGuard): void => {
+  const { internals } = useRoot("useLeaveGuard");
+  const scope = useContext(ScopeContext);
+  if (scope === null) {
+    throw new LeaveGuardOutsideViewError();
+  }
+  const read = useCommittedCallback(() => guard);
+  const { guards } = internals;
+  useVisibleCoupling(() => guards.register(scope, read), [guards, scope, read]);
+};
+
+/** The tile texts `slot` keeps mounted: the shown ones, then the kept ones. */
+export const useMountedTiles = (slot: string): readonly string[] => {
+  const { keep } = useRoot("useMountedTiles").internals;
+  return useStoreValue(keep.mounted(slot));
+};

@@ -115,4 +115,30 @@ export type {
   TilesetActions,
   TilesetReader,
 } from "@/tiles/types";
-export type { Link } from "@/links/link";
+export { createDuneApp } from "@/app";
+export type { DuneApp, DuneAppOptions } from "@/app";
+export { EntrypointBoundary } from "@/react/entrypoint-boundary";
+export type { EntrypointBoundaryProps } from "@/react/entrypoint-boundary";
+export { HomeAndIndexError } from "@/react/home-and-index-error";
+export { LeaveGuardOutsideViewError } from "@/react/leave-guard-outside-view-error";
+export { RootMissingError } from "@/react/root-missing-error";
+export { SlotNotDeclaredError } from "@/react/slot-not-declared-error";
+export {
+  useAppNavigation,
+  useLeaveGuard,
+  useMountedTiles,
+  useNavigationActions,
+  useNavigationRuntime,
+} from "@/react/hooks";
+export type { AppNavigation } from "@/react/hooks";
+export { Link } from "@/react/link";
+export type { LinkProps } from "@/react/link";
+export type { LinkPolicy } from "@/react/link-policy";
+export { PaneTransition, usePaneTransition } from "@/react/pane-transition";
+export type {
+  PaneNavigation,
+  PaneTransitionClasses,
+} from "@/react/pane-transition";
+export type { ErrorViewProps, LayoutProps, ViewProps } from "@/react/props";
+export { Dune, workspaceIsHome } from "@/react/root";
+export type { SlotTransition } from "@/react/root";
