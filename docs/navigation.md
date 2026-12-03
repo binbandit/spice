@@ -327,9 +327,12 @@ Route options: `close` (`"neighbour"`, `"recent"`, `"row-recent"`: which tab act
 A route with `rows: "per-key"` gives a following slot one tileset per key of the slot it follows, for example a side panel with its own tabs per chat:
 
 ```ts
-// features/panel/rhs/entrypoint.ts: the rhs slot follows the workspace
-export default defineEntrypoint<{ readonly tilesetId?: string }>({
-  params: { "~standard": type({ "tilesetId?": "string" })["~standard"] },
+// src/features/panel/rhs/entrypoint.ts (the rhs slot follows the workspace)
+import { defineEntrypoint } from "@orni/navigation";
+import { rpcObject, rpcOptional, rpcString } from "@orni/rpc";
+
+export default defineEntrypoint({
+  params: rpcObject({ tilesetId: rpcOptional(rpcString()) }),
   tileset: { role: "route", rows: "per-key" },
 });
 ```
@@ -346,15 +349,11 @@ export default defineEntrypoint<{ readonly tilesetId?: string }>({
 A card renders one kind of transcript entry. `<feature>/cards/<entryKind>/<entryType>/card.ts` default-exports `defineTranscriptCard({ placeholderHeight, frame? })`, and its `view.tsx` default-exports a component of `TranscriptCardProps` (`{ entry }`). Discovery lists cards as `catalog.transcriptCards` and `catalog.transcriptCardsByProtocolKey["<entryKind>:<entryType>"]`. `transcriptCardSchema` makes discovery refuse cards for entry kinds or types the transcript does not have.
 
 ```tsx
-const TranscriptRow = ({
-  entry,
-}: {
-  readonly entry: { readonly kind: string; readonly type: string };
-}) => {
-  const card =
-    app.catalog.transcriptCardsByProtocolKey[`${entry.kind}:${entry.type}`];
-  return card === undefined ? null : <Card card={card} entry={entry} />;
-};
+// src/features/chat/transcript-row.tsx
+import { useTranscriptCard } from "@orni/navigation";
+import type { TranscriptCardEntry } from "@orni/navigation";
+
+import { app } from "@/app/app";
 
 const Card = ({
   card,
@@ -365,6 +364,16 @@ const Card = ({
 }) => {
   const View = useTranscriptCard(card); // suspends until the view's chunk has loaded
   return <View entry={entry} />;
+};
+
+export const TranscriptRow = ({
+  entry,
+}: {
+  readonly entry: { readonly kind: string; readonly type: string };
+}) => {
+  const card =
+    app.catalog.transcriptCardsByProtocolKey[`${entry.kind}:${entry.type}`];
+  return card === undefined ? null : <Card card={card} entry={entry} />;
 };
 ```
 
