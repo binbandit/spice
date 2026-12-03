@@ -272,6 +272,46 @@ const Editor = ({ dirty }: { readonly dirty: boolean }) => {
 
 Guards are asked in order, only when a navigation would remove their screen, and only while visible. Any `false` drops the navigation; a newer navigation aborts a pending confirmation (its `signal`).
 
+## Browser URLs
+
+Desktop shells navigate without URLs; a web app wants real ones. `connectBrowserHistory` from `@orni/navigation/browser` mirrors the runtime to `window.history`: the address names the workspace's screen, back and forward move through the app's history (leave guards included), the current URL opens at boot, and `<Link>` renders the URL as its `href`, so a modified click opens it in a new tab.
+
+```ts file=src/app/urls.ts
+// src/app/urls.ts
+import type { Link } from "@orni/navigation";
+
+import noteEntry from "@/features/notes/workspace/entrypoint";
+
+const NOTE_URL = /^\/notes\/(?<id>[^/?#]+)$/u;
+
+export const toUrl = (link: Link): string | null =>
+  noteEntry.is(link) ? `/notes/${encodeURIComponent(link.params.id)}` : null;
+
+export const fromUrl = (url: string): Link | null => {
+  const id = NOTE_URL.exec(url)?.groups?.id;
+  return id === undefined
+    ? null
+    : noteEntry.link({ id: decodeURIComponent(id) });
+};
+```
+
+```ts
+// src/app/browser.ts: with the app above, minus its navigation.history
+import { connectBrowserHistory } from "@orni/navigation/browser";
+
+import { app } from "@/app/app";
+import { fromUrl, toUrl } from "@/app/urls";
+
+export const disconnect = connectBrowserHistory(app.runtime, {
+  fromUrl,
+  toUrl,
+});
+```
+
+- URLs are app-relative (`pathname + search + hash`). `{ slot }` names another slot; `{ home }` is the URL while that slot is empty (default `/`).
+- A screen `toUrl` maps to `null` opens without touching the URL. Dialogs usually want that: open them from a `<button>` rather than a `<Link>`, and close them by stepping back (`canGoBack ? back() : close("overlay")`), since `close` records a new entry and browser Back would reopen the dialog. (`dismiss` steps back only when the dialog replaced another screen in its slot.)
+- With browser history on, leave `navigation.history` (below) off: the browser keeps the history.
+
 ## History persistence
 
 `navigation.history` takes `load()` and `save(history)`. `encodeHistory(catalog, history)` gives versioned JSON; `decodeHistory(catalog, raw)` never throws: it re-validates every link against the current catalog and returns what survived plus typed `dropped` entries. Renaming a screen or changing its params schema just drops old entries.

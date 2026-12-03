@@ -11,6 +11,8 @@ src/
     ports.ts                   edge clients + browser APIs, built once
     stores.ts                  the list of every store declaration
     app.ts                     createStores + createOrniApp
+    urls.ts                    screen <-> browser URL (toUrl / fromUrl)
+    boot.tsx                   renders the app, connects browser history
     root.tsx                   <Orni.Root> and the slots
     shell.tsx                  the frame around screens (sidebar, theme)
     deps.ts                    the `deps` type loaders and preloads receive
@@ -246,7 +248,7 @@ Families keep members forever unless `keep` collects them; for per-id data use a
 
 2. Create `view.tsx` beside it, default-exporting the component. Type its props from the entrypoint, `({ params }: ViewPropsOf<typeof entry>)` with `import type entry from "./entrypoint"` (as an `@/` path), so they follow the declaration.
 3. Optionally add `loading.tsx` (Suspense fallback), `error.tsx` (gets `{ error, retry }`), `layout.tsx` (wraps this screen and its nested ones; gets `{ activeChild, children }`).
-4. Link to it: `<Link to={entry.link({ id })}>` or `useAppNavigation().open(entry.link({ id }))`. Import the entrypoint's default export as `entry`. To know what a slot shows, read it from `useAppNavigation()` (`workspace` is a `Link | null`) and narrow with `entry.is(workspace)`.
+4. Link to it: `<Link to={entry.link({ id })}>` or `useAppNavigation().open(entry.link({ id }))`. Import the entrypoint's default export as `entry`. If the screen should have a browser URL (it is in the workspace and worth bookmarking), add it to `toUrl` and `fromUrl` in `src/app/urls.ts`. To know what a slot shows, read it from `useAppNavigation()` (`workspace` is a `Link | null`) and narrow with `entry.is(workspace)`.
 
 The id is `view:<feature>` in the workspace, `overlay:<feature>` in the overlay, `<slot>:<feature>` elsewhere; nested folders append `/<child>`. One `index: true` entrypoint per slot may be the idle screen (the starter uses `Orni.Root home` instead). Use `loader` only to decide whether or where a screen shows (`redirect(...)`); data belongs in stores. Use `availability` for screens that depend on facts (signed in, a plan, a flag), and `useLeaveGuard` for unsaved work.
 
