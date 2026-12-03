@@ -16,7 +16,7 @@ import { createFrameClient } from "@/client";
 import { missDetail } from "@/frame";
 import type { Batching } from "@/link";
 import { createFrameServer } from "@/server";
-import { loopback } from "@/testing/loopback";
+import { drained, loopback } from "@/testing/loopback";
 
 const feed = declareRpcEdge("feed", {
   events: rpcType<{ item: { readonly n: number } }>(),
@@ -148,6 +148,50 @@ test("failPending and close reject waiting calls; close rejects later ones too",
   client.close("gone");
   await expect(stuck).rejects.toThrow("gone");
   await expect(client.invoke("never", null)).rejects.toThrow("gone");
+});
+
+// Regression (review phase 2, B2): a call whose caller was told it failed must not run on the server.
+test.each(["close", "failPending"] as const)(
+  "a call rejected by %s while its frame was queued is never sent",
+  async (cancel) => {
+    const wire = loopback();
+    const server = createFrameServer<string>();
+    let ran = 0;
+    server.transport.handle(methodChannel("notes", "delete"), () => {
+      ran += 1;
+      return Promise.resolve({ ok: true, value: null });
+    });
+    server.connect(wire.b, "main");
+    const client = createFrameClient(wire.a);
+    const call = client.invoke(methodChannel("notes", "delete"), {});
+    client[cancel]("window closing");
+    await expect(call).rejects.toThrow("window closing");
+    await drained();
+    await drained();
+    expect([ran, wire.sent.a]).toEqual([0, 0]);
+  }
+);
+
+test("after failPending the client keeps working: new calls are sent and answered", async () => {
+  const wire = loopback();
+  const server = createFrameServer<string>();
+  let ran = 0;
+  server.transport.handle(methodChannel("notes", "delete"), () => {
+    ran += 1;
+    return Promise.resolve({ ok: true, value: null });
+  });
+  server.connect(wire.b, "main");
+  const client = createFrameClient(wire.a);
+  const dropped = client.invoke(methodChannel("notes", "delete"), {});
+  client.failPending("the worker restarted");
+  await expect(dropped).rejects.toThrow("the worker restarted");
+  await expect(
+    client.invoke(methodChannel("notes", "delete"), {})
+  ).resolves.toEqual({
+    ok: true,
+    value: null,
+  });
+  expect(ran).toBe(1);
 });
 
 test("a throwing listener does not stop the others, and its error is reported", async () => {

@@ -61,8 +61,14 @@ export const createFrameClient = (
     }
   });
 
+  // `pending` decides whether a call is live. A call rejected while its frame was still queued (`close`,
+  // `failPending`) is never sent: its caller was told it failed, so the server must not run it.
   const outbox = createOutbox<CallFrame>((frames) => {
-    void sendFrames(link, frames, (frame, error) => {
+    const live = frames.filter((frame) => pending.has(frame.id));
+    if (live.length === 0) {
+      return;
+    }
+    void sendFrames(link, live, (frame, error) => {
       reject(frame.id, toError(error));
     });
   }, options.batching ?? "microtask");
