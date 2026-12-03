@@ -87,11 +87,8 @@ export type {
   TileFocus,
   TilesFocus,
 } from "@/state/types";
-export {
-  decodeHistory,
-  encodeHistory,
-  HISTORY_CODEC_VERSION,
-} from "@/state/history-codec";
+export { encodeHistory, HISTORY_CODEC_VERSION } from "@/state/history-codec";
+export { decodeHistory } from "@/state/history-decode";
 export type {
   DecodedHistory,
   EncodedHistory,
