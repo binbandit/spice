@@ -13,6 +13,10 @@ const noFailure: unique symbol = Symbol("dune.flush.noFailure");
 
 /** Runs and clears the queue (work may queue more; the iterator picks it up) and returns the first error. */
 const drain = (queue: (() => void)[]): unknown => {
+  // Most flushes defer nothing; skip the iterator and the length write on the hot publish path.
+  if (queue.length === 0) {
+    return noFailure;
+  }
   let failure: unknown = noFailure;
   for (const work of queue) {
     try {
