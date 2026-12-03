@@ -20,7 +20,7 @@ import {
 import type { EntrypointLocation } from "@/catalog/paths";
 import { registerCard, registerEntry } from "@/catalog/records";
 import { defaultSurfaces } from "@/catalog/surfaces";
-import type { Surfaces } from "@/catalog/surfaces";
+import type { DefaultSurfaces, Surfaces } from "@/catalog/surfaces";
 import { buildTree } from "@/catalog/tree";
 import { CatalogValidationError } from "@/catalog/validation-error";
 import {
@@ -66,18 +66,19 @@ export interface TranscriptCardEntry {
   readonly sourcePath: string;
 }
 
-export interface Catalog {
+/** The discovered entrypoints and cards over the app's slots (`S`, as `declareSurfaces` declared them). */
+export interface Catalog<S extends Surfaces = Surfaces> {
   readonly entrypoints: readonly CatalogEntry[];
   readonly entrypointsById: Readonly<Record<string, CatalogEntry>>;
   readonly transcriptCards: readonly TranscriptCardEntry[];
   readonly transcriptCardsByProtocolKey: Readonly<
     Record<string, TranscriptCardEntry>
   >;
-  readonly surfaces: Surfaces;
+  readonly surfaces: S;
 }
 
-export interface CatalogOptions {
-  readonly surfaces?: Surfaces;
+export interface CatalogOptions<S extends Surfaces = Surfaces> {
+  readonly surfaces?: S;
   /** Known transcript entry kinds and their types; cards claiming others are reported. */
   readonly transcriptCardSchema?: ReadonlyMap<string, ReadonlySet<string>>;
 }
@@ -388,10 +389,13 @@ const toCard = (
  * problem is collected and thrown as one `CatalogValidationError`; the catalog is deep-frozen, and discovery binds
  * each declaration to its id and surface, which is what makes `declaration.link()` work.
  */
-export const buildCatalogFromModules = (
+export function buildCatalogFromModules<
+  const S extends Surfaces = DefaultSurfaces,
+>(modules: readonly CatalogModule[], options?: CatalogOptions<S>): Catalog<S>;
+export function buildCatalogFromModules(
   modules: readonly CatalogModule[],
   options: CatalogOptions = {}
-): Catalog => {
+): Catalog {
   const surfaces = options.surfaces ?? defaultSurfaces;
   const problems: string[] = [];
   const records = modules
@@ -478,4 +482,4 @@ export const buildCatalogFromModules = (
       byKey(cardEntries, (card) => card.protocolKey)
     ),
   });
-};
+}

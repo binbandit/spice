@@ -17,6 +17,8 @@ export type {
 export type { CatalogModule } from "@/catalog/modules";
 export { declareSurfaces } from "@/catalog/surfaces";
 export type {
+  DeclaredSurfaces,
+  DefaultSurfaces,
   KeepPolicy,
   SlotKind,
   SurfaceOptions,
@@ -67,7 +69,11 @@ export type {
   RuntimeOptions,
 } from "@/runtime/runtime";
 export type { Committed } from "@/state/committed";
-export type { PresentedState } from "@/state/presented";
+export type {
+  PresentedSlots,
+  PresentedState,
+  SlotValue,
+} from "@/state/presented";
 export { StackSlotError } from "@/state/stack-slot-error";
 export type {
   DispatchKind,
@@ -132,6 +138,11 @@ export { Link } from "@/react/link";
 export type { LinkProps } from "@/react/link";
 export type { LinkPolicy } from "@/react/link-policy";
 export { PaneTransition, usePaneTransition } from "@/react/pane-transition";
+export type {
+  Register,
+  RegisteredSurfaces,
+  SurfacesOf,
+} from "@/react/register";
 export type {
   PaneNavigation,
   PaneTransitionClasses,

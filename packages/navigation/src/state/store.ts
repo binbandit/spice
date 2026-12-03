@@ -23,8 +23,8 @@ export type NavigationEvent =
   | { readonly kind: "default"; readonly command: NavigationCommand }
   | { readonly kind: "transition"; readonly types: readonly string[] };
 
-export interface NavigationStore {
-  readonly getState: () => PresentedState;
+export interface NavigationStore<S extends Surfaces = Surfaces> {
+  readonly getState: () => PresentedState<S>;
   readonly getCanonicalSnapshot: () => CanonicalState;
   /** The state `command` would produce, without committing it. */
   readonly preview: (command: NavigationCommand) => CanonicalState;

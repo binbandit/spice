@@ -67,6 +67,24 @@ export const Shell = () => (
 );
 ```
 
+## Typed slots
+
+`declareSurfaces` keeps the kinds it is given, and the type flows through `createOrniApp` (or `buildCatalogFromModules` and `createNavigationRuntime`) to what the runtime presents. A single slot presents `Link | null`, a stack `readonly Link[]` (empty when nothing is open), and `workspace` and `overlay` are single by construction. `app.runtime.store.getState().panel` is typed from the app value itself. React hooks have no app value to infer from, so register the app once:
+
+```ts
+declare module "@orni/navigation" {
+  interface Register {
+    app: typeof app;
+  }
+}
+
+const navigation = useAppNavigation();
+navigation.workspace; // Link | null
+navigation.panel; // readonly Link[], for declareSurfaces({ panel: "stack" })
+```
+
+Without a registration, `useAppNavigation()` still types `workspace` and `overlay` as `Link | null`. Slot options are typed too: `declareSurfaces({ panel: "stack" }, { retain: { panle: 1 } })` does not compile.
+
 ## Vite plugin
 
 `orni()` from `@orni/navigation/vite` serves one virtual module, `virtual:orni/catalog` (also exported as `CATALOG_MODULE`). Its only export, `modules`, holds the records `createOrniApp` and `buildCatalogFromModules` take: every `entrypoint.ts`, `card.ts`, `loading.tsx` and `error.tsx` under `root` as eager modules, and every `view.tsx` and `layout.tsx` as lazy ones, so views are code-split per entrypoint.

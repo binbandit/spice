@@ -5,6 +5,7 @@ import { isOpenable } from "@/availability";
 import type { Catalog } from "@/catalog/catalog";
 import { recordOf } from "@/catalog/records";
 import { followersOf, slotNames } from "@/catalog/surfaces";
+import type { Surfaces } from "@/catalog/surfaces";
 import { detach } from "@/detach";
 import type { Disposition, PreloadCause } from "@/entrypoints/types";
 import { locationText } from "@/links/link";
@@ -95,11 +96,12 @@ export interface NavigationActions extends TilesetActions {
   ) => void;
 }
 
-export interface NavigationRuntime {
-  readonly catalog: Catalog;
-  readonly store: NavigationStore;
+/** A runtime over a catalog of slots `S`: what it presents is typed per slot. */
+export interface NavigationRuntime<S extends Surfaces = Surfaces> {
+  readonly catalog: Catalog<S>;
+  readonly store: NavigationStore<S>;
   /** The `navigation` store: what React committed while a presenter is attached, else canonical. */
-  readonly navigation: ReadableStore<PresentedState>;
+  readonly navigation: ReadableStore<PresentedState<S>>;
   readonly actions: NavigationActions;
   readonly tilesets: TilesetReader;
   readonly slots: {
@@ -145,11 +147,20 @@ const assertStack = (catalog: Catalog, slot: string): void => {
  * The navigation runtime over a catalog: the reducer store, the open pipeline (tickets, loaders, redirects,
  * resolve hooks, availability, leave guards), history restore and persistence, and tilesets.
  */
-export const createNavigationRuntime = <Facts, Deps>(
+export function createNavigationRuntime<
+  Facts,
+  Deps,
+  const S extends Surfaces = Surfaces,
+>(
+  catalog: Catalog<S>,
+  options: RuntimeOptions<Facts, Deps>,
+  extra?: { readonly clock?: Clock }
+): NavigationRuntime<S>;
+export function createNavigationRuntime<Facts, Deps>(
   catalog: Catalog,
   options: RuntimeOptions<Facts, Deps>,
   extra: { readonly clock?: Clock } = {}
-): NavigationRuntime => {
+): NavigationRuntime {
   const followKeys = options.follow ?? {};
   for (const [follower, followed] of followersOf(catalog.surfaces)) {
     if (!Object.hasOwn(followKeys, follower)) {
@@ -474,4 +485,4 @@ export const createNavigationRuntime = <Facts, Deps>(
     report,
   });
   return runtime;
-};
+}

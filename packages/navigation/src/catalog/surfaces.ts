@@ -1,24 +1,27 @@
 export type SlotKind = "single" | "stack";
 export type Surfaces = Readonly<Record<string, SlotKind>>;
 
-type SlotOptions<T> = Readonly<Record<string, T>>;
+type SlotOptions<T, Slot extends string = string> = Readonly<
+  Partial<Record<Slot, T>>
+>;
 
 export interface KeepPolicy {
   readonly max?: number;
   readonly idleMs?: number;
 }
 
-export interface SurfaceOptions {
+/** Options per slot, keyed by the slots `declareSurfaces` declares (plus `workspace` and `overlay`). */
+export interface SurfaceOptions<Slot extends string = string> {
   /** How many recently shown links of a slot stay mounted as hidden layers. */
-  readonly retain?: SlotOptions<number>;
+  readonly retain?: SlotOptions<number, Slot>;
   /** A slot keeps per-key memory of its content, keyed by what another slot shows. */
-  readonly follow?: SlotOptions<string>;
+  readonly follow?: SlotOptions<Slot, Slot>;
   /** Keep-alive for the tiles of a slot: a count, or `{ max, idleMs }`. */
-  readonly keep?: SlotOptions<number | KeepPolicy>;
+  readonly keep?: SlotOptions<number | KeepPolicy, Slot>;
   /** A slot covers others: opening one of them resets it to idle. */
-  readonly covers?: SlotOptions<readonly string[]>;
+  readonly covers?: SlotOptions<readonly Slot[], Slot>;
   /** `false` keeps a slot out of saved history. */
-  readonly persist?: SlotOptions<boolean>;
+  readonly persist?: SlotOptions<boolean, Slot>;
 }
 
 interface ResolvedOptions {
@@ -30,10 +33,22 @@ interface ResolvedOptions {
 }
 
 export const DEFAULT_SLOTS = ["workspace", "overlay"] as const;
-export const defaultSurfaces: Surfaces = Object.freeze({
+const defaultSlotNames: readonly string[] = DEFAULT_SLOTS;
+
+/** The slots every app has: both single. (A mapped type, so it reads as a `Surfaces` record.) */
+export type DefaultSurfaces = Readonly<{
+  workspace: "single";
+  overlay: "single";
+}>;
+
+export const defaultSurfaces: DefaultSurfaces = Object.freeze({
   overlay: "single",
   workspace: "single",
 });
+
+/** What `declareSurfaces` returns: the declared slots beside the two default ones. */
+export type DeclaredSurfaces<Kinds extends Surfaces> = Readonly<Kinds> &
+  DefaultSurfaces;
 
 const SLOT_NAME = /^[a-z][a-z0-9-]{0,31}$/u;
 const SLOT_KINDS: readonly string[] = ["single", "stack"];
@@ -58,7 +73,7 @@ const checkSlotName = (slot: string, kind: unknown): void => {
   if (!SLOT_NAME.test(slot)) {
     throw new TypeError(`Slot name "${slot}" must match ${SLOT_NAME.source}`);
   }
-  if ((DEFAULT_SLOTS as readonly string[]).includes(slot)) {
+  if (defaultSlotNames.includes(slot)) {
     throw new TypeError(
       `Slot "${slot}" is a default slot; declare only the slots beyond ${DEFAULT_SLOTS.join(" and ")}`
     );
@@ -173,7 +188,9 @@ const resolveAllKeep = (
     if (!hasSlot(surfaces, slot)) {
       throw new TypeError(`keep names "${slot}", which is not a declared slot`);
     }
-    resolved[slot] = resolveKeep(slot, policy);
+    if (policy !== undefined) {
+      resolved[slot] = resolveKeep(slot, policy);
+    }
   }
   return Object.freeze(resolved);
 };
@@ -237,10 +254,14 @@ const resolveCovers = (
  * Declares the slots beyond `workspace` and `overlay` (both `single`), validating every option up front. The
  * returned kinds are frozen; the options stay attached to them.
  */
-export const declareSurfaces = (
+export function declareSurfaces<const Kinds extends Surfaces>(
+  kinds: Kinds,
+  options?: SurfaceOptions<(keyof Kinds & string) | keyof DefaultSurfaces>
+): DeclaredSurfaces<Kinds>;
+export function declareSurfaces(
   kinds: Surfaces,
   options: SurfaceOptions = {}
-): Surfaces => {
+): Surfaces {
   for (const [slot, kind] of Object.entries(kinds)) {
     checkSlotName(slot, kind);
   }
@@ -258,7 +279,7 @@ export const declareSurfaces = (
   };
   declared.set(surfaces, resolved);
   return surfaces;
-};
+}
 
 const optionsOf = (surfaces: Surfaces): ResolvedOptions | undefined =>
   declared.get(surfaces);
