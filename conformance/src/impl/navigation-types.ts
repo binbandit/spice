@@ -188,9 +188,26 @@ export interface CatalogEntry {
   readonly tileset?: boolean | "route";
   readonly viewBoundary?: string;
 }
+/** A discovered `<feature>/cards/<entryKind>/<entryType>/card.ts` with its lazy `view.tsx`. */
+export interface TranscriptCardEntry {
+  readonly kind: "transcript-card";
+  readonly feature: string;
+  readonly entryKind: string;
+  readonly entryType: string;
+  /** `<entryKind>:<entryType>`: what a transcript row dispatches on. */
+  readonly protocolKey: string;
+  readonly placeholderHeight: number;
+  readonly frame: "timeline" | "message";
+  readonly icon?: unknown;
+  readonly sourcePath: string;
+}
 export interface Catalog {
   readonly entrypoints: readonly CatalogEntry[];
   readonly entrypointsById: Readonly<Record<string, CatalogEntry>>;
+  readonly transcriptCards: readonly TranscriptCardEntry[];
+  readonly transcriptCardsByProtocolKey: Readonly<
+    Record<string, TranscriptCardEntry>
+  >;
   readonly surfaces: Surfaces;
 }
 
@@ -623,8 +640,14 @@ export interface NavigationApi {
   ) => Surfaces;
   readonly buildCatalogFromModules: (
     modules: readonly CatalogModule[],
-    options?: { readonly surfaces?: Surfaces }
+    options?: {
+      readonly surfaces?: Surfaces;
+      /** Known transcript entry kinds and their types; cards claiming others fail discovery. */
+      readonly transcriptCardSchema?: ReadonlyMap<string, ReadonlySet<string>>;
+    }
   ) => Catalog;
+  /** Loads a discovered card's `view.tsx` and resolves with its default export. Optional until ours provides it. */
+  loadTranscriptCard?(card: TranscriptCardEntry): Promise<ComponentType>;
 
   createNavigationRuntime<Facts, Deps>(
     catalog: Catalog,

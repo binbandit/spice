@@ -3,6 +3,8 @@
 // this module hands the repo's React to the rewritten chunk and maps its exports onto the spec's names.
 import { createRequire } from "node:module";
 
+import type { ComponentType } from "react";
+
 import type { DeepLinksApi } from "@/impl/deep-link-types";
 import type { NavigationApi } from "@/impl/navigation-types";
 import type { SchedulingApi, SchedulingClock } from "@/impl/scheduling-types";
@@ -209,6 +211,16 @@ export const loadOriginal = async (): Promise<Implementation> => {
       available: namespace.available,
       buildCatalogFromModules: namespace.buildCatalogFromModules,
       createOrniApp: namespace.createDuneApp,
+      // The original keeps the card's lazy view.tsx on the catalog entry: `view.load()` resolves with the module.
+      loadTranscriptCard: async (card) => {
+        const { view } = card as unknown as {
+          readonly view: {
+            readonly load: () => Promise<{ readonly default: ComponentType }>;
+          };
+        };
+        const module = await view.load();
+        return module.default;
+      },
       createNavigationRuntime: namespace.createNavigationRuntime,
       declareSurfaces: namespace.declareSurfaces,
       decodeHistory: namespace.decodeHistory,
