@@ -3,11 +3,15 @@ import {
   useStoreValue,
   useVisibleCoupling,
 } from "@orni/react";
-import { useContext, useMemo } from "react";
+import { use, useContext, useMemo } from "react";
+import type { ComponentType } from "react";
 
+import type { TranscriptCardEntry } from "@/catalog/catalog";
+import { cardRecordOf } from "@/catalog/records";
 import type { Surfaces } from "@/catalog/surfaces";
 import { ScopeContext, useFrame, useRoot } from "@/react/context";
 import { LeaveGuardOutsideViewError } from "@/react/leave-guard-outside-view-error";
+import type { TranscriptCardProps } from "@/react/props";
 import type { RegisteredSurfaces } from "@/react/register";
 import type { LeaveGuard } from "@/runtime/guards";
 import type { NavigationActions, NavigationRuntime } from "@/runtime/runtime";
@@ -69,4 +73,14 @@ export const useLeaveGuard = (guard: LeaveGuard): void => {
 export const useMountedTiles = (slot: string): readonly string[] => {
   const { keep } = useRoot("useMountedTiles").internals;
   return useStoreValue(keep.mounted(slot));
+};
+
+/** A discovered card's view, suspending until its chunk has loaded (wrap the transcript in `<Suspense>`). */
+export const useTranscriptCard = (
+  card: TranscriptCardEntry
+): ComponentType<TranscriptCardProps> => {
+  // React reads the loaded component off the thenable itself; its types only take a plain thenable here.
+  const loading: PromiseLike<ComponentType<TranscriptCardProps>> =
+    cardRecordOf(card).view.load();
+  return use(loading);
 };

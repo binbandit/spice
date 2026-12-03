@@ -1,7 +1,12 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 import { entrypointProblems } from "@/catalog/checks";
-import { defaultExport, eagerSibling, lazySibling } from "@/catalog/modules";
+import {
+  cardView,
+  defaultExport,
+  eagerSibling,
+  lazySibling,
+} from "@/catalog/modules";
 import type {
   CatalogModule,
   EagerModule,
@@ -35,6 +40,7 @@ import type {
   EntrypointDeclaration,
   TilesetRouteConfig,
 } from "@/entrypoints/types";
+import type { TranscriptCardProps } from "@/react/props";
 
 /** An entrypoint as the catalog describes it; its declaration and modules stay with the runtime. */
 export interface CatalogEntry {
@@ -93,17 +99,23 @@ interface CardLocation {
   readonly sourcePath: string;
 }
 
-interface Found<Declaration, Location> {
+interface Found<Declaration, Location, ViewProps> {
   readonly location: Location;
   readonly declaration: Declaration;
-  readonly view: LazyModule<SiblingProps["view.tsx"]>;
+  readonly view: LazyModule<ViewProps>;
   readonly layout: LazyModule<SiblingProps["layout.tsx"]> | null;
   readonly loading: EagerModule<SiblingProps["loading.tsx"]> | null;
   readonly errorView: EagerModule<SiblingProps["error.tsx"]> | null;
 }
 
-interface Kind<Declaration, Location> {
+interface Kind<Declaration, Location, ViewProps> {
   readonly factory: string;
+  /** The declaration's `view.tsx`, typed by what the kind renders. */
+  readonly view: (
+    declarationPath: string,
+    modules: ReadonlyMap<string, CatalogModule>,
+    problems: string[]
+  ) => LazyModule<ViewProps> | null;
   readonly locate: (path: string, problems: string[]) => Location | null;
   readonly isDeclaration: (value: unknown) => value is Declaration;
   readonly check: (
@@ -121,16 +133,26 @@ const isDeclared = (
 
 const entrypointKind = (
   surfaces: Surfaces
-): Kind<EntrypointDeclaration<unknown, unknown>, EntrypointLocation> => ({
+): Kind<
+  EntrypointDeclaration<unknown, unknown>,
+  EntrypointLocation,
+  SiblingProps["view.tsx"]
+> => ({
   check: (declaration, location) =>
     entrypointProblems(entrypointShape(declaration) ?? {}, location),
   factory: "defineEntrypoint",
   isDeclaration: isDeclared,
   layered: true,
+  view: (path, modules, problems) =>
+    lazySibling(path, "view.tsx", modules, problems),
   locate: (path) => locateEntrypoint(path, surfaces),
 });
 
-const cardKind: Kind<TranscriptCardDeclaration, CardLocation> = {
+const cardKind: Kind<
+  TranscriptCardDeclaration,
+  CardLocation,
+  TranscriptCardProps
+> = {
   check: (card, location) => {
     const problems: string[] = [];
     if (
@@ -156,6 +178,7 @@ const cardKind: Kind<TranscriptCardDeclaration, CardLocation> = {
   factory: "defineTranscriptCard",
   isDeclaration: isTranscriptCard,
   layered: false,
+  view: cardView,
   locate: (path, problems) => {
     const { entryKind, entryType, feature } =
       CARD_PATH.exec(path)?.groups ?? {};
@@ -177,13 +200,13 @@ const cardKind: Kind<TranscriptCardDeclaration, CardLocation> = {
 };
 
 /** Declarations of one kind, each with its siblings; anything wrong becomes a problem and drops the declaration. */
-const collect = <Declaration extends object, Location>(
+const collect = <Declaration extends object, Location, ViewProps>(
   records: readonly CatalogModule[],
   byPath: ReadonlyMap<string, CatalogModule>,
   problems: string[],
-  kind: Kind<Declaration, Location>
-): Found<Declaration, Location>[] => {
-  const found: Found<Declaration, Location>[] = [];
+  kind: Kind<Declaration, Location, ViewProps>
+): Found<Declaration, Location, ViewProps>[] => {
+  const found: Found<Declaration, Location, ViewProps>[] = [];
   const exportedBy = new WeakMap<object, string>();
   for (const record of records) {
     const location = kind.locate(record.path, problems);
@@ -212,7 +235,7 @@ const collect = <Declaration extends object, Location>(
       );
     }
     problems.push(...kind.check(declaration, location));
-    const view = lazySibling(record.path, "view.tsx", byPath, problems);
+    const view = kind.view(record.path, byPath, problems);
     const layout = kind.layered
       ? lazySibling(record.path, "layout.tsx", byPath, problems)
       : null;
@@ -236,7 +259,11 @@ const collect = <Declaration extends object, Location>(
 };
 
 const cardSchemaProblems = (
-  cards: readonly Found<TranscriptCardDeclaration, CardLocation>[],
+  cards: readonly Found<
+    TranscriptCardDeclaration,
+    CardLocation,
+    TranscriptCardProps
+  >[],
   schema: ReadonlyMap<string, ReadonlySet<string>> | undefined,
   problems: string[]
 ): void => {
@@ -273,7 +300,8 @@ const routeMountProblems = (
     readonly location: EntrypointLocation;
     readonly value: Found<
       EntrypointDeclaration<unknown, unknown>,
-      EntrypointLocation
+      EntrypointLocation,
+      SiblingProps["view.tsx"]
     >;
   }[],
   problems: string[]
@@ -314,7 +342,11 @@ const byKey = <T>(
   Object.fromEntries(items.map((item) => [keyOf(item), item]));
 
 const toEntry = (
-  found: Found<EntrypointDeclaration<unknown, unknown>, EntrypointLocation>,
+  found: Found<
+    EntrypointDeclaration<unknown, unknown>,
+    EntrypointLocation,
+    SiblingProps["view.tsx"]
+  >,
   id: string,
   path: readonly string[]
 ): CatalogEntry => {
@@ -364,7 +396,7 @@ const isStandardSchema = (value: unknown): value is StandardSchemaV1 =>
   typeof value === "object" && value !== null && "~standard" in value;
 
 const toCard = (
-  found: Found<TranscriptCardDeclaration, CardLocation>
+  found: Found<TranscriptCardDeclaration, CardLocation, TranscriptCardProps>
 ): TranscriptCardEntry => {
   const { declaration, location } = found;
   const card: TranscriptCardEntry = Object.freeze({

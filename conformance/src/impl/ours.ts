@@ -91,6 +91,7 @@ const navigationApi: NavigationApi = {
   handled: navigation.handled,
   hidden: navigation.hidden,
   listTilePanes: navigation.listTilePanes,
+  loadTranscriptCard: navigation.loadTranscriptCard,
   locationText: navigation.locationText,
   parseLocation: navigation.parseLocation,
   parseTileSet: navigation.parseTileSet,

@@ -1,7 +1,12 @@
 import type { ComponentType } from "react";
 
 import { siblingPath } from "@/catalog/paths";
-import type { ErrorViewProps, LayoutProps, ViewProps } from "@/react/props";
+import type {
+  ErrorViewProps,
+  LayoutProps,
+  TranscriptCardProps,
+  ViewProps,
+} from "@/react/props";
 import { Tracked } from "@/tracked";
 
 /** A record like the ones `import.meta.glob` produces: eager modules are objects, lazy ones loader functions. */
@@ -105,13 +110,10 @@ const lazyModule = <Props>(
   };
 };
 
-export const lazySibling = <File extends SiblingFile>(
-  declarationPath: string,
-  file: File,
-  modules: ReadonlyMap<string, CatalogModule>,
+const lazyRecord = <Props>(
+  record: CatalogModule | undefined,
   problems: string[]
-): LazyModule<SiblingProps[File]> | null => {
-  const record = modules.get(siblingPath(declarationPath, file));
+): LazyModule<Props> | null => {
   if (record === undefined) {
     return null;
   }
@@ -124,6 +126,22 @@ export const lazySibling = <File extends SiblingFile>(
   }
   return lazyModule(record.path, () => module());
 };
+
+export const lazySibling = <File extends SiblingFile>(
+  declarationPath: string,
+  file: File,
+  modules: ReadonlyMap<string, CatalogModule>,
+  problems: string[]
+): LazyModule<SiblingProps[File]> | null =>
+  lazyRecord(modules.get(siblingPath(declarationPath, file)), problems);
+
+/** A transcript card's `view.tsx`: a component of the entry it renders. */
+export const cardView = (
+  declarationPath: string,
+  modules: ReadonlyMap<string, CatalogModule>,
+  problems: string[]
+): LazyModule<TranscriptCardProps> | null =>
+  lazyRecord(modules.get(siblingPath(declarationPath, "view.tsx")), problems);
 
 export const eagerSibling = <File extends SiblingFile>(
   declarationPath: string,

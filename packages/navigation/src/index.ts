@@ -24,6 +24,7 @@ export type {
   SurfaceOptions,
   Surfaces,
 } from "@/catalog/surfaces";
+export { loadTranscriptCard } from "@/catalog/transcript-cards";
 export { CatalogValidationError } from "@/catalog/validation-error";
 export { defineEntrypoint } from "@/entrypoints/declaration";
 export { EntrypointLinkWithoutIdentityError } from "@/entrypoints/identity-error";
@@ -136,6 +137,7 @@ export {
   useMountedTiles,
   useNavigationActions,
   useNavigationRuntime,
+  useTranscriptCard,
 } from "@/react/hooks";
 export type { AppNavigation } from "@/react/hooks";
 export { Link } from "@/react/link";
@@ -154,6 +156,7 @@ export type {
 export type {
   ErrorViewProps,
   LayoutProps,
+  TranscriptCardProps,
   ViewProps,
   ViewPropsOf,
 } from "@/react/props";

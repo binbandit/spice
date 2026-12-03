@@ -33,3 +33,11 @@ export interface ErrorViewProps {
   readonly failed: "view" | "layout";
   readonly retry: () => void;
 }
+
+/**
+ * Props of a transcript card's `view.tsx`: the transcript entry it renders, as the app's transcript passes it.
+ * Entries are the app's data, so a card checks the shape it expects.
+ */
+export interface TranscriptCardProps {
+  readonly entry: unknown;
+}

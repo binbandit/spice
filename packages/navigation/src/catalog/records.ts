@@ -11,6 +11,7 @@ import type {
   EntrypointDeclaration,
   EntrypointShape,
 } from "@/entrypoints/types";
+import type { TranscriptCardProps } from "@/react/props";
 
 /** What the runtime knows about an entry beyond its public description: its declaration and modules. */
 export interface EntryRecord extends CatalogEntry {
@@ -25,7 +26,7 @@ export interface EntryRecord extends CatalogEntry {
 }
 
 export interface CardRecord extends TranscriptCardEntry {
-  readonly view: LazyModule<SiblingProps["view.tsx"]>;
+  readonly view: LazyModule<TranscriptCardProps>;
 }
 
 // Public entries are plain frozen descriptions; what only the runtime and React need hangs off them here.
