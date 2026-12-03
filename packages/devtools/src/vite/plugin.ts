@@ -3,6 +3,7 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { once } from "node:events";
+import path from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
@@ -31,7 +32,10 @@ const isEndpoint = (value: unknown): value is Endpoint =>
   typeof value.url === "string" &&
   typeof value.token === "string";
 
-const cliPath = fileURLToPath(new URL("../bridge/cli.ts", import.meta.url));
+// The CLI with this module's own extension: `cli.ts` next to the sources, `cli.js` in the published `dist`.
+const cliPath = fileURLToPath(
+  new URL(`../bridge/cli${path.extname(import.meta.url)}`, import.meta.url)
+);
 
 interface Started {
   readonly child: ChildProcess;

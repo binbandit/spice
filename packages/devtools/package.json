@@ -6,6 +6,10 @@
     "dune-devtools": "./src/bridge/cli.ts"
   },
   "type": "module",
+  "sideEffects": [
+    "./dist/install.js",
+    "./dist/bridge/cli.js"
+  ],
   "exports": {
     ".": "./src/index.ts",
     "./install": "./src/install.ts",
@@ -26,6 +30,12 @@
   },
   "peerDependencies": {
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "vite": "^8.0.0"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   }
 }

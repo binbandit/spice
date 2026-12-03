@@ -78,7 +78,7 @@ import { connectBridge } from "@dune/devtools";
 connectBridge(); // null when no bridge was configured
 ```
 
-The bridge needs Bun on `PATH` (Vite itself can run on Node). Without Vite, run `dune-devtools serve` and pass the printed endpoint to `connectBridge({ endpoint: { url, token } })`.
+The agent bridge (`./bridge`, the `dune-devtools` CLI and the Vite plugin's bridge) needs Bun at runtime, on `PATH` (Vite itself can run on Node). The panel and collector do not. Without Vite, run `dune-devtools serve` and pass the printed endpoint to `connectBridge({ endpoint: { url, token } })`.
 
 Agents then use the CLI from the project root:
 
