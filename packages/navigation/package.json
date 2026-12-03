@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./vite": "./src/vite/plugin.ts"
   },
   "dependencies": {
     "@dune/core": "workspace:*",
