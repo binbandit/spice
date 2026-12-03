@@ -1,12 +1,23 @@
 import type { ReactNode } from "react";
 
-import type { EntrypointDeclaration } from "@/entrypoints/types";
+import type {
+  AnyEntrypoint,
+  EntrypointDeclaration,
+  ParamsOf,
+  PreloadedOf,
+} from "@/entrypoints/types";
 
 /** Props of a `view.tsx` default export: its link's params and what its loader resolved. */
 export interface ViewProps<P, Value> {
   readonly params: P;
   readonly preloaded: Value;
 }
+
+/** The props of a declaration's `view.tsx`: `ViewPropsOf<typeof chat>`. */
+export type ViewPropsOf<D extends AnyEntrypoint> = ViewProps<
+  ParamsOf<D>,
+  PreloadedOf<D>
+>;
 
 /** Props of a `layout.tsx` default export: it wraps the views (and layouts) below it. */
 export interface LayoutProps {

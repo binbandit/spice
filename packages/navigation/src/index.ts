@@ -34,8 +34,12 @@ export type {
   TranscriptCardOptions,
 } from "@/entrypoints/transcript-card";
 export type {
+  AnyEntrypoint,
   Disposition,
   EntrypointDeclaration,
+  LinkOf,
+  ParamsOf,
+  PreloadedOf,
   EntrypointOptions,
   NavContext,
   PreloadCause,
@@ -147,6 +151,11 @@ export type {
   PaneNavigation,
   PaneTransitionClasses,
 } from "@/react/pane-transition";
-export type { ErrorViewProps, LayoutProps, ViewProps } from "@/react/props";
+export type {
+  ErrorViewProps,
+  LayoutProps,
+  ViewProps,
+  ViewPropsOf,
+} from "@/react/props";
 export { Orni, workspaceIsHome } from "@/react/root";
 export type { SlotTransition } from "@/react/root";

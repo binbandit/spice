@@ -79,6 +79,24 @@ export interface EntrypointDeclaration<P, Value> {
   readonly "~types"?: { readonly value: Value };
 }
 
+/** Any declaration, whatever its params and value: what the `...Of` helpers take. */
+export interface AnyEntrypoint {
+  readonly kind: "entrypoint";
+  readonly link: (params?: never) => Link<unknown>;
+  readonly "~types"?: { readonly value: unknown };
+}
+
+/** The links a declaration makes: `LinkOf<typeof chat>`. */
+export type LinkOf<D extends AnyEntrypoint> = ReturnType<D["link"]>;
+
+/** A declaration's params. */
+export type ParamsOf<D extends AnyEntrypoint> = LinkOf<D>["params"];
+
+/** What a declaration's loader resolves: its view's `preloaded`. */
+export type PreloadedOf<D extends AnyEntrypoint> = NonNullable<
+  D["~types"]
+>["value"];
+
 /**
  * The options as the runtime holds them, erased. Method syntax keeps their parameters bivariant, so a typed
  * declaration's loader stands in for an erased one.
