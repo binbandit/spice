@@ -19,10 +19,16 @@ export type ResourceSnapshot<T> =
   | { readonly status: "empty" }
   | { readonly status: "unavailable"; readonly reason: string };
 
-export type Settled<T> = Exclude<
-  ResourceSnapshot<T>,
-  { readonly status: "loading" }
->;
+/** A snapshot that is not `loading`; spelled out so separately declared copies relate structurally. */
+export type Settled<T> =
+  | { readonly status: "ready"; readonly value: T }
+  | {
+      readonly status: "failed";
+      readonly failure: Failure;
+      readonly previous?: T;
+    }
+  | { readonly status: "empty" }
+  | { readonly status: "unavailable"; readonly reason: string };
 
 export interface ResourceSpec<T> extends StoreOptions {
   /** `null` or `undefined` installs `empty`. */

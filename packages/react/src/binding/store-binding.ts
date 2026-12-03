@@ -1,3 +1,4 @@
+import type { ReadableStore } from "@dune/core";
 import { isStoreDeclaration } from "@dune/core";
 import {
   use,
@@ -10,10 +11,18 @@ import {
 } from "react";
 
 import { Binding } from "@/binding/binding";
+import type { ResourceLike } from "@/binding/guards";
 import { evaluate, rebase } from "@/binding/shown";
 import type { Equality, Selector, Shown } from "@/binding/shown";
 import { resolveDeclaration, storeOf, targetOf } from "@/binding/source";
-import type { SourceValue, StoreSource, Target } from "@/binding/source";
+import type {
+  Declared,
+  HandleValue,
+  SettledOf,
+  StoreHandle,
+  StoreValue,
+  Target,
+} from "@/binding/source";
 import { StoresContext } from "@/stores-context";
 
 // Already fulfilled, so `use` returns at once without suspending.
@@ -61,21 +70,36 @@ export const useBoundValue = (
   return shown.value;
 };
 
+type Equals<T> = (a: T, b: T) => boolean;
+
 /**
- * Reads a store, a resource (as its settled snapshot, suspending on its first load), a `{ value }` handle, or a
- * declaration through `StoresProvider`. With a selector it re-renders only when the selection changes (`equals`,
- * default `Object.is`).
+ * Reads a resource (as its settled snapshot, suspending on its first load), a store, a `{ value }` handle, or a
+ * declaration of one through `StoresProvider`. With a selector it re-renders only when the selection changes
+ * (`equals`, default `Object.is`).
  */
 export function useStoreValue<
-  Source extends StoreSource,
-  Selected = SourceValue<Source>,
+  R extends ResourceLike<unknown>,
+  Selected = SettledOf<R>,
 >(
-  source: Source,
-  selector?: (value: SourceValue<Source>) => Selected,
-  equals?: (a: Selected, b: Selected) => boolean
-): Selected;
+  source: Declared<R>,
+  selector?: (value: SettledOf<R>) => Selected,
+  equals?: Equals<Selected>
+): NoInfer<Selected>;
+export function useStoreValue<
+  S extends ReadableStore<unknown>,
+  Selected = StoreValue<S>,
+>(
+  source: Declared<S>,
+  selector?: (value: StoreValue<S>) => Selected,
+  equals?: Equals<Selected>
+): NoInfer<Selected>;
+export function useStoreValue<H extends StoreHandle, Selected = HandleValue<H>>(
+  source: Declared<H>,
+  selector?: (value: HandleValue<H>) => Selected,
+  equals?: Equals<Selected>
+): NoInfer<Selected>;
 export function useStoreValue(
-  source: StoreSource,
+  source: unknown,
   selector?: Selector,
   equals?: Equality
 ): unknown {

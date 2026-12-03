@@ -4,51 +4,29 @@ import {
   createStore,
   ensureMember,
 } from "@dune/core";
-import type { ReadableStore, StoreDeclaration, StoreFamily } from "@dune/core";
+import type { ReadableStore, StoreFamily } from "@dune/core";
 import { useContext, useMemo } from "react";
 
 import { isObject } from "@/binding/guards";
+import type { ResourceLike } from "@/binding/guards";
 import type { Equality, Selector } from "@/binding/shown";
 import { resolveDeclaration, targetOf } from "@/binding/source";
-import type { SourceValue } from "@/binding/source";
+import type {
+  Declared,
+  HandleValue,
+  SettledOf,
+  StoreHandle,
+  StoreValue,
+} from "@/binding/source";
 import { useBoundValue } from "@/binding/store-binding";
 import { StoresContext } from "@/stores-context";
 
-interface FamilyLike {
-  readonly kind: "store-family";
-  readonly peek: (key: never) => unknown;
-}
+/** A store holding a family, or a handle exposing one as `value`. */
+export type FamilySource<K, M> =
+  | ReadableStore<StoreFamily<K, M>>
+  | { readonly value: ReadableStore<StoreFamily<K, M>> };
 
-type MemberOf<Family> = Family extends {
-  readonly peek: (key: never) => infer M;
-}
-  ? Exclude<M, null>
-  : never;
-type KeyOf<Family> = Family extends { readonly peek: (key: infer K) => unknown }
-  ? K
-  : never;
-
-type FamilyOf<Parent> =
-  Parent extends StoreDeclaration<string, infer Created>
-    ? FamilyOf<Created>
-    : Parent extends ReadableStore<infer Family>
-      ? Family
-      : Parent extends { readonly value: ReadableStore<infer Family> }
-        ? Family
-        : never;
-
-/** A store whose value is a family, a `{ value }` handle holding one, or a declaration that creates either. */
-export type FamilyParent =
-  | StoreDeclaration
-  | ReadableStore<FamilyLike>
-  | { readonly value: ReadableStore<FamilyLike> };
-
-// TypeScript checks an overload against its implementation with type parameters erased to `any`; reading `any` as
-// an unknown member keeps that check meaningful instead of collapsing the selector to `never`.
-export type FamilyMember<Parent> = 0 extends 1 & Parent
-  ? unknown
-  : MemberOf<FamilyOf<Parent>>;
-export type FamilyKey<Parent> = KeyOf<FamilyOf<Parent>>;
+type Equals<T> = (a: T, b: T) => boolean;
 
 const isFamily = (value: unknown): value is StoreFamily<unknown, unknown> =>
   isObject(value) &&
@@ -95,16 +73,37 @@ const peekWith =
  * member stays absent: a read-only parent (a derived view) or a stale membership snapshot.
  */
 export function useMemberValue<
-  Parent extends FamilyParent,
-  Selected = SourceValue<FamilyMember<Parent>>,
+  K,
+  M extends ResourceLike<unknown>,
+  Selected = SettledOf<M>,
 >(
-  parent: Parent,
-  key: FamilyKey<Parent>,
-  selector?: (value: SourceValue<FamilyMember<Parent>>) => Selected,
-  equals?: (a: Selected, b: Selected) => boolean
-): Selected | null;
+  parent: Declared<FamilySource<K, M>>,
+  key: K,
+  selector?: (value: SettledOf<M>) => Selected,
+  equals?: Equals<Selected>
+): NoInfer<Selected> | null;
+export function useMemberValue<
+  K,
+  M extends ReadableStore<unknown>,
+  Selected = StoreValue<M>,
+>(
+  parent: Declared<FamilySource<K, M>>,
+  key: K,
+  selector?: (value: StoreValue<M>) => Selected,
+  equals?: Equals<Selected>
+): NoInfer<Selected> | null;
+export function useMemberValue<
+  K,
+  M extends StoreHandle,
+  Selected = HandleValue<M>,
+>(
+  parent: Declared<FamilySource<K, M>>,
+  key: K,
+  selector?: (value: HandleValue<M>) => Selected,
+  equals?: Equals<Selected>
+): NoInfer<Selected> | null;
 export function useMemberValue(
-  parent: FamilyParent,
+  parent: unknown,
   key: unknown,
   selector?: Selector,
   equals?: Equality

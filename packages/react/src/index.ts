@@ -1,11 +1,13 @@
 export { useMemberValue } from "@/binding/member-binding";
-export type {
-  FamilyKey,
-  FamilyMember,
-  FamilyParent,
-} from "@/binding/member-binding";
+export type { FamilySource } from "@/binding/member-binding";
 export type { ResourceLike } from "@/binding/guards";
-export type { SourceValue, StoreSource } from "@/binding/source";
+export type {
+  Declared,
+  HandleValue,
+  SettledOf,
+  StoreHandle,
+  StoreValue,
+} from "@/binding/source";
 export { useStoreValue } from "@/binding/store-binding";
 export { useCommittedCallback } from "@/hooks/committed-callback";
 export { useExternalCoupling } from "@/hooks/external-coupling";

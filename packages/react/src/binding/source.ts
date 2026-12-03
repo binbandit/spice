@@ -1,7 +1,6 @@
 import { isReadableStore } from "@dune/core";
 import type {
   ReadableStore,
-  Settled,
   StoreDeclaration,
   StoreRegistry,
 } from "@dune/core";
@@ -11,25 +10,28 @@ import type { ResourceLike } from "@/binding/guards";
 import { PendingRead } from "@/binding/pending-read";
 import { StoresProviderMissingError } from "@/stores-provider-missing-error";
 
-/** What `useStoreValue` accepts: a declaration (through `StoresProvider`), a store, a resource, or `{ value: store }`. */
-export type StoreSource =
-  | StoreDeclaration
-  | ReadableStore<unknown>
-  | ResourceLike<unknown>
-  | { readonly value: ReadableStore<unknown> };
+/** A handle exposing a store as `value`. */
+export interface StoreHandle {
+  readonly value: ReadableStore<unknown>;
+}
 
-/** What a source reads as: a resource reads as its settled snapshot. */
-export type SourceValue<Source> = unknown extends Source
-  ? unknown
-  : Source extends StoreDeclaration<string, infer Created>
-    ? SourceValue<Created>
-    : Source extends ResourceLike<infer T>
-      ? Settled<T>
-      : Source extends ReadableStore<infer T>
-        ? T
-        : Source extends { readonly value: ReadableStore<infer T> }
-          ? T
-          : never;
+/** A source given directly or through the declaration that creates it (resolved by `StoresProvider`). */
+export type Declared<S> = S | StoreDeclaration<string, S>;
+
+// The hooks are overload sets whose type parameter is the whole source type, read back with indexed access: no
+// conditional types, so the types relate structurally to any separately declared copy of these shapes.
+
+/** What a store reads as. */
+export type StoreValue<S extends ReadableStore<unknown>> = ReturnType<S["get"]>;
+
+/** What a handle reads as: its `value` store's value. */
+export type HandleValue<H extends StoreHandle> = ReturnType<H["value"]["get"]>;
+
+/** What a resource reads as: its settled snapshot. */
+export type SettledOf<R extends ResourceLike<unknown>> = Exclude<
+  ReturnType<R["snapshots"]["get"]>,
+  { readonly status: "loading" }
+>;
 
 /** A resolved source: the binding subscribes to the store (a resource's snapshots) and reads through the target. */
 export type Target = ReadableStore<unknown> | ResourceLike<unknown>;
