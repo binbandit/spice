@@ -1,7 +1,8 @@
+import { brandedSymbol } from "@/brand";
 import { Thenable } from "@/store/thenable";
 import type { SuspenseThenable } from "@/store/thenable";
 
-const nothing: unique symbol = Symbol("dune.promiseCache.nothing");
+const nothing: unique symbol = Symbol(brandedSymbol("promiseCache.nothing"));
 
 /**
  * The thenable a resource hands to Suspense: fulfilled with the snapshot to show (the current settled one, or the

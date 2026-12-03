@@ -1,3 +1,4 @@
+import { brandedSymbol } from "@/brand";
 import type { CommitKind } from "@/store/types";
 
 export interface PublishMeasure {
@@ -32,7 +33,7 @@ export interface Measures {
 }
 
 /** Stores expose this key so a registry can attach its sink to whatever a declaration created. */
-export const attachMeasures = Symbol("dune.store.attachMeasures");
+export const attachMeasures = Symbol(brandedSymbol("store.attachMeasures"));
 
 export interface Measurable {
   readonly [attachMeasures]: (measures: Measures) => void;

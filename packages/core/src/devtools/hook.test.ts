@@ -1,6 +1,7 @@
 // The devtools hook: what registers when a hook is installed, and that nothing does without one.
 import { afterEach, expect, test } from "bun:test";
 
+import { DEVTOOLS_HOOK_GLOBAL } from "@/brand";
 import type { DevtoolsTarget } from "@/devtools/hook";
 import { createStores, declareStore } from "@/registry/declare";
 import { createDerivedStore } from "@/store/derived";
@@ -11,7 +12,7 @@ const installHook = () => {
   const targets: DevtoolsTarget[] = [];
   const released: string[] = [];
   Object.assign(globalThis, {
-    __DUNE_DEVTOOLS_HOOK__: {
+    [DEVTOOLS_HOOK_GLOBAL]: {
       register: (target: DevtoolsTarget) => {
         targets.push(target);
         return () => released.push(target.kind);
@@ -23,7 +24,7 @@ const installHook = () => {
 };
 
 afterEach(() => {
-  Reflect.deleteProperty(globalThis, "__DUNE_DEVTOOLS_HOOK__");
+  Reflect.deleteProperty(globalThis, DEVTOOLS_HOOK_GLOBAL);
 });
 
 test("stores made before a hook exists stay unregistered, and their declarations record no site", () => {

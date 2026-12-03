@@ -1,3 +1,4 @@
+export { CHANNEL_PREFIX, EDGE_FRAME_SOURCE } from "@/brand";
 export { eventChannel, methodChannel, probeChannel } from "@/channels";
 export { bridgeEdge } from "@/client";
 export type { BridgeOptions } from "@/client";

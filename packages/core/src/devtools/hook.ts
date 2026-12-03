@@ -1,3 +1,4 @@
+import { DEVTOOLS_HOOK_GLOBAL } from "@/brand";
 import type { StoreDeclaration, StoreRegistry } from "@/registry/types";
 import type { CommitKind, HoldableStore, Unsubscribe } from "@/store/types";
 
@@ -44,8 +45,6 @@ export interface DevtoolsHook {
   readonly register: (target: DevtoolsTarget) => Unsubscribe;
 }
 
-const hookKey = "__DUNE_DEVTOOLS_HOOK__";
-
 const isHook = (value: unknown): value is DevtoolsHook =>
   typeof value === "object" &&
   value !== null &&
@@ -56,8 +55,10 @@ const isHook = (value: unknown): value is DevtoolsHook =>
 
 /** The installed hook, or null. Read at creation time so an absent hook costs one property lookup. */
 export const devtoolsHook = (): DevtoolsHook | null => {
-  const host: object = globalThis;
-  const candidate = hookKey in host ? host[hookKey] : undefined;
+  const candidate: unknown = Object.getOwnPropertyDescriptor(
+    globalThis,
+    DEVTOOLS_HOOK_GLOBAL
+  )?.value;
   return isHook(candidate) ? candidate : null;
 };
 

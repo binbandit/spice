@@ -1,3 +1,4 @@
+import { EDGE_FRAME_SOURCE } from "@/brand";
 import { eventChannel, methodChannel, probeChannel } from "@/channels";
 import {
   EDGE_HANDLER_FAILED,
@@ -129,7 +130,7 @@ export class EdgeBridge {
   ): EdgeCallFailure {
     const error = new EdgeCallFailure(settlement.code, settlement.detail);
     const site = `${this.#edge}.${method}`;
-    error.stack = `${error.stack ?? error.message}\n    at ${site} (dune-edge:${site}:1:1)`;
+    error.stack = `${error.stack ?? error.message}\n    at ${site} (${EDGE_FRAME_SOURCE}:${site}:1:1)`;
     return error;
   }
 

@@ -1,3 +1,4 @@
+import { brandedSymbol } from "@/brand";
 import type { CommitKind } from "@/store/types";
 
 // One flush runs at a time and every publish inside it joins it. Derived stores defer their own publish to the
@@ -9,7 +10,7 @@ const deferred: (() => void)[] = [];
 
 let batchQueue: (() => void)[] | null = null;
 
-const noFailure: unique symbol = Symbol("dune.flush.noFailure");
+const noFailure: unique symbol = Symbol(brandedSymbol("flush.noFailure"));
 
 /** Runs and clears the queue (work may queue more; the iterator picks it up) and returns the first error. */
 const drain = (queue: (() => void)[]): unknown => {

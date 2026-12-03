@@ -2,6 +2,7 @@
 // B3, B4, I3, I4).
 import { afterEach, expect, test } from "bun:test";
 
+import { DEVTOOLS_HOOK_GLOBAL } from "@/brand";
 import { createStores, declareStore } from "@/registry/declare";
 import { createDerivedStore } from "@/store/derived";
 import { DerivedCycleError } from "@/store/derived-cycle-error";
@@ -9,7 +10,7 @@ import { createStore } from "@/store/store";
 import type { ReadableStore } from "@/store/types";
 
 afterEach(() => {
-  Reflect.deleteProperty(globalThis, "__DUNE_DEVTOOLS_HOOK__");
+  Reflect.deleteProperty(globalThis, DEVTOOLS_HOOK_GLOBAL);
 });
 
 test("a subscribe that throws leaves no listener behind", () => {
@@ -80,7 +81,7 @@ test("derived stores built by a registry report publish measures", () => {
 test("disposing a derived store releases its devtools registration, once", () => {
   const released: string[] = [];
   Object.assign(globalThis, {
-    __DUNE_DEVTOOLS_HOOK__: {
+    [DEVTOOLS_HOOK_GLOBAL]: {
       register: (target: { readonly kind: string }) => () =>
         released.push(target.kind),
       version: 1,

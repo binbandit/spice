@@ -1,3 +1,4 @@
+export { BRAND, DEVTOOLS_HOOK_GLOBAL } from "@/brand";
 export type {
   DerivedInspection,
   DerivedStoreTarget,

@@ -1,5 +1,7 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
+import { SCHEMA_VENDOR } from "@/brand";
+
 export type IssuePath = readonly (string | number)[];
 
 export type CheckResult<T> =
@@ -95,7 +97,7 @@ const validator = <T>(
   Object.freeze({
     "~standard": Object.freeze({
       validate: (value: unknown) => toResult(check(value, [])),
-      vendor: "dune",
+      vendor: SCHEMA_VENDOR,
       version: 1 as const,
     }),
     check,

@@ -3,12 +3,13 @@ import type { ReadableStore } from "@dune/core";
 import { PendingRead } from "@/binding/pending-read";
 import { readTarget, storeOf } from "@/binding/source";
 import type { Target } from "@/binding/source";
+import { brandedSymbol } from "@/brand";
 
 // Selectors and equalities are erased here; the public hooks keep them typed through their overloads.
 export type Selector = (value: unknown) => unknown;
 export type Equality = (a: unknown, b: unknown) => boolean;
 
-const unread: unique symbol = Symbol("dune.binding.unread");
+const unread: unique symbol = Symbol(brandedSymbol("binding.unread"));
 
 interface ShownBase {
   readonly store: ReadableStore<unknown>;

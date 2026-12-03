@@ -67,6 +67,13 @@ const rpcApi: RpcApi = {
 
 export const loadOurs = (): Promise<Implementation> =>
   Promise.resolve({
+    // The view-transition prefix moves to @dune/navigation's brand module when that package lands.
+    brand: {
+      devtoolsHook: core.DEVTOOLS_HOOK_GLOBAL,
+      edgeFramePrefix: rpc.EDGE_FRAME_SOURCE,
+      rpcPrefix: rpc.CHANNEL_PREFIX,
+      viewTransitionPrefix: core.BRAND,
+    },
     core: coreApi,
     name: "ours",
     react: reactApi,
