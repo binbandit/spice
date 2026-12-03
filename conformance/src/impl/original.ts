@@ -3,12 +3,23 @@
 // this module hands the repo's React to the rewritten chunk and maps its exports onto the spec's names.
 import { createRequire } from "node:module";
 
+import type { DeepLinksApi } from "@/impl/deep-link-types";
+import type { NavigationApi } from "@/impl/navigation-types";
+import type { SchedulingApi, SchedulingClock } from "@/impl/scheduling-types";
 import type { CoreApi, Implementation, ReactApi, RpcApi } from "@/impl/types";
 
 import { hostGlobal, prepareOracle } from "../../scripts/prepare-oracle";
 
 const require = createRequire(import.meta.url);
 
+type ChunkNavigation =
+  | "sameLink"
+  | "locationText"
+  | "parseLocation"
+  | "CatalogValidationError";
+type Namespace = ReactApi &
+  Pick<CoreApi, "contentEquals"> &
+  Omit<NavigationApi, ChunkNavigation>;
 type OracleChunk = Pick<
   CoreApi,
   | "createStore"
@@ -25,10 +36,14 @@ type OracleChunk = Pick<
   | "createStores"
   | "StoreGraphError"
 > &
-  Pick<RpcApi, "bridgeEdge" | "EdgeCallFailure" | "rpcBytes"> & {
-    readonly duneNamespace: ReactApi & Pick<CoreApi, "contentEquals">;
-  };
-type OracleServe = Omit<RpcApi, "bridgeEdge" | "EdgeCallFailure" | "rpcBytes">;
+  Pick<RpcApi, "bridgeEdge" | "EdgeCallFailure" | "rpcBytes"> &
+  Pick<NavigationApi, ChunkNavigation> & { readonly duneNamespace: Namespace };
+type OracleDocument = Omit<SchedulingApi, "createSerialPolicy">;
+type OracleServe = Omit<RpcApi, "bridgeEdge" | "EdgeCallFailure" | "rpcBytes"> &
+  Omit<DeepLinksApi, "createDeepLinkIntake">;
+type IntakeFactory = (
+  clock: SchedulingClock
+) => Pick<DeepLinksApi, "createDeepLinkIntake">;
 
 const chunkNames = [
   "createStore",
@@ -47,34 +62,61 @@ const chunkNames = [
   "bridgeEdge",
   "EdgeCallFailure",
   "rpcBytes",
+  "locationText",
+  "sameLink",
+  "parseLocation",
+  "CatalogValidationError",
   "duneNamespace",
 ] as const satisfies readonly (keyof OracleChunk)[];
+const documentNames = [
+  "createTaskBoundaryPolicy",
+  "realClock",
+  "onAbort",
+  "raceAbort",
+  "createDeadlinePolicy",
+  "DeadlineExceededError",
+  "createRetryPolicy",
+  "RetryExhaustedError",
+  "createDebouncePolicy",
+  "createIdlePolicy",
+  "createTtlPolicy",
+] as const satisfies readonly (keyof OracleDocument)[];
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 
-// The rewritten chunk exports each internal as `duneOracle_<name>`; collect them, failing on any gap.
-const readChunk = (module: unknown): OracleChunk => {
+/** Collects the `duneOracle_<name>` exports a rewritten module appended, failing on any gap. */
+const readExports = (
+  module: unknown,
+  names: readonly string[],
+  label: string
+): Record<string, unknown> => {
   if (!isRecord(module)) {
-    throw new TypeError("oracle chunk did not load as a module");
+    throw new TypeError(`oracle ${label} did not load as a module`);
   }
   const picked: Record<string, unknown> = {};
-  for (const name of chunkNames) {
+  for (const name of names) {
     const value = module[`duneOracle_${name}`];
     if (value === undefined) {
-      throw new TypeError(`oracle chunk is missing ${name}`);
+      throw new TypeError(`oracle ${label} is missing ${name}`);
     }
     picked[name] = value;
   }
-  return picked as unknown as OracleChunk;
+  return picked;
 };
 
-const readServe = (module: unknown): OracleServe => {
-  const exported = isRecord(module) ? module.duneOracle : undefined;
-  if (!isRecord(exported) || typeof exported.serveEdge !== "function") {
-    throw new TypeError("oracle serve bundle is missing serveEdge");
+/** What a rewritten CommonJS module exports, or one named export of it. */
+const readCommonJs = (
+  module: unknown,
+  label: string,
+  key?: string
+): unknown => {
+  const exported =
+    key === undefined || !isRecord(module) ? module : module[key];
+  if (!isRecord(exported) && typeof exported !== "function") {
+    throw new TypeError(`oracle ${label} is missing its exports`);
   }
-  return exported as unknown as OracleServe;
+  return exported;
 };
 
 export const loadOriginal = async (): Promise<Implementation> => {
@@ -88,11 +130,37 @@ export const loadOriginal = async (): Promise<Implementation> => {
       reactDomClient: require("react-dom/client"),
     },
   });
-  const chunk = readChunk(await import(files.chunk));
-  const serve = readServe(require(files.serve));
+  const chunk = readExports(
+    await import(files.chunk),
+    chunkNames,
+    "chunk"
+  ) as unknown as OracleChunk;
+  const scheduling = readExports(
+    await import(files.document),
+    documentNames,
+    "document"
+  ) as unknown as OracleDocument;
+  const serve = readCommonJs(
+    require(files.serve),
+    "serve bundle",
+    "duneOracle"
+  ) as OracleServe;
+  const intake = (
+    readCommonJs(require(files.intake), "intake") as IntakeFactory
+  )(scheduling.realClock);
+  const serial = readCommonJs(require(files.serial), "serial policy") as Pick<
+    SchedulingApi,
+    "createSerialPolicy"
+  >;
   const namespace = chunk.duneNamespace;
 
   return {
+    brand: {
+      devtoolsHook: "__DUNE_DEVTOOLS_HOOK__",
+      edgeFramePrefix: "dune-edge",
+      rpcPrefix: "dune-rpc",
+      viewTransitionPrefix: "dune",
+    },
     core: {
       ClassifiedFailure: chunk.ClassifiedFailure,
       DerivedWriteError: chunk.DerivedWriteError,
@@ -109,23 +177,95 @@ export const loadOriginal = async (): Promise<Implementation> => {
       storeFamily: chunk.storeFamily,
       valueOf: chunk.valueOf,
     },
+    deepLinks: {
+      DeepLinkBuildError: serve.DeepLinkBuildError,
+      DeepLinkDeclarationError: serve.DeepLinkDeclarationError,
+      createDeepLinkIntake: intake.createDeepLinkIntake,
+      declareDeepLinkSurface: serve.declareDeepLinkSurface,
+      deepLinkRoute: serve.deepLinkRoute,
+      routeOptional: serve.routeOptional,
+      routeString: serve.routeString,
+    },
     name: "original",
+    navigation: {
+      CatalogValidationError: chunk.CatalogValidationError,
+      Dune: namespace.Dune,
+      EntrypointBoundary: namespace.EntrypointBoundary,
+      HISTORY_CODEC_VERSION: namespace.HISTORY_CODEC_VERSION,
+      HomeAndIndexError: namespace.HomeAndIndexError,
+      Link: namespace.Link,
+      MAX_REDIRECT_HOPS: namespace.MAX_REDIRECT_HOPS,
+      RedirectLimitError: namespace.RedirectLimitError,
+      SlotNotDeclaredError: namespace.SlotNotDeclaredError,
+      TILESET_CODEC_VERSION: namespace.TILESET_CODEC_VERSION,
+      available: namespace.available,
+      buildCatalogFromModules: namespace.buildCatalogFromModules,
+      createDuneApp: namespace.createDuneApp,
+      createNavigationRuntime: namespace.createNavigationRuntime,
+      declareSurfaces: namespace.declareSurfaces,
+      decodeHistory: namespace.decodeHistory,
+      defineEntrypoint: namespace.defineEntrypoint,
+      defineTranscriptCard: namespace.defineTranscriptCard,
+      encodeHistory: namespace.encodeHistory,
+      encodeTileSet: namespace.encodeTileSet,
+      evaluateEntrypointAvailability: namespace.evaluateEntrypointAvailability,
+      external: namespace.external,
+      focusedTileTab: namespace.focusedTileTab,
+      handled: namespace.handled,
+      hidden: namespace.hidden,
+      listTilePanes: namespace.listTilePanes,
+      locationText: chunk.locationText,
+      parseLocation: chunk.parseLocation,
+      parseTileSet: namespace.parseTileSet,
+      redirect: namespace.redirect,
+      retained: namespace.retained,
+      sameLink: chunk.sameLink,
+      unavailable: namespace.unavailable,
+      useAppNavigation: namespace.useAppNavigation,
+      useLeaveGuard: namespace.useLeaveGuard,
+      useMountedTiles: namespace.useMountedTiles,
+      useNavigationActions: namespace.useNavigationActions,
+      useNavigationRuntime: namespace.useNavigationRuntime,
+      workspaceIsHome: namespace.workspaceIsHome,
+    },
     react: {
       StoresProvider: namespace.StoresProvider,
       StoresProviderMissingError: namespace.StoresProviderMissingError,
-      useMemberValue: namespace.useMemberValue,
-      useStoreHandle: namespace.useStoreHandle,
-      useStoreValue: namespace.useStoreValue,
       useCommittedCallback: namespace.useCommittedCallback,
       useExternalCoupling: namespace.useExternalCoupling,
+      useMemberValue: namespace.useMemberValue,
       useRenderCommitted: namespace.useRenderCommitted,
+      useStoreHandle: namespace.useStoreHandle,
+      useStoreValue: namespace.useStoreValue,
       useVisibleCoupling: namespace.useVisibleCoupling,
     },
     rpc: {
-      ...serve,
       EdgeCallFailure: chunk.EdgeCallFailure,
       bridgeEdge: chunk.bridgeEdge,
+      declareRpcEdge: serve.declareRpcEdge,
+      eventChannel: serve.eventChannel,
+      methodChannel: serve.methodChannel,
+      probeChannel: serve.probeChannel,
+      rpcArray: serve.rpcArray,
+      rpcBoolean: serve.rpcBoolean,
       rpcBytes: chunk.rpcBytes,
+      rpcLiteral: serve.rpcLiteral,
+      rpcMethod: serve.rpcMethod,
+      rpcNullable: serve.rpcNullable,
+      rpcNullableMethod: serve.rpcNullableMethod,
+      rpcNumber: serve.rpcNumber,
+      rpcObject: serve.rpcObject,
+      rpcOptional: serve.rpcOptional,
+      rpcRecord: serve.rpcRecord,
+      rpcString: serve.rpcString,
+      rpcType: serve.rpcType,
+      rpcUnion: serve.rpcUnion,
+      rpcUnknown: serve.rpcUnknown,
+      serveEdge: serve.serveEdge,
+    },
+    scheduling: {
+      ...scheduling,
+      createSerialPolicy: serial.createSerialPolicy,
     },
   };
 };

@@ -5,6 +5,7 @@ import { describe, expect, test } from "bun:test";
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 
 import type { MeasureDetail, Measures } from "@/impl/types";
+import { brand } from "@/support/brand";
 import { impl } from "@/support/harness";
 import { memoryTransport } from "@/support/transport";
 
@@ -24,6 +25,9 @@ const {
   rpcType,
   serveEdge,
 } = impl.rpc;
+
+/** A channel name under the implementation's RPC prefix. */
+const channel = (rest: string) => `${brand.rpcPrefix}:${rest}`;
 
 const notes = declareRpcEdge("notes", {
   events: rpcType<{ page: { sessionId: string; count: number } }>(),
@@ -97,19 +101,19 @@ const servedNotes = (sender: Sender = trustedSender) => {
 };
 
 describe("channel grammar", () => {
-  test("method, event and probe channels are named dune-rpc:<edge>:m|e:<name> and dune-rpc:<edge>:probe", () => {
-    expect(methodChannel("project", "watch")).toBe("dune-rpc:project:m:watch");
-    expect(eventChannel("project", "page")).toBe("dune-rpc:project:e:page");
-    expect(probeChannel("project")).toBe("dune-rpc:project:probe");
+  test("method, event and probe channels are named <prefix>:<edge>:m|e:<name> and <prefix>:<edge>:probe", () => {
+    expect(methodChannel("project", "watch")).toBe(channel("project:m:watch"));
+    expect(eventChannel("project", "page")).toBe(channel("project:e:page"));
+    expect(probeChannel("project")).toBe(channel("project:probe"));
   });
 
   test("serveEdge handles one channel per method plus the probe channel", () => {
     const { wire } = servedNotes();
     expect([...wire.handlers.keys()].toSorted()).toEqual([
-      "dune-rpc:notes:m:count",
-      "dune-rpc:notes:m:find",
-      "dune-rpc:notes:m:rows",
-      "dune-rpc:notes:probe",
+      channel("notes:m:count"),
+      channel("notes:m:find"),
+      channel("notes:m:rows"),
+      channel("notes:probe"),
     ]);
   });
 
@@ -131,12 +135,12 @@ describe("envelopes", () => {
     ]);
     expect(wire.calls).toEqual([
       {
-        channel: "dune-rpc:notes:m:rows",
+        channel: channel("notes:m:rows"),
         payload: { sessionId: "s1", start: 0 },
       },
     ]);
     await expect(
-      wire.client.invoke("dune-rpc:notes:m:find", { id: "a" })
+      wire.client.invoke(channel("notes:m:find"), { id: "a" })
     ).resolves.toEqual({
       ok: true,
       value: "note a",
@@ -147,7 +151,7 @@ describe("envelopes", () => {
     const { client, wire } = servedNotes();
     await expect(client.count()).resolves.toBe(3);
     expect(wire.calls).toEqual([
-      { channel: "dune-rpc:notes:m:count", payload: {} },
+      { channel: channel("notes:m:count"), payload: {} },
     ]);
   });
 
@@ -219,7 +223,7 @@ describe("validation failures", () => {
   test("a no-args method still requires an object payload", async () => {
     const { wire } = servedNotes();
     await expect(
-      wire.client.invoke("dune-rpc:notes:m:count", "x")
+      wire.client.invoke(channel("notes:m:count"), "x")
     ).resolves.toEqual({
       failure: {
         code: "edge/invalid-args",
@@ -349,18 +353,18 @@ describe("probe", () => {
       "find: the notes edge does not serve this method.",
     ]);
     expect(wire.calls.map((call) => [call.channel, call.payload])).toEqual([
-      ["dune-rpc:notes:m:find", { id: "a" }],
-      ["dune-rpc:notes:probe", "find"],
+      [channel("notes:m:find"), { id: "a" }],
+      [channel("notes:probe"), "find"],
     ]);
   });
 
   test("when the transport fails for a served method, the call fails as edge/transport-failed with the transport error", async () => {
     const { wire } = servedNotes();
     const flaky = bridgeEdge(notes, {
-      invoke: (channel, payload) =>
-        channel.includes(":m:")
+      invoke: (name, payload) =>
+        name.includes(":m:")
           ? Promise.reject(new Error("port closed"))
-          : wire.client.invoke(channel, payload),
+          : wire.client.invoke(name, payload),
       on: wire.client.on,
     });
     const failure = await caught(flaky.count());
@@ -368,7 +372,7 @@ describe("probe", () => {
       "edge/transport-failed",
       "port closed",
     ]);
-    expect(failure.stack).toContain("dune-edge:notes.count:1:1");
+    expect(failure.stack).toContain(`${brand.edgeFramePrefix}:notes.count:1:1`);
   });
 
   test("when the probe fails too, the call fails as edge/transport-failed", async () => {
@@ -376,21 +380,21 @@ describe("probe", () => {
     const failure = await caught(bridgeEdge(notes, wire.client).count());
     expect([failure.code, failure.detail]).toEqual([
       "edge/transport-failed",
-      wire.missDetail("dune-rpc:notes:m:count"),
+      wire.missDetail(channel("notes:m:count")),
     ]);
     expect(wire.calls.map((call) => [call.channel, call.payload])).toEqual([
-      ["dune-rpc:notes:m:count", {}],
-      ["dune-rpc:notes:probe", "count"],
+      [channel("notes:m:count"), {}],
+      [channel("notes:probe"), "count"],
     ]);
   });
 
   test("the probe channel answers true for a served method and rejects a non-string payload", async () => {
     const { wire } = servedNotes();
     await expect(
-      wire.client.invoke("dune-rpc:notes:probe", "rows")
+      wire.client.invoke(channel("notes:probe"), "rows")
     ).resolves.toEqual({ ok: true, value: true });
     await expect(
-      wire.client.invoke("dune-rpc:notes:probe", 1)
+      wire.client.invoke(channel("notes:probe"), 1)
     ).resolves.toEqual({
       failure: {
         code: "edge/invalid-args",

@@ -13,5 +13,12 @@ export const flushMicrotasks = (): Promise<undefined> => {
   return promise;
 };
 
+/** Resolves after `ms` milliseconds of real time. */
+export const sleep = (ms: number): Promise<undefined> => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  setTimeout(resolve, ms);
+  return promise;
+};
+
 /** A promise that never settles, for suspending React forever. */
 export const never: Promise<never> = Promise.withResolvers<never>().promise;

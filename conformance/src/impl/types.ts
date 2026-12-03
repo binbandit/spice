@@ -5,6 +5,10 @@
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type { EffectCallback, ReactNode } from "react";
 
+import type { DeepLinksApi } from "@/impl/deep-link-types";
+import type { NavigationApi } from "@/impl/navigation-types";
+import type { SchedulingApi } from "@/impl/scheduling-types";
+
 // ---- store core (3.1)
 
 export type CommitKind = "default" | "transition";
@@ -590,9 +594,31 @@ export interface RpcApi {
   readonly EdgeCallFailure: ErrorClass<EdgeCallFailure>;
 }
 
+/**
+ * Brand strings an implementation stamps on wire, global and DOM names. The original says "dune"; ours will say
+ * "orni" after the rename. Tests build names from these instead of spelling the brand.
+ */
+export interface Brand {
+  /** Channel prefix: `${rpcPrefix}:<edge>:m:<method>`, `:e:<event>`, `:probe`. Original "dune-rpc". */
+  readonly rpcPrefix: string;
+  /** Pseudo-file in the stack of a transport failure: `${edgeFramePrefix}:<edge>.<method>:1:1`. Original "dune-edge". */
+  readonly edgeFramePrefix: string;
+  /** Global the devtools hook lives on. Original "__DUNE_DEVTOOLS_HOOK__". */
+  readonly devtoolsHook: string;
+  /** Prefix of view-transition types such as `${viewTransitionPrefix}:open`. Original "dune". */
+  readonly viewTransitionPrefix: string;
+}
+
 export interface Implementation {
   readonly name: "original" | "ours";
+  /** Required by the suite; optional only until every implementation supplies it. */
+  readonly brand?: Brand;
   readonly core: CoreApi;
   readonly react: ReactApi;
   readonly rpc: RpcApi;
+  // Phase 2. Optional so an implementation can land them one at a time; the phase-2 tests require them
+  // through `@/support/phase2`.
+  readonly navigation?: NavigationApi;
+  readonly deepLinks?: DeepLinksApi;
+  readonly scheduling?: SchedulingApi;
 }

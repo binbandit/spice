@@ -6,8 +6,12 @@
 //   1. startup-shared chunk: point its static imports at the app's runtime and at our patched document chunk, hand the
 //      bundled React modules over to the repo's React (one React instance for the binding and @testing-library), and
 //      append one `export { ... }` naming the internal store/RPC functions the conformance suite drives.
-//   2. document chunk: drop its top-level boot statements (they would import and boot the whole app).
-//   3. electron-main/dune-devtools.cjs: stub `require("electron")` and expose `serveEdge` and its RPC helpers.
+//   2. document chunk: drop its top-level boot statements (they would import and boot the whole app) and export the
+//      scheduling policies it defines.
+//   3. electron-main/dune-devtools.cjs: stub `require("electron")` and expose `serveEdge`, its RPC helpers, the deep-link
+//      declarations and the scheduling clock and boundary policy.
+//   4. Two slices that ship only inside process bundles we must not run: the deep-link intake (electron-main/host.cjs)
+//      and the serial policy (engine/engine.cjs). Each is cut between anchors and wrapped as a CommonJS module.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -101,6 +105,23 @@ const chunkExports = [
     as: "rpcBytes",
     local: "xy",
   },
+  {
+    anchor: "function oe(e){return re.get(e)??null}",
+    as: "locationText",
+    local: "oe",
+  },
+  { anchor: "function ae(e,t){if(e===t)return!0", as: "sameLink", local: "ae" },
+  {
+    anchor: "function Mr(e,t){if(typeof t!=`string`)return Or(`not-a-string`)",
+    as: "parseLocation",
+    local: "Mr",
+  },
+  {
+    anchor:
+      "Qi=class extends Error{constructor(e){super(e),this.name=`CatalogValidationError`",
+    as: "CatalogValidationError",
+    local: "Qi",
+  },
 ] as const;
 
 // CommonJS wrappers of the bundled React packages; each body is swapped for a read of the host global.
@@ -109,6 +130,63 @@ const reactSwaps = [
   { find: "{t.exports=Mee()}", module: "jsxRuntime" },
   { find: "n(),t.exports=Yme()", module: "reactDom" },
   { find: "n(),t.exports=J6n()", module: "reactDomClient" },
+] as const;
+
+// Internal bindings of the document chunk (the scheduling module), exported the same way as the chunk's.
+const documentExports = [
+  {
+    anchor:
+      "function v(e){M(e.name);let t=e.clock??u,n=e.boundary===`microtask`",
+    as: "createTaskBoundaryPolicy",
+    local: "v",
+  },
+  { anchor: "l=2147483647,u={now:()=>Date.now()", as: "realClock", local: "u" },
+  {
+    anchor:
+      "var e=Object.freeze({dispose(){}});function t(t,n){if(t===void 0)return e;",
+    as: "onAbort",
+    local: "t",
+  },
+  {
+    anchor: "function n(e,n,r){return new Promise((i,a)=>{",
+    as: "raceAbort",
+    local: "n",
+  },
+  {
+    anchor: "function y(e){M(e.name),N(e.timeoutMs,`timeoutMs`)",
+    as: "createDeadlinePolicy",
+    local: "y",
+  },
+  {
+    anchor: `h=class extends Error{constructor(e){super(\`Deadline exceeded for \${e}\`)`,
+    as: "DeadlineExceededError",
+    local: "h",
+  },
+  {
+    anchor: "function b(e){M(e.name);let t=e.mode===`until-signal`",
+    as: "createRetryPolicy",
+    local: "b",
+  },
+  {
+    anchor: "g=class extends Error{constructor(e,t,n){super(`Retry exhausted",
+    as: "RetryExhaustedError",
+    local: "g",
+  },
+  {
+    anchor: "function x(e){M(e.name),N(e.delayMs,`delayMs`)",
+    as: "createDebouncePolicy",
+    local: "x",
+  },
+  {
+    anchor: "function S(e){M(e.name),N(e.idleMs,`idleMs`)",
+    as: "createIdlePolicy",
+    local: "S",
+  },
+  {
+    anchor: "function C(e){M(e.name),N(e.ttlMs,`ttlMs`)",
+    as: "createTtlPolicy",
+    local: "C",
+  },
 ] as const;
 
 // Names in electron-main/dune-devtools.cjs (unminified, original names) that the suite drives.
@@ -132,6 +210,27 @@ const serveExports = [
   "methodChannel",
   "eventChannel",
   "probeChannel",
+  "declareDeepLinkSurface",
+  "deepLinkRoute",
+  "routeString",
+  "routeOptional",
+] as const;
+const serveClasses = [
+  "DeepLinkDeclarationError",
+  "DeepLinkBuildError",
+] as const;
+
+// Slices cut from process bundles, each between a start anchor (kept) and an end anchor (dropped).
+const intakeSlice = {
+  // electron-main/host.cjs: `var dE=16,gO=2e3;function qf(...)` up to the end of `function cE(...)`, the intake.
+  end: "hasPendingActivation:()=>o.length>0}}",
+  start: "dE=16,gO=2e3;function qf(",
+} as const;
+const serialSlices = [
+  // engine/engine.cjs: the name check, the lane queue and the serial policy itself.
+  { end: "}));function", start: "tEs=/^[a-z0-9]+([-.][a-z0-9]+)*$/" },
+  { end: "function Ak(r,e){", start: "function Iw(r){" },
+  { end: "var nEs,A_r=", start: "function sEs(){" },
 ] as const;
 
 const runtimeImport = /from"\.\/(?<file>rolldown-runtime-[\w-]+\.js)"/gu;
@@ -140,7 +239,10 @@ const factoryCall = /t\.exports=\w+\(\)/u;
 
 export interface OracleFiles {
   readonly chunk: string;
+  readonly document: string;
   readonly serve: string;
+  readonly intake: string;
+  readonly serial: string;
 }
 
 const assertOnce = (source: string, find: string, label: string): number => {
@@ -163,6 +265,21 @@ const replaceOnce = (
   return source.slice(0, at) + replacement + source.slice(at + find.length);
 };
 
+/** The text from `start` (kept) to the first `end` after it (dropped); both must be unique. */
+const slice = (
+  source: string,
+  start: string,
+  end: string,
+  label: string
+): string => {
+  const from = assertOnce(source, start, label);
+  const to = source.indexOf(end, from + start.length);
+  if (to === -1) {
+    throw new Error(`oracle slice "${label}": no "${end}" after "${start}"`);
+  }
+  return source.slice(from, end === intakeSlice.end ? to + end.length : to);
+};
+
 /** The one import of `pattern` in `source`: its full text and the imported file name. */
 const singleImport = (source: string, pattern: RegExp, label: string) => {
   const matches = [...source.matchAll(pattern)];
@@ -175,6 +292,11 @@ const singleImport = (source: string, pattern: RegExp, label: string) => {
   }
   return { file, text: first[0] };
 };
+
+const exportList = (
+  entries: readonly { readonly local: string; readonly as: string }[]
+): string =>
+  entries.map((entry) => `${entry.local} as duneOracle_${entry.as}`).join(",");
 
 const rewriteChunk = (source: string, assetsDir: string): string => {
   const runtime = singleImport(source, runtimeImport, "runtime import");
@@ -201,10 +323,7 @@ const rewriteChunk = (source: string, assetsDir: string): string => {
   for (const entry of chunkExports) {
     assertOnce(out, entry.anchor, entry.as);
   }
-  const names = chunkExports
-    .map((entry) => `${entry.local} as duneOracle_${entry.as}`)
-    .join(",");
-  return `${out}\nexport{${names}};\n`;
+  return `${out}\nexport{${exportList(chunkExports)}};\n`;
 };
 
 const rewriteDocument = (source: string): string => {
@@ -219,7 +338,10 @@ const rewriteDocument = (source: string): string => {
       'oracle rewrite "document": no export statement after the boot statements'
     );
   }
-  return source.slice(0, start) + source.slice(end);
+  for (const entry of documentExports) {
+    assertOnce(source, entry.anchor, entry.as);
+  }
+  return `${source.slice(0, start)}${source.slice(end)}\nexport{${exportList(documentExports)}};\n`;
 };
 
 const rewriteServe = (source: string): string => {
@@ -231,7 +353,22 @@ const rewriteServe = (source: string): string => {
       );
     }
   }
-  return `${stubbed}\nmodule.exports.duneOracle = { ${serveExports.join(", ")} };\n`;
+  for (const name of serveClasses) {
+    assertOnce(stubbed, `\nvar ${name} = class extends Error {`, name);
+  }
+  const names = [...serveExports, ...serveClasses].join(", ");
+  return `${stubbed}\nmodule.exports.duneOracle = { ${names} };\n`;
+};
+
+// The intake reads the host bundle's real clock as `xe`; the wrapper hands one in.
+const sliceIntake = (source: string): string =>
+  `"use strict";\nmodule.exports = (xe) => {\nvar ${slice(source, intakeSlice.start, intakeSlice.end, "intake")}\nreturn { createDeepLinkIntake: cE };\n};\n`;
+
+const sliceSerial = (source: string): string => {
+  const [pattern, assertName, policy] = serialSlices.map((entry, index) =>
+    slice(source, entry.start, entry.end, `serial ${index}`)
+  );
+  return `"use strict";\nconst ${pattern};\nconst nEs = Symbol("unkeyed-lane");\n${assertName}\n${policy}\nmodule.exports = { createSerialPolicy: wy };\n`;
 };
 
 const fingerprint = (...contents: readonly string[]): string => {
@@ -252,6 +389,7 @@ export const prepareOracle = (
     );
   }
   const assetsDir = path.dirname(bundlePath);
+  const distDir = path.resolve(assetsDir, "../..");
   const chunkSource = readFileSync(bundlePath, "utf-8");
   const documentSource = readFileSync(
     path.join(
@@ -261,32 +399,49 @@ export const prepareOracle = (
     "utf-8"
   );
   const serveSource = readFileSync(
-    path.resolve(assetsDir, "../../electron-main/dune-devtools.cjs"),
+    path.join(distDir, "electron-main/dune-devtools.cjs"),
+    "utf-8"
+  );
+  const hostSource = readFileSync(
+    path.join(distDir, "electron-main/host.cjs"),
+    "utf-8"
+  );
+  const engineSource = readFileSync(
+    path.join(distDir, "engine/engine.cjs"),
     "utf-8"
   );
 
   const outDir = path.join(
     cacheDir,
-    fingerprint(bundlePath, chunkSource, documentSource, serveSource)
+    fingerprint(
+      bundlePath,
+      chunkSource,
+      documentSource,
+      serveSource,
+      hostSource,
+      engineSource
+    )
   );
-  const files = {
+  const files: OracleFiles = {
     chunk: path.join(outDir, "startup-shared.js"),
+    document: path.join(outDir, "document.js"),
+    intake: path.join(outDir, "intake.cjs"),
+    serial: path.join(outDir, "serial.cjs"),
     serve: path.join(outDir, "serve.cjs"),
   };
-  if (existsSync(files.chunk) && existsSync(files.serve)) {
+  if (Object.values(files).every((file) => existsSync(file))) {
     return files;
   }
   mkdirSync(outDir, { recursive: true });
-  writeFileSync(
-    path.join(outDir, "document.js"),
-    rewriteDocument(documentSource)
-  );
+  writeFileSync(files.document, rewriteDocument(documentSource));
   writeFileSync(files.serve, rewriteServe(serveSource));
+  writeFileSync(files.intake, sliceIntake(hostSource));
+  writeFileSync(files.serial, sliceSerial(engineSource));
   writeFileSync(files.chunk, rewriteChunk(chunkSource, assetsDir));
   return files;
 };
 
 if (import.meta.main) {
   const files = prepareOracle();
-  process.stdout.write(`oracle ready: ${files.chunk}\n`);
+  process.stdout.write(`oracle ready: ${path.dirname(files.chunk)}\n`);
 }
