@@ -90,6 +90,18 @@ impl Hub {
             .is_some()
     }
 
+    // Forgets `sender`'s sink only while it is still `failed`: a window that reloaded and reconnected while the
+    // failing send was in flight keeps its new sink.
+    fn drop_failed(&self, sender: &SenderId, failed: &Arc<dyn FrameSink>) {
+        let mut sinks = self.sinks.write().unwrap_or_else(PoisonError::into_inner);
+        if sinks
+            .get(sender)
+            .is_some_and(|current| Arc::ptr_eq(current, failed))
+        {
+            sinks.remove(sender);
+        }
+    }
+
     /// Sends one frame (typically a reply) to `sender`.
     pub fn send(&self, sender: &SenderId, frame: &Frame) -> Result<(), SendError> {
         let sink = self
@@ -106,8 +118,9 @@ impl Hub {
             })
     }
 
-    /// Broadcasts `event` to every connected window and returns how many took it. A sink that
-    /// fails is dropped: under Tauri that only happens once its webview is gone.
+    /// Broadcasts `event` to every connected window and returns how many took it. A sink that fails is
+    /// dropped (under Tauri that only happens once its webview is gone), unless its window has already
+    /// reconnected with a new sink.
     pub fn emit<E: Event>(&self, event: &E) -> Result<usize, SendError> {
         #[derive(Serialize)]
         struct EventFrame<'a, P> {
@@ -134,9 +147,7 @@ impl Hub {
         for (sender, sink) in sinks {
             match sink.send(json.clone()) {
                 Ok(()) => delivered += 1,
-                Err(_) => {
-                    self.disconnect(&sender);
-                }
+                Err(_) => self.drop_failed(&sender, &sink),
             }
         }
         Ok(delivered)
