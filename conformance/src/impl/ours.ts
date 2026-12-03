@@ -1,9 +1,11 @@
 import * as core from "@dune/core";
 import * as deepLinks from "@dune/deep-links";
+import * as navigation from "@dune/navigation";
 import * as react from "@dune/react";
 import * as rpc from "@dune/rpc";
 import * as scheduling from "@dune/scheduling";
 
+import type { NavigationApi } from "@/impl/navigation-types";
 import type { CoreApi, Implementation, ReactApi, RpcApi } from "@/impl/types";
 
 // Our packages mapped onto the API the conformance suite drives; every member relates structurally, no casts.
@@ -62,14 +64,55 @@ const rpcApi: RpcApi = {
   serveEdge: rpc.serveEdge,
 };
 
+const navigationApi: NavigationApi = {
+  CatalogValidationError: navigation.CatalogValidationError,
+  Dune: navigation.Dune,
+  EntrypointBoundary: navigation.EntrypointBoundary,
+  HISTORY_CODEC_VERSION: navigation.HISTORY_CODEC_VERSION,
+  HomeAndIndexError: navigation.HomeAndIndexError,
+  Link: navigation.Link,
+  MAX_REDIRECT_HOPS: navigation.MAX_REDIRECT_HOPS,
+  RedirectLimitError: navigation.RedirectLimitError,
+  SlotNotDeclaredError: navigation.SlotNotDeclaredError,
+  TILESET_CODEC_VERSION: navigation.TILESET_CODEC_VERSION,
+  available: navigation.available,
+  buildCatalogFromModules: navigation.buildCatalogFromModules,
+  createDuneApp: navigation.createDuneApp,
+  createNavigationRuntime: navigation.createNavigationRuntime,
+  declareSurfaces: navigation.declareSurfaces,
+  decodeHistory: navigation.decodeHistory,
+  defineEntrypoint: navigation.defineEntrypoint,
+  defineTranscriptCard: navigation.defineTranscriptCard,
+  encodeHistory: navigation.encodeHistory,
+  encodeTileSet: navigation.encodeTileSet,
+  evaluateEntrypointAvailability: navigation.evaluateEntrypointAvailability,
+  external: navigation.external,
+  focusedTileTab: navigation.focusedTileTab,
+  handled: navigation.handled,
+  hidden: navigation.hidden,
+  listTilePanes: navigation.listTilePanes,
+  locationText: navigation.locationText,
+  parseLocation: navigation.parseLocation,
+  parseTileSet: navigation.parseTileSet,
+  redirect: navigation.redirect,
+  retained: navigation.retained,
+  sameLink: navigation.sameLink,
+  unavailable: navigation.unavailable,
+  useAppNavigation: navigation.useAppNavigation,
+  useLeaveGuard: navigation.useLeaveGuard,
+  useMountedTiles: navigation.useMountedTiles,
+  useNavigationActions: navigation.useNavigationActions,
+  useNavigationRuntime: navigation.useNavigationRuntime,
+  workspaceIsHome: navigation.workspaceIsHome,
+};
+
 export const loadOurs = (): Promise<Implementation> =>
   Promise.resolve({
-    // The view-transition prefix moves to @dune/navigation's brand module when that package lands.
     brand: {
       devtoolsHook: core.DEVTOOLS_HOOK_GLOBAL,
       edgeFramePrefix: rpc.EDGE_FRAME_SOURCE,
       rpcPrefix: rpc.CHANNEL_PREFIX,
-      viewTransitionPrefix: core.BRAND,
+      viewTransitionPrefix: navigation.VIEW_TRANSITION_PREFIX,
     },
     core: coreApi,
     deepLinks: {
@@ -82,6 +125,7 @@ export const loadOurs = (): Promise<Implementation> =>
       routeString: deepLinks.routeString,
     },
     name: "ours",
+    navigation: navigationApi,
     react: reactApi,
     rpc: rpcApi,
     scheduling: {
