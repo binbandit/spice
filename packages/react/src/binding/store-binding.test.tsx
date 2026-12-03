@@ -1,5 +1,5 @@
 // Type flow into components: a declaration, a resource and a family member read with the types `create` built.
-import { expect, expectTypeOf, test } from "bun:test";
+import { expect, expectTypeOf, spyOn, test } from "bun:test";
 
 import {
   createResourceStore,
@@ -11,6 +11,7 @@ import {
 } from "@dune/core";
 import type { Settled, Store, StoreFamily } from "@dune/core";
 import { act, render, screen } from "@testing-library/react";
+import { Suspense } from "react";
 
 import { useMemberValue } from "@/binding/member-binding";
 import { useStoreValue } from "@/binding/store-binding";
@@ -75,4 +76,61 @@ test("hooks read declarations, members and resources with the types create built
     await Promise.resolve();
   });
   expect(screen.getByText("1 2 profile 1 ready")).toBeTruthy();
+});
+
+const settleAll = async (): Promise<void> => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  setTimeout(resolve, 0);
+  await promise;
+};
+
+test("a reader that suspended on its first load resumes without React's conditional-use warning", async () => {
+  const errors: string[] = [];
+  const spy = spyOn(console, "error").mockImplementation(
+    (...args: unknown[]) => {
+      errors.push(args.map(String).join(" "));
+    }
+  );
+  const reads: ReturnType<typeof Promise.withResolvers<string>>[] = [];
+  const doc = createResourceStore<string>({
+    read: () => {
+      const read = Promise.withResolvers<string>();
+      reads.push(read);
+      return read.promise;
+    },
+  });
+  const View = () => {
+    const snapshot = useStoreValue(doc);
+    return (
+      <span>
+        {snapshot.status === "ready" ? snapshot.value : snapshot.status}
+      </span>
+    );
+  };
+  try {
+    await act(async () => {
+      render(
+        <Suspense fallback={<span>waiting</span>}>
+          <View />
+        </Suspense>
+      );
+      await settleAll();
+    });
+    await act(async () => {
+      reads[0]?.resolve("one");
+      await settleAll();
+    });
+    await act(async () => {
+      void doc.refresh();
+      await settleAll();
+    });
+    await act(async () => {
+      reads[1]?.resolve("two");
+      await settleAll();
+    });
+  } finally {
+    spy.mockRestore();
+  }
+  expect(screen.getByText("two")).toBeTruthy();
+  expect(errors.filter((error) => error.includes("use()"))).toEqual([]);
 });

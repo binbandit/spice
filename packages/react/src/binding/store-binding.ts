@@ -16,6 +16,12 @@ import { resolveDeclaration, storeOf, targetOf } from "@/binding/source";
 import type { SourceValue, StoreSource, Target } from "@/binding/source";
 import { StoresContext } from "@/stores-context";
 
+// Already fulfilled, so `use` returns at once without suspending.
+const noWait = Object.assign(Promise.resolve(undefined), {
+  status: "fulfilled" as const,
+  value: undefined,
+});
+
 /**
  * Binds the calling component to a target. Each render shows one cell (one snapshot), so a component never tears;
  * a changed selector re-selects the cell's snapshot, and a changed store reads fresh.
@@ -44,8 +50,9 @@ export const useBoundValue = (
   }, [binding, target, selector, equals, cell, shown]);
   useEffect(() => binding.observe(store), [binding, store]);
 
+  // `use` runs on every render, so a render that suspended and one that resumes call the same hooks in order.
+  const settled = use(shown.kind === "pending" ? shown.read.thenable : noWait);
   if (shown.kind === "pending") {
-    const settled = use(shown.read.thenable);
     return selector === undefined ? settled : selector(settled);
   }
   if (shown.kind === "error") {
