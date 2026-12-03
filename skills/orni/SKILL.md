@@ -25,6 +25,7 @@ Orni apps keep state in stores outside React. Stores load only while something r
 - Resources for backend data: `createResourceStore({ name, read })`. Pushes go in with `ingest(value)` or `refresh()` (with `quietRevalidation` to avoid loading flashes).
 - `default` commits for direct input; `transition` for backend data and for writes during render.
 - Screens: `src/features/<feature>/<slot>/entrypoint.ts` (`export default defineEntrypoint({...})`) plus a default-exported `view.tsx`; optional `loading.tsx`, `error.tsx`, `layout.tsx`. Ids: `view:<feature>` (workspace), `overlay:<feature>`, `<slot>:<feature>`, nested `.../<child>`.
+- Views type their props from their entrypoint: `ViewPropsOf<typeof entry>`. `src/app/app.ts` registers the app on `@orni/navigation`'s `Register`, so `useAppNavigation()` types each slot (`single`: `Link | null`, `stack`: `readonly Link[]`); narrow with `entry.is(link)`.
 - Params are a Standard Schema object (`rpcObject({ id: rpcString() })` works) and plain JSON data.
 - Expected backend failures: `throw fail("<feature>/<reason>", detail)` in the handler; map them to `ClassifiedFailure` in a resource `read` when the UI should show them.
 - `@/` imports everywhere except the `new URL("../backend/worker.ts", import.meta.url)` worker URL.

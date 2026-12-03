@@ -62,11 +62,13 @@ export default defineEntrypoint({
 
 ```tsx
 // src/features/notes/workspace/view.tsx
-import type { ViewProps } from "@orni/navigation";
+import type { ViewPropsOf } from "@orni/navigation";
 
 import { NoteEditor } from "@/features/notes/note-editor";
+import type noteEntry from "@/features/notes/workspace/entrypoint";
 
-const NoteView = ({ params }: ViewProps<{ id: string }, undefined>) => (
+// params and preloaded are typed from the entrypoint's declaration.
+const NoteView = ({ params }: ViewPropsOf<typeof noteEntry>) => (
   <NoteEditor id={params.id} />
 );
 
@@ -120,7 +122,7 @@ export const NoteLink = ({ note }: { readonly note: NoteSummary }) => (
 
 ## The app
 
-```ts
+```ts file=src/app/app.ts
 // src/app/app.ts
 import { createStore, createStores } from "@orni/core";
 import {
@@ -162,6 +164,15 @@ export const app = createOrniApp(modules, {
     },
   },
 });
+
+export type App = typeof app;
+
+// Registered once: useAppNavigation() is then typed from these slots.
+declare module "@orni/navigation" {
+  interface Register {
+    app: App;
+  }
+}
 ```
 
 ```tsx
@@ -218,7 +229,20 @@ const BackButton = () => {
 };
 ```
 
-`useAppNavigation()` returns the actions plus `workspace`, `overlay`, `pending`, `canGoBack`, `canGoForward` and `history`. Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a guard said no, or the screen was not available).
+`useAppNavigation()` returns the actions plus `workspace`, `overlay`, every declared slot, `pending`, `canGoBack`, `canGoForward` and `history`. A `single` slot is the `Link` it shows or `null`; a `stack` slot is a `readonly Link[]` (empty when nothing is open). `workspace` and `overlay` are typed that way out of the box; register the app (`declare module "@orni/navigation" { interface Register { app: App } }`, as in `src/app/app.ts` above) to type the slots you declared. Narrow a link to one screen with `entry.is(link)`:
+
+```tsx
+import { useAppNavigation } from "@orni/navigation";
+
+import noteEntry from "@/features/notes/workspace/entrypoint";
+
+export const OpenNoteId = () => {
+  const { workspace } = useAppNavigation();
+  return <span>{noteEntry.is(workspace) ? workspace.params.id : "none"}</span>;
+};
+```
+
+Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a guard said no, or the screen was not available).
 
 | Action | Effect |
 | --- | --- |

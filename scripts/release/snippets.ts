@@ -120,11 +120,11 @@ const checkOne = async (
     JSON.stringify({
       compilerOptions: { noUnusedLocals: false },
       extends: "../tsconfig.json",
-      // The starter's ports register the app's ports, unless the block registers its own.
+      // The starter's ports.ts registers the app's ports, unless the block registers its own.
       files: [
         `${name}.${snippet.language}`,
         "../src/env.d.ts",
-        ...(snippet.code.includes("interface Register")
+        ...(snippet.code.includes('declare module "@orni/core"')
           ? []
           : ["../src/app/ports.ts"]),
       ],
