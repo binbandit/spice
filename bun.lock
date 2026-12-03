@@ -28,6 +28,7 @@
         "@dune/deep-links": "workspace:*",
         "@dune/react": "workspace:*",
         "@dune/rpc": "workspace:*",
+        "@dune/scheduling": "workspace:*",
       },
     },
     "packages/core": {

@@ -2,6 +2,7 @@ import * as core from "@dune/core";
 import * as deepLinks from "@dune/deep-links";
 import * as react from "@dune/react";
 import * as rpc from "@dune/rpc";
+import * as scheduling from "@dune/scheduling";
 
 import type { CoreApi, Implementation, ReactApi, RpcApi } from "@/impl/types";
 
@@ -83,4 +84,18 @@ export const loadOurs = (): Promise<Implementation> =>
     name: "ours",
     react: reactApi,
     rpc: rpcApi,
+    scheduling: {
+      DeadlineExceededError: scheduling.DeadlineExceededError,
+      RetryExhaustedError: scheduling.RetryExhaustedError,
+      createDeadlinePolicy: scheduling.createDeadlinePolicy,
+      createDebouncePolicy: scheduling.createDebouncePolicy,
+      createIdlePolicy: scheduling.createIdlePolicy,
+      createRetryPolicy: scheduling.createRetryPolicy,
+      createSerialPolicy: scheduling.createSerialPolicy,
+      createTaskBoundaryPolicy: scheduling.createTaskBoundaryPolicy,
+      createTtlPolicy: scheduling.createTtlPolicy,
+      onAbort: scheduling.onAbort,
+      raceAbort: scheduling.raceAbort,
+      realClock: scheduling.realClock,
+    },
   });
