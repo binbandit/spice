@@ -67,12 +67,12 @@ export const entrypointModules = (
 };
 
 /** Declares an entrypoint and returns it with its module records. */
-export const entrypoint = <P = undefined, Value = undefined>(
+export const entrypoint = <P = undefined, Value = undefined, Facts = unknown>(
   folder: string,
-  options: EntrypointOptions<P, Value, unknown, unknown> = {},
+  options: EntrypointOptions<P, Value, unknown, Facts> = {},
   components?: Parameters<typeof entrypointModules>[2]
 ) => {
-  const declaration = defineEntrypoint<P, Value>(options);
+  const declaration = defineEntrypoint<P, Value, unknown, Facts>(options);
   return {
     declaration,
     modules: entrypointModules(folder, declaration as never, components),
