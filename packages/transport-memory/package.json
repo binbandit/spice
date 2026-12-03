@@ -1,0 +1,18 @@
+{
+  "name": "@dune/transport-memory",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test:conformance": "cd ../.. && bun test --preload ./packages/transport-memory/src/testing/conformance.ts conformance/src/rpc"
+  },
+  "dependencies": {
+    "@dune/rpc": "workspace:*"
+  },
+  "devDependencies": {
+    "@dune/transport-frames": "workspace:*"
+  }
+}
