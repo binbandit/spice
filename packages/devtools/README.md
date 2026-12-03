@@ -36,7 +36,7 @@ if (import.meta.env.DEV) {
 }
 ```
 
-Both mounts take `theme: "system" | "light" | "dark"` (default `system`, which follows the OS). A launcher pill sits at the bottom right; Alt+Shift+D toggles a resizable bottom drawer. The overlay renders in a shadow root, so its styles and the app's never mix. It only watches while open.
+Both mounts take `theme: "document" | "system" | "light" | "dark"`. The default, `document`, follows the app: it matches `<html data-theme="light">` or `"dark"`, follows changes to that attribute as they happen, and follows the OS while the attribute is absent (or holds another value). So an app that keeps its theme on `data-theme`, as the starter does, needs no option. `system` follows the OS only; `light` and `dark` force one. A launcher pill sits at the bottom right; Alt+Shift+D toggles a resizable bottom drawer. The overlay renders in a shadow root, so its styles and the app's never mix. It only watches while open.
 
 ### Standalone tab (BroadcastChannel)
 

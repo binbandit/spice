@@ -218,6 +218,26 @@ serveEdge(sync, {
 });
 bridgeEdge(sync, transport.connect(null));
 
+// The page's theme lives on <html data-theme>, the way the starter keeps it, and the overlay follows it.
+const setPageTheme = (theme: string | null) => {
+  const html = document.documentElement;
+  if (theme === "light" || theme === "dark") {
+    html.dataset.theme = theme;
+    html.style.colorScheme = theme;
+  } else {
+    delete html.dataset.theme;
+    html.style.colorScheme = "light dark";
+  }
+};
+setPageTheme(new URLSearchParams(location.search).get("theme"));
+
+const flipPageTheme = () => {
+  const current =
+    document.documentElement.dataset.theme ??
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  setPageTheme(current === "dark" ? "light" : "dark");
+};
+
 const TodoList = () => {
   const list = useStoreValue(visible);
   const counts = useStoreValue(stats);
@@ -261,6 +281,9 @@ const TodoList = () => {
         >
           add
         </button>
+        <button onClick={flipPageTheme} type="button">
+          theme
+        </button>
       </div>
       <ul>
         {list.map((todo) => (
@@ -296,15 +319,7 @@ if (root !== null) {
 }
 
 const params = new URLSearchParams(location.search);
-const theme = params.get("theme");
-// The playground page follows the forced theme too, so the overlay is judged on a matching page.
-document.documentElement.style.colorScheme =
-  theme === "dark" || theme === "light" ? theme : "light dark";
-mountDevtoolsOverlay({
-  label: "playground",
-  open: params.has("open"),
-  theme: theme === "dark" || theme === "light" ? theme : "system",
-});
+mountDevtoolsOverlay({ label: "playground", open: params.has("open") });
 startCollector({ channel: broadcastChannel("process"), label: "playground" });
 connectBridge({ label: "playground" });
 void registry.get(profile).load();

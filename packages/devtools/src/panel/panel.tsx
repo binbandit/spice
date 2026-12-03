@@ -22,6 +22,15 @@ import { ValuesPage } from "@/panel/values-page";
 
 export type PanelPage = "stores" | "graph" | "values" | "edges" | "app";
 
+/** What each page's filter searches. The store pages share one, so a filter follows you between them. */
+const filterOf = {
+  app: null,
+  edges: "edges",
+  graph: "stores",
+  stores: "stores",
+  values: "stores",
+} as const satisfies Record<PanelPage, "stores" | "edges" | null>;
+
 const Status = () => {
   const connection = usePanelState((state) => state.connection);
   const watching = usePanelState((state) => state.watching);
@@ -106,7 +115,8 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
   const edgeCount = usePanelState((state) => countEdges(state.snapshot.edges));
   const warnings = usePanelState((state) => state.snapshot.warnings);
   const [page, setPage] = useState<PanelPage>("stores");
-  const [search, setSearch] = useState("");
+  const [searches, setSearches] = useState({ edges: "", stores: "" });
+  const search = searches.stores;
   const [selected, setSelected] = useState<string | null>(null);
   const open = (name: string) => {
     setSelected(name);
@@ -121,6 +131,7 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
   ];
   // A page whose targets all went away falls back to Stores.
   const shownPage = tabs.some((tab) => tab.id === page) ? page : "stores";
+  const filter = filterOf[shownPage];
   let body = <StoresPage onOpen={open} search={search} selected={selected} />;
   if (shownPage === "graph") {
     body = <GraphPage onOpen={open} search={search} />;
@@ -129,7 +140,7 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
       <ValuesPage onSelect={setSelected} search={search} selected={selected} />
     );
   } else if (shownPage === "edges") {
-    body = <EdgesPage search={search} />;
+    body = <EdgesPage search={searches.edges} />;
   } else if (shownPage === "app") {
     body = <AppPage />;
   }
@@ -162,14 +173,19 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
           ))}
         </div>
         <span className="dd-spacer" />
-        <input
-          aria-label={shownPage === "edges" ? "Filter edges" : "Filter stores"}
-          className="dd-search"
-          onChange={(event) => setSearch(event.currentTarget.value)}
-          placeholder={shownPage === "edges" ? "Filter edges" : "Filter stores"}
-          type="search"
-          value={search}
-        />
+        {filter === null ? null : (
+          <input
+            aria-label={`Filter ${filter}`}
+            className="dd-search"
+            onChange={(event) => {
+              const { value } = event.currentTarget;
+              setSearches((previous) => ({ ...previous, [filter]: value }));
+            }}
+            placeholder={`Filter ${filter}`}
+            type="search"
+            value={searches[filter]}
+          />
+        )}
         <Status />
         <Controls onClose={onClose} />
       </div>

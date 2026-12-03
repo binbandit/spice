@@ -22,15 +22,40 @@ export interface MountedPanel {
 
 const styleId = "dd-panel-styles";
 
-/** `system` follows the OS preference; `light` and `dark` force one. */
-export type PanelTheme = "system" | "light" | "dark";
+/**
+ * `document` (the default) follows the app: `<html data-theme="light">` or `"dark"`, and the OS preference while
+ * the attribute is absent or holds anything else. `system` follows the OS only; `light` and `dark` force one.
+ */
+export type PanelTheme = "document" | "system" | "light" | "dark";
 
-const applyTheme = (element: HTMLElement, theme: PanelTheme = "system") => {
-  if (theme === "system") {
+type Scheme = "light" | "dark";
+
+const schemeOf = (value: string | undefined): Scheme | null =>
+  value === "light" || value === "dark" ? value : null;
+
+const setScheme = (element: HTMLElement, scheme: Scheme | null) => {
+  if (scheme === null) {
     delete element.dataset.theme;
   } else {
-    element.dataset.theme = theme;
+    element.dataset.theme = scheme;
   }
+};
+
+/** Themes the panel root. Following `document` needs an observer: the returned stop disconnects it. */
+const applyTheme = (
+  element: HTMLElement,
+  theme: PanelTheme = "document"
+): (() => void) | null => {
+  if (theme !== "document") {
+    setScheme(element, schemeOf(theme));
+    return null;
+  }
+  const html = document.documentElement;
+  const follow = () => setScheme(element, schemeOf(html.dataset.theme));
+  follow();
+  const observer = new MutationObserver(follow);
+  observer.observe(html, { attributeFilter: ["data-theme"] });
+  return () => observer.disconnect();
 };
 
 export interface PanelMountOptions {
@@ -60,7 +85,7 @@ export const mountDevtoolsPanel = (
   const channel = options.channel ?? broadcastChannel("panel");
   addStyles(document);
   element.classList.add("dd-theme");
-  applyTheme(element, options.theme);
+  const stopTheme = applyTheme(element, options.theme);
   const client = createPanelClient(channel);
   const root = createRoot(element);
   root.render(<DevtoolsPanel client={client} />);
@@ -69,6 +94,7 @@ export const mountDevtoolsPanel = (
     unmount: () => {
       root.unmount();
       client.close();
+      stopTheme?.();
     },
   };
 };
@@ -207,7 +233,7 @@ export const mountDevtoolsOverlay = (
   addStyles(shadow);
   const container = document.createElement("div");
   container.className = "dd-theme";
-  applyTheme(container, options.theme);
+  const stopTheme = applyTheme(container, options.theme);
   shadow.append(container);
   const root = createRoot(container);
   root.render(<Overlay client={client} startOpen={options.open ?? false} />);
@@ -217,6 +243,7 @@ export const mountDevtoolsOverlay = (
       root.unmount();
       client.close();
       collector.stop();
+      stopTheme?.();
       host.remove();
     },
   };
