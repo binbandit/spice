@@ -47,3 +47,20 @@ test("createStores demands the ports its declarations need and returns what crea
     createStores([greeting], {});
   expect(withoutEngine).toThrow(TypeError);
 });
+
+test("dependencies given as declarations type deps with what they create; names stay unknown", () => {
+  const loud = declareStore({
+    create: ({ deps, name }) => {
+      expectTypeOf(deps.greeting).toEqualTypeOf<{ value: Store<string> }>();
+      expectTypeOf(deps.shout).toBeUnknown();
+      return createStore(`${deps.greeting.value.get()}!`, { name });
+    },
+    dependencies: [greeting, "shout"],
+    name: "loud",
+  });
+  expect(loud.dependencies).toEqual(["greeting", "shout"]);
+  const stores = createStores([loud, shout, greeting], {
+    engine: { greet: (name: string) => `hi ${name}` },
+  });
+  expect(stores.get(loud).get()).toBe("hi orni!");
+});
