@@ -46,17 +46,42 @@ const entry = (id: string) =>
     undefined
   );
 
-test("a boot install that does not fit keeps the saved current entry and the ones before it", () => {
+test("a boot install that does not fit starts at the saved current entry and keeps what follows (review B4)", () => {
+  const store = storeOf();
+  for (const id of Array.from(
+    { length: 44 },
+    (_, index) => `live${String(index)}`
+  )) {
+    store.dispatch({ history: "push", kind: "open", link: chat.link({ id }) });
+  }
+  const head = store.getCanonicalSnapshot().history.index + 1;
+  const saved = Array.from({ length: 10 }, (_, index) =>
+    entry(`s${String(index)}`)
+  );
+  store.dispatch({ entries: saved, index: 2, kind: "install-history" });
+  const { history } = store.getCanonicalSnapshot();
+  expect(history.entries).toHaveLength(HISTORY_LIMIT);
+  expect(shown(history.entries[history.index])).toBe(
+    'workspace:view:chat?{"id":"s2"}'
+  );
+  expect(history.entries.slice(head).map(shown)).toEqual(
+    ["s2", "s3", "s4", "s5", "s6"].map(
+      (id) => `workspace:view:chat?{"id":"${id}"}`
+    )
+  );
+});
+
+test("near the end of the saved entries the window moves back to stay full", () => {
   const store = storeOf();
   const saved = Array.from({ length: 80 }, (_, index) =>
     entry(`n${String(index)}`)
   );
-  store.dispatch({ entries: saved, index: 60, kind: "install-history" });
+  store.dispatch({ entries: saved, index: 79, kind: "install-history" });
   const { history } = store.getCanonicalSnapshot();
   expect(history.entries).toHaveLength(HISTORY_LIMIT);
-  const current = history.entries[history.index];
-  expect(shown(current)).toBe('workspace:view:chat?{"id":"n60"}');
-  // Everything after the current entry was dropped first: going back matters more than going forward.
+  expect(shown(history.entries[history.index])).toBe(
+    'workspace:view:chat?{"id":"n79"}'
+  );
   expect(history.index).toBe(HISTORY_LIMIT - 1);
 });
 

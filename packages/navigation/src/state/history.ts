@@ -240,7 +240,7 @@ export const pruneEntries = (
 
 /**
  * Boot restore: puts saved entries after the current one. When they do not all fit under the limit, the window
- * keeps the saved current entry and as many entries before it as fit, since going back matters more than forward.
+ * starts at the saved current entry and keeps what follows it, moving back only as far as the end requires.
  */
 export const installEntries = (
   state: CanonicalState,
@@ -251,7 +251,7 @@ export const installEntries = (
   const head = history.entries.slice(0, history.index + 1);
   const room = Math.max(0, HISTORY_LIMIT - head.length);
   const target = Math.min(Math.max(index, 0), entries.length - 1);
-  const start = Math.max(0, target + 1 - room);
+  const start = Math.min(target, Math.max(0, entries.length - room));
   const window = entries.slice(start, start + room);
   if (window.length === 0) {
     return { history, nextHistoryKey: state.nextHistoryKey };

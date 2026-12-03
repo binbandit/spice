@@ -90,7 +90,7 @@ With a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), every runtime regis
 - **Loader runs are owned.** Opens and prepares own a run. When the last owner lets go before the run settles, its signal aborts. A settled run is never aborted. Views read runs per slot revision, so a newer run (a prepare) never replaces what a committed view shows until the slot commits again, and a run with no mounted view left is dropped.
 - **Follow memory is write-through:** the row of the live key always holds what the following slot shows. A key change files nothing extra and swaps in the new key's row, or idle when it has none.
 - **Keep-alive counts presence.** A tile is mounted (present) and either active or not. It is kept only after being shown, and a release settles a microtask later, so React re-running an effect for an `active` flip reads as hidden, not gone.
-- **Boot restore keeps back history.** When saved history does not fit the 50-entry limit, the window drops the entries after the saved current one first.
+- **Boot restore keeps the restored entry and what follows it.** When saved history does not fit the 50-entry limit, the window starts at the saved current entry, moving back only as far as the end of the saved entries requires.
 
 ## Not implemented yet
 
