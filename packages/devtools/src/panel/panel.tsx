@@ -1,0 +1,187 @@
+import { useState } from "react";
+
+import { productName } from "@/brand";
+import { AppPage } from "@/panel/app-page";
+import type { PanelClient } from "@/panel/client";
+import {
+  PanelClientContext,
+  usePanelClient,
+  usePanelState,
+} from "@/panel/context";
+import { GraphPage } from "@/panel/graph-page";
+import {
+  CloseIcon,
+  GaugeIcon,
+  PauseIcon,
+  PlayIcon,
+  RefreshIcon,
+} from "@/panel/icons";
+import { StoresPage } from "@/panel/stores-page";
+import { ValuesPage } from "@/panel/values-page";
+
+export type PanelPage = "stores" | "graph" | "values" | "app";
+
+const Status = () => {
+  const connection = usePanelState((state) => state.connection);
+  const watching = usePanelState((state) => state.watching);
+  if (connection === null) {
+    return (
+      <span className="dd-status">
+        <span className="dd-dot" />
+        <span className="dd-status-text">Waiting for the app…</span>
+      </span>
+    );
+  }
+  return (
+    <span className="dd-status" title={connection.label}>
+      <span className="dd-dot" data-state={watching ? "live" : "paused"} />
+      <span className="dd-status-text">
+        {watching ? connection.label : "Paused"}
+      </span>
+    </span>
+  );
+};
+
+const Controls = ({
+  onClose,
+}: {
+  readonly onClose: (() => void) | undefined;
+}) => {
+  const client = usePanelClient();
+  const watching = usePanelState((state) => state.watching);
+  const measuring = usePanelState((state) => state.measuring);
+  return (
+    <>
+      <button
+        aria-pressed={measuring}
+        className="dd-button"
+        onClick={() => client.setMeasuring(!measuring)}
+        title="Measure publish timings"
+        type="button"
+      >
+        <GaugeIcon />
+        Measure
+      </button>
+      <button
+        aria-label={watching ? "Pause" : "Resume"}
+        className="dd-button"
+        onClick={() => client.setWatching(!watching)}
+        title={watching ? "Pause: stop listening to the app" : "Resume"}
+        type="button"
+      >
+        {watching ? <PauseIcon /> : <PlayIcon />}
+      </button>
+      <button
+        aria-label="Refresh"
+        className="dd-button"
+        disabled={!watching}
+        onClick={() => client.refresh()}
+        title="Refresh"
+        type="button"
+      >
+        <RefreshIcon />
+      </button>
+      {onClose === undefined ? null : (
+        <>
+          <span className="dd-divider" />
+          <button
+            aria-label="Close devtools"
+            className="dd-button"
+            onClick={onClose}
+            title="Close"
+            type="button"
+          >
+            <CloseIcon />
+          </button>
+        </>
+      )}
+    </>
+  );
+};
+
+const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
+  const storeCount = usePanelState((state) => state.snapshot.stores.length);
+  const hasApps = usePanelState((state) => state.snapshot.apps.length > 0);
+  const warnings = usePanelState((state) => state.snapshot.warnings);
+  const [page, setPage] = useState<PanelPage>("stores");
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
+  const open = (name: string) => {
+    setSelected(name);
+    setPage("values");
+  };
+  const tabs: readonly { readonly id: PanelPage; readonly label: string }[] = [
+    { id: "stores", label: "Stores" },
+    { id: "graph", label: "Graph" },
+    { id: "values", label: "Values" },
+    ...(hasApps ? [{ id: "app", label: "App" } as const] : []),
+  ];
+  const shownPage = page === "app" && !hasApps ? "stores" : page;
+  let body = <StoresPage onOpen={open} search={search} selected={selected} />;
+  if (shownPage === "graph") {
+    body = <GraphPage onOpen={open} search={search} />;
+  } else if (shownPage === "values") {
+    body = (
+      <ValuesPage onSelect={setSelected} search={search} selected={selected} />
+    );
+  } else if (shownPage === "app") {
+    body = <AppPage />;
+  }
+
+  return (
+    <div className="dd-root">
+      <div className="dd-bar">
+        <span className="dd-brand">
+          <span className="dd-mark" />
+          {productName}
+        </span>
+        <div aria-label="Pages" className="dd-tabs" role="tablist">
+          {tabs.map((tab) => (
+            <button
+              aria-selected={shownPage === tab.id}
+              className="dd-tab"
+              key={tab.id}
+              onClick={() => setPage(tab.id)}
+              role="tab"
+              type="button"
+            >
+              {tab.label}
+              {tab.id === "stores" ? (
+                <span className="dd-count">{storeCount}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+        <span className="dd-spacer" />
+        <input
+          aria-label="Filter stores"
+          className="dd-search"
+          onChange={(event) => setSearch(event.currentTarget.value)}
+          placeholder="Filter stores"
+          type="search"
+          value={search}
+        />
+        <Status />
+        <Controls onClose={onClose} />
+      </div>
+      {warnings.map((warning) => (
+        <div className="dd-warning" key={warning}>
+          {warning}
+        </div>
+      ))}
+      {body}
+    </div>
+  );
+};
+
+export interface DevtoolsPanelProps {
+  readonly client: PanelClient;
+  /** Shows a close button (the overlay). */
+  readonly onClose?: () => void;
+}
+
+export const DevtoolsPanel = ({ client, onClose }: DevtoolsPanelProps) => (
+  <PanelClientContext value={client}>
+    <Shell onClose={onClose} />
+  </PanelClientContext>
+);

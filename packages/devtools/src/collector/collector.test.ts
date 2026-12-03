@@ -1,0 +1,309 @@
+// The collector protocol: hello, snapshots and patches, per-task commit batching, values, and zero cost unwatched.
+import { afterEach, expect, test } from "bun:test";
+
+import {
+  createDerivedStore,
+  createStore,
+  createStores,
+  declareStore,
+  memberOf,
+  storeFamily,
+} from "@dune/core";
+
+import { memoryChannelPair } from "@/channel/memory";
+import { startCollector } from "@/collector/collector";
+import { installDevtoolsHook, uninstallDevtoolsHook } from "@/collector/hub";
+import { isProcessMessage } from "@/protocol";
+import type { PanelMessage, ProcessMessage } from "@/protocol";
+
+const setup = () => {
+  const hub = installDevtoolsHook();
+  const [processEnd, panelEnd] = memoryChannelPair<
+    ProcessMessage,
+    PanelMessage
+  >();
+  const received: ProcessMessage[] = [];
+  panelEnd.listen((message) => {
+    if (isProcessMessage(message)) {
+      received.push(message);
+    }
+  });
+  const tasks: (() => void)[] = [];
+  const collector = startCollector({
+    channel: processEnd,
+    hub,
+    label: "test",
+    schedule: (flush) => tasks.push(flush),
+    valueBudget: 200,
+  });
+  const runTask = () => {
+    for (const task of tasks.splice(0)) {
+      task();
+    }
+  };
+  const take = () => received.splice(0);
+  return { collector, panel: panelEnd, runTask, take, tasks };
+};
+
+afterEach(uninstallDevtoolsHook);
+
+test("an unwatched collector says hello and nothing else, however much the app writes", () => {
+  const { panel, take, tasks } = setup();
+  const count = createStore(0, { name: "count" });
+  expect(take()).toEqual([
+    { hookMode: "early", label: "test", protocol: 3, type: "hello" },
+  ]);
+  for (let index = 1; index <= 100; index += 1) {
+    count.set(index);
+  }
+  createStore("late", { name: "late" });
+  expect(tasks).toEqual([]);
+  expect(take()).toEqual([]);
+
+  panel.send({ type: "connect" });
+  expect(take().map((message) => message.type)).toEqual(["hello"]);
+});
+
+test("watching holds commits without creating demand", () => {
+  const { panel } = setup();
+  let observed = 0;
+  createStore(0, {
+    name: "lazy",
+    onObserved: () => {
+      observed += 1;
+      return () => {
+        observed -= 1;
+      };
+    },
+  });
+  panel.send({ measuring: false, type: "watch", watching: true });
+  expect(observed).toBe(0);
+});
+
+test("watch sends a snapshot of every live target, with registries as graphs", () => {
+  const { panel, take } = setup();
+  const count = createStore(1, { name: "count" });
+  createStore(2, { name: "count" });
+  createDerivedStore({ name: "double", read: (get) => get(count) * 2 });
+  const settings = declareStore({
+    create: () => createStore({ theme: "dark" }, { name: "settings" }),
+    dependencies: [],
+    name: "settings",
+  });
+  createStores([settings], {});
+  take();
+
+  panel.send({ measuring: false, type: "watch", watching: true });
+  const [message] = take();
+  expect(message?.type).toBe("snapshot");
+  const snapshot = message?.type === "snapshot" ? message.snapshot : null;
+  expect(
+    snapshot?.stores.map((row) => [row.name, row.family, row.version])
+  ).toEqual([
+    ["count", "named", 0],
+    ["count#2", "named", 0],
+    ["double", "derived", null],
+    ["settings", "named", 0],
+  ]);
+  expect(snapshot?.stores[2]).toMatchObject({ recomputes: 0, status: "stale" });
+  expect(snapshot?.graphs).toEqual([
+    {
+      name: expect.stringMatching(/^registry#\d+$/u),
+      stores: [
+        {
+          dependencies: [],
+          name: "settings",
+          site: expect.stringContaining("collector.test.ts"),
+        },
+      ],
+    },
+  ]);
+  expect(snapshot?.warnings).toEqual([]);
+});
+
+test("commits in one task arrive as one batch with each store's latest version", async () => {
+  const { panel, runTask, take } = setup();
+  const a = createStore(0, { name: "a" });
+  const b = createStore(0, { name: "b" });
+  panel.send({ measuring: false, type: "watch", watching: true });
+  take();
+
+  a.set(1);
+  a.set(2);
+  b.set(1, { commit: "transition" });
+  // Transitions publish at the end of the microtask; the batch goes out with the task.
+  await Promise.resolve();
+  expect(take()).toEqual([]);
+  runTask();
+  const [commits, patch] = take();
+  expect(commits).toEqual({
+    commits: [
+      { kind: "default", name: "a", version: 2 },
+      { kind: "transition", name: "b", version: 1 },
+    ],
+    type: "store-commits",
+  });
+  expect(
+    patch?.type === "snapshot-patch" && patch.patch.stores?.set
+  ).toMatchObject([
+    { lastCommit: "default", name: "a", version: 2 },
+    { lastCommit: "transition", name: "b", version: 1 },
+  ]);
+});
+
+test("registrations and releases while watching arrive as patches", () => {
+  const { panel, runTask, take } = setup();
+  panel.send({ measuring: false, type: "watch", watching: true });
+  take();
+
+  const temp = createStore(0, { name: "temp", onDispose: () => {} });
+  runTask();
+  expect(take()).toEqual([
+    {
+      patch: {
+        stores: {
+          remove: [],
+          set: [
+            {
+              family: "named",
+              lastCommit: null,
+              name: "temp",
+              status: null,
+              subscribers: 0,
+              version: 0,
+            },
+          ],
+        },
+      },
+      type: "snapshot-patch",
+    },
+  ]);
+
+  temp.dispose();
+  runTask();
+  expect(take()).toMatchObject([
+    { patch: { stores: { remove: ["temp"], set: [] } } },
+  ]);
+});
+
+test("unwatching detaches: later commits send nothing", () => {
+  const { panel, runTask, take, tasks } = setup();
+  const count = createStore(0, { name: "count" });
+  panel.send({ measuring: false, type: "watch", watching: true });
+  count.set(1);
+  panel.send({ measuring: false, type: "watch", watching: false });
+  runTask();
+  take();
+  count.set(2);
+  expect(tasks).toEqual([]);
+  expect(take()).toEqual([]);
+});
+
+test("read-store encodes the value, cuts it at the budget, and reports a missing store", () => {
+  const { panel, take } = setup();
+  createStore(
+    { list: Array.from({ length: 50 }, (_, index) => index) },
+    {
+      name: "big",
+    }
+  );
+  createStore(new Map([["k", new Set([1])]]), { name: "small" });
+  take();
+
+  panel.send({ id: 1, name: "small", type: "read-store" });
+  panel.send({ id: 2, name: "big", type: "read-store" });
+  panel.send({ id: 3, name: "nope", type: "read-store" });
+  const [small, big, missing] = take();
+  expect(small).toEqual({
+    id: 1,
+    name: "small",
+    stale: false,
+    truncated: false,
+    type: "store-value",
+    value: {
+      "~dune": "map",
+      entries: [["k", { "~dune": "set", values: [1] }]],
+    },
+    version: 0,
+  });
+  expect(big).toMatchObject({ id: 2, truncated: true, type: "store-value" });
+  expect(JSON.stringify(big).length).toBeLessThan(400);
+  expect(missing).toEqual({ id: 3, name: "nope", type: "store-missing" });
+});
+
+test("a derived store's value is read without recomputing it", () => {
+  const { panel, take } = setup();
+  const count = createStore(1, { name: "count" });
+  const double = createDerivedStore({
+    name: "double",
+    read: (get) => get(count) * 2,
+  });
+  double.get();
+  count.set(5);
+  take();
+  panel.send({ id: 1, name: "double", type: "read-store" });
+  expect(take()).toEqual([
+    {
+      id: 1,
+      name: "double",
+      stale: true,
+      truncated: false,
+      type: "store-value",
+      value: 2,
+      version: -1,
+    },
+  ]);
+});
+
+test("measures are recorded only while a panel measures", () => {
+  const { collector, panel, runTask, take } = setup();
+  const entry = {
+    detail: {
+      commit: "default",
+      kind: "publish",
+      listeners: 1,
+      store: "a",
+      version: 1,
+    },
+    durationMs: 0.1,
+    startMs: 1,
+  } as const;
+  collector.measures.record(entry);
+  panel.send({ measuring: true, type: "watch", watching: true });
+  take();
+  collector.measures.record(entry);
+  runTask();
+  expect(take()).toEqual([{ entries: [entry], type: "measures" }]);
+});
+
+test("several watching collectors count as no subscribers", () => {
+  const first = setup();
+  const second = setup();
+  const count = createStore(0, { name: "count" });
+  const stop = count.subscribe(() => {});
+  first.panel.send({ measuring: false, type: "watch", watching: true });
+  second.panel.send({ measuring: false, type: "watch", watching: true });
+  second.take();
+  second.panel.send({ type: "refresh" });
+  const [message] = second.take();
+  expect(
+    message?.type === "snapshot" && message.snapshot.stores[0]?.subscribers
+  ).toBe(1);
+  stop();
+});
+
+test("a store holding a family reports its members", () => {
+  const { panel, take } = setup();
+  const parent = createStore(
+    storeFamily({
+      create: ({ text }) => createStore(0, { name: `rows:${text}` }),
+    }),
+    { name: "rows" }
+  );
+  memberOf(parent, "a");
+  panel.send({ measuring: false, type: "watch", watching: true });
+  const snapshot = take().find((message) => message.type === "snapshot");
+  expect(snapshot?.type === "snapshot" && snapshot.snapshot.families).toEqual([
+    { members: [{ key: "a", name: "rows:a" }], name: "rows" },
+  ]);
+});

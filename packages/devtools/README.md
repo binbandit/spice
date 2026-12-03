@@ -1,0 +1,135 @@
+# @dune/devtools
+
+See what a running Dune app holds: every named store, resource, derived store, family, registry graph, rpc edge and navigation app, with live commits and values on demand. Two front ends share one protocol:
+
+- **Panel**: a React UI with Stores, Graph, Values and App pages, mounted in the page as an overlay or opened as its own tab.
+- **Agent bridge**: a local server and CLI so coding agents can list stores, read values, navigate and stream commits from a running app.
+
+Everything is for development builds. Nothing here should ship to users.
+
+## How it works
+
+`@dune/core` registers targets with `globalThis.__DUNE_DEVTOOLS_HOOK__` when one is installed, and does nothing otherwise. This package installs that hook, and a **collector** turns what registered into the panel protocol over a **channel** (in memory, BroadcastChannel, postMessage or WebSocket).
+
+The collector costs nothing until a panel watches: no listeners, batching or serialization. Watching attaches non-demanding commit listeners (`holdCommits`), so devtools never keep a store observed, never put a derived store into eager mode, and never recompute a stale derived store to show it. Commits are batched per task.
+
+## Setup
+
+Install the hook before the app creates any store, so devtools see everything. Make it the first import of your entry:
+
+```ts
+import "@dune/devtools/install";
+```
+
+Without it, the collector installs the hook when it starts, and the panel warns that earlier stores are missing.
+
+### Overlay (in the page)
+
+```ts
+import "@dune/devtools/install";
+import { mountDevtoolsOverlay } from "@dune/devtools/panel";
+
+if (import.meta.env.DEV) {
+  const { collector } = mountDevtoolsOverlay();
+  // Optional: publish timings for the Measure toggle.
+  createStores(declarations, ports, { measures: collector.measures });
+}
+```
+
+A launcher pill sits at the bottom right; Alt+Shift+D toggles a resizable bottom drawer. The overlay renders in a shadow root, so its styles and the app's never mix. It only watches while open.
+
+### Standalone tab (BroadcastChannel)
+
+In the app:
+
+```ts
+import { broadcastChannel, startCollector } from "@dune/devtools";
+
+startCollector({ channel: broadcastChannel("process") });
+```
+
+Then serve a same-origin page for the panel:
+
+```html
+<div id="panel" style="height: 100vh"></div>
+<script type="module">
+  import { mountDevtoolsPanel } from "@dune/devtools/panel";
+  mountDevtoolsPanel(document.getElementById("panel"));
+</script>
+```
+
+The panel keeps asking until an app answers and reattaches when the app reloads. For an iframe or opener window, use `windowChannel(target, side, origin)` instead; any MessagePort-like object works with `portChannel`.
+
+### Agent bridge
+
+The Vite plugin runs a bridge next to the dev server and tells the page where it is:
+
+```ts
+// vite.config.ts
+import { duneDevtools } from "@dune/devtools/vite";
+
+export default defineConfig({ plugins: [react(), duneDevtools()] });
+```
+
+```ts
+// app entry
+import { connectBridge } from "@dune/devtools";
+
+connectBridge(); // null when no bridge was configured
+```
+
+The bridge needs Bun on `PATH` (Vite itself can run on Node). Without Vite, run `dune-devtools serve` and pass the printed endpoint to `connectBridge({ endpoint: { url, token } })`.
+
+Agents then use the CLI from the project root:
+
+```sh
+dune-devtools pages
+dune-devtools stores 'todo*'
+dune-devtools read todos
+dune-devtools navigate playground /settings
+dune-devtools watch 'cart*' 'todos'   # NDJSON commit events until interrupted
+```
+
+Add `--page ID` when several pages are connected, and `--state-dir` when the bridge was started elsewhere.
+
+**Security.** Pages connect to `ws://127.0.0.1:<port>/page?token=…` from a localhost origin (or one `allowOrigin` accepts). Agents connect to a unix socket (mode 600) and must send the token first. The discovery file `node_modules/.cache/dune-devtools/agent.json` (mode 600) holds the socket path and token; it is removed when the bridge stops. Each bridge generates a new token.
+
+## Protocols
+
+**Panel protocol (v3)**, collector to panel: `hello`, `snapshot`, `snapshot-patch`, `store-commits`, `store-value` (encoded, budget-capped, `truncated` flag), `store-missing`, `measures`, `navigate-result`. Panel to collector: `connect`, `watch { watching, measuring }`, `refresh`, `read-store`, `navigate`. Types are in `src/protocol.ts`.
+
+Values are encoded to plain JSON: what JSON cannot express becomes a tagged node such as `{ "~dune": "map", entries }`, `date`, `set`, `instance`, `cycle`, `unreadable` or `truncated`. An object that owns a `~dune` key is itself wrapped, so values cannot forge tags.
+
+**Agent protocol (v2)** is NDJSON over the unix socket:
+
+```text
+agent  -> {"hello":"dune-devtools-agent","protocol":2,"token":"…","stores":["cart*"]}
+bridge -> {"hello":"dune-devtools","protocol":2,"pages":[…]}
+agent  -> {"id":1,"channel":"read-store","payload":{"name":"cart"}}
+bridge -> {"id":1,"ok":true,"result":{…}}
+bridge -> {"event":"store-commits","page":"page-1","commits":[…]}
+bridge -> {"event":"dune-devtools:gap","dropped":12}
+```
+
+Channels: `pages`, `snapshot`, `stores { glob? }`, `read-store { name }`, `navigate { app, location }`, `subscribe { stores }`. The bridge watches pages only while an agent is connected. A slow agent loses events instead of growing the bridge's memory, and then gets a gap event saying how many it lost.
+
+## Targets beyond core
+
+Besides core's `store`, `derived-store` and `stores` targets, the collector matches these by shape, so other packages can register them without depending on devtools:
+
+```ts
+{ kind: "rpc-edge", name, role, methods: string[] }
+{ kind: "app", name, currentLocation(), entrypoints?(), openLocation?(location), watchLocation?(listener) }
+```
+
+The App page appears once an `app` target registers.
+
+## Known limits
+
+- A plain store's "last commit" is only known for commits made while a panel was watching.
+- A stale derived store shows no version: reading it would recompute it.
+- Subscriber counts change without a commit, so a watching panel asks for a fresh snapshot every two seconds.
+
+## Development
+
+`bun run dev` in this package starts a playground (`dev/index.html`, with `?open` to open the overlay) and a standalone panel (`dev/panel.html`), with the bridge running.

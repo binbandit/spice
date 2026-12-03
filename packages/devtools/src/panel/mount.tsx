@@ -1,0 +1,202 @@
+// The two ways to show the panel: an overlay inside the app's own page, or a standalone page on a BroadcastChannel.
+import { useEffect, useState } from "react";
+import type { PointerEvent as ReactPointerEvent } from "react";
+import { createRoot } from "react-dom/client";
+
+import { channelName, productName } from "@/brand";
+import type { DevtoolsChannel } from "@/channel/channel";
+import { memoryChannelPair } from "@/channel/memory";
+import { broadcastChannel } from "@/channel/port";
+import { startCollector } from "@/collector/collector";
+import type { Collector, CollectorOptions } from "@/collector/collector";
+import { createPanelClient } from "@/panel/client";
+import type { PanelClient } from "@/panel/client";
+import { DevtoolsPanel } from "@/panel/panel";
+import { panelStyles } from "@/panel/styles";
+import type { PanelMessage, ProcessMessage } from "@/protocol";
+
+export interface MountedPanel {
+  readonly client: PanelClient;
+  readonly unmount: () => void;
+}
+
+const styleId = "dd-panel-styles";
+
+const addStyles = (root: Document | ShadowRoot) => {
+  if (root.querySelector(`#${styleId}`) !== null) {
+    return;
+  }
+  const style = document.createElement("style");
+  style.id = styleId;
+  style.textContent = panelStyles;
+  (root instanceof Document ? root.head : root).append(style);
+};
+
+/**
+ * A standalone panel filling `element`, connected to an app in another same-origin tab (the app runs
+ * `startCollector({ channel: broadcastChannel("process") })`).
+ */
+export const mountDevtoolsPanel = (
+  element: HTMLElement,
+  channel: DevtoolsChannel<PanelMessage> = broadcastChannel("panel")
+): MountedPanel => {
+  addStyles(document);
+  element.classList.add("dd-theme");
+  const client = createPanelClient(channel);
+  const root = createRoot(element);
+  root.render(<DevtoolsPanel client={client} />);
+  return {
+    client,
+    unmount: () => {
+      root.unmount();
+      client.close();
+    },
+  };
+};
+
+const heightKey = `${channelName}:overlay-height`;
+const defaultHeight = 360;
+const minHeight = 160;
+
+const storedHeight = (): number => {
+  try {
+    const stored = Number(localStorage.getItem(heightKey));
+    return Number.isFinite(stored) && stored >= minHeight
+      ? stored
+      : defaultHeight;
+  } catch {
+    return defaultHeight;
+  }
+};
+
+const storeHeight = (height: number) => {
+  try {
+    localStorage.setItem(heightKey, String(Math.round(height)));
+  } catch {
+    // Storage is a convenience; the drawer works without it.
+  }
+};
+
+const isHotkey = (event: KeyboardEvent) =>
+  event.altKey && event.shiftKey && event.code === "KeyD";
+
+const Overlay = ({
+  client,
+  startOpen,
+}: {
+  readonly client: PanelClient;
+  readonly startOpen: boolean;
+}) => {
+  const [open, setOpen] = useState(startOpen);
+  const [height, setHeight] = useState(storedHeight);
+  const [resizing, setResizing] = useState(false);
+
+  // The collector only does work while the drawer is open.
+  useEffect(() => {
+    client.setWatching(open);
+  }, [client, open]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (isHotkey(event)) {
+        event.preventDefault();
+        setOpen((previous) => !previous);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // The handle captures the pointer while dragging, so moves outside it still resize.
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setResizing(true);
+  };
+  const resize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (resizing) {
+      setHeight(
+        Math.min(
+          window.innerHeight - 48,
+          Math.max(minHeight, window.innerHeight - event.clientY)
+        )
+      );
+    }
+  };
+  const endResize = () => {
+    setResizing(false);
+    storeHeight(height);
+  };
+
+  if (!open) {
+    return (
+      <button
+        className="dd-launcher"
+        onClick={() => setOpen(true)}
+        title="Open devtools (Alt+Shift+D)"
+        type="button"
+      >
+        <span className="dd-mark" />
+        {productName}
+        <kbd>⌥⇧D</kbd>
+      </button>
+    );
+  }
+  return (
+    <div className="dd-drawer" style={{ height }}>
+      {/* A pointer-only affordance: keyboard users keep the stored height. */}
+      <div
+        className="dd-resize"
+        data-active={resizing}
+        onPointerCancel={endResize}
+        onPointerDown={startResize}
+        onPointerMove={resize}
+        onPointerUp={endResize}
+      />
+      <DevtoolsPanel client={client} onClose={() => setOpen(false)} />
+    </div>
+  );
+};
+
+export interface OverlayOptions extends Omit<CollectorOptions, "channel"> {
+  /** Open the drawer immediately instead of showing the launcher. */
+  readonly open?: boolean;
+}
+
+export interface MountedOverlay {
+  readonly collector: Collector;
+  readonly unmount: () => void;
+}
+
+/**
+ * The in-page overlay: a launcher pill (or Alt+Shift+D) opens a bottom drawer. Its styles live in a shadow root,
+ * so they neither leak into nor inherit from the app. Mount it in development builds only.
+ */
+export const mountDevtoolsOverlay = (
+  options: OverlayOptions = {}
+): MountedOverlay => {
+  const [processEnd, panelEnd] = memoryChannelPair<
+    ProcessMessage,
+    PanelMessage
+  >();
+  const collector = startCollector({ ...options, channel: processEnd });
+  const client = createPanelClient(panelEnd, { watch: false });
+  const host = document.createElement("div");
+  host.setAttribute(`data-${channelName}`, "");
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: "open" });
+  addStyles(shadow);
+  const container = document.createElement("div");
+  container.className = "dd-theme";
+  shadow.append(container);
+  const root = createRoot(container);
+  root.render(<Overlay client={client} startOpen={options.open ?? false} />);
+  return {
+    collector,
+    unmount: () => {
+      root.unmount();
+      client.close();
+      collector.stop();
+      host.remove();
+    },
+  };
+};
