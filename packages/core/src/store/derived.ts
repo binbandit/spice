@@ -83,6 +83,7 @@ class Derived<T> implements DerivedStore<T> {
   #recomputes = 0;
   #lastCommit: CommitKind | null = null;
   #recomputeListeners: readonly (() => void)[] = [];
+  readonly #releaseDevtools: Unsubscribe | null;
 
   constructor(spec: DerivedSpec<T>) {
     this.name = spec.name;
@@ -90,6 +91,14 @@ class Derived<T> implements DerivedStore<T> {
     this.#equals = spec.equals ?? Object.is;
     this.#emitter = new Emitter(spec.name, (held) => this.#setPushMode(held));
     this.#observation = new Observation(() => this.#observeDependencies());
+    this.#releaseDevtools = registerDevtools(() => ({
+      dependencies: this.dependencies,
+      inspect: () => this.inspect(),
+      kind: "derived-store",
+      name: this.name,
+      store: this,
+      watchRecomputes: (listener) => this.watchRecomputes(listener),
+    }));
   }
 
   readonly get = (): T => this.#refresh().value;
@@ -117,9 +126,13 @@ class Derived<T> implements DerivedStore<T> {
     Array.from(this.#dependencies.keys(), (store) => store.name);
 
   readonly dispose = (): void => {
+    if (this.#disposed) {
+      return;
+    }
     this.#disposed = true;
     this.#observation.close();
     this.#setPushMode(false);
+    this.#releaseDevtools?.();
   };
 
   readonly [attachMeasures] = (measures: Measures): void => {
@@ -274,17 +287,5 @@ class Derived<T> implements DerivedStore<T> {
 }
 
 /** A store computed from other stores, with dependencies tracked per computation. */
-export const createDerivedStore = <T>(
-  spec: DerivedSpec<T>
-): DerivedStore<T> => {
-  const store = new Derived(spec);
-  registerDevtools(() => ({
-    dependencies: store.dependencies,
-    inspect: () => store.inspect(),
-    kind: "derived-store",
-    name: store.name,
-    store,
-    watchRecomputes: (listener) => store.watchRecomputes(listener),
-  }));
-  return store;
-};
+export const createDerivedStore = <T>(spec: DerivedSpec<T>): DerivedStore<T> =>
+  new Derived(spec);

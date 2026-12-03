@@ -1,10 +1,14 @@
 // Derived stores beyond the suite: failing first computes, push-mode entry, measures, devtools release (review B2,
 // B3, B4, I3, I4).
-import { expect, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 
 import { createStores, declareStore } from "@/registry/declare";
 import { createDerivedStore } from "@/store/derived";
 import { createStore } from "@/store/store";
+
+afterEach(() => {
+  Reflect.deleteProperty(globalThis, "__DUNE_DEVTOOLS_HOOK__");
+});
 
 test("a subscribe that throws leaves no listener behind", () => {
   const source = createStore(0);
@@ -69,4 +73,19 @@ test("derived stores built by a registry report publish measures", () => {
   registry.get(declaration).subscribe(() => {});
   source.set(2);
   expect(published).toEqual(["doubled"]);
+});
+
+test("disposing a derived store releases its devtools registration, once", () => {
+  const released: string[] = [];
+  Object.assign(globalThis, {
+    __DUNE_DEVTOOLS_HOOK__: {
+      register: (target: { readonly kind: string }) => () =>
+        released.push(target.kind),
+      version: 1,
+    },
+  });
+  const derived = createDerivedStore({ name: "d", read: () => 1 });
+  derived.dispose();
+  derived.dispose();
+  expect(released).toEqual(["derived-store"]);
 });
