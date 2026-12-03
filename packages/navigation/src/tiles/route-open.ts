@@ -1,0 +1,138 @@
+import type { ResolvedRouteConfig } from "@/entrypoints/tileset-config";
+import type { Link } from "@/links/link";
+import type { NavOutcome } from "@/runtime/context";
+import { topOf } from "@/state/committed";
+import type { TilesCore } from "@/tiles/core";
+import {
+  findPane,
+  insertTab,
+  listTilePanes,
+  tabIndex,
+  updatePane,
+} from "@/tiles/panes";
+import { withPanes } from "@/tiles/rows";
+import { scopedTileActions } from "@/tiles/tile-actions";
+import type { OpenOptions, TileRow } from "@/tiles/types";
+
+const presented: Promise<NavOutcome> = Promise.resolve("presented");
+
+interface ShownTileset {
+  readonly id: string;
+  readonly row: TileRow;
+  readonly config: ResolvedRouteConfig;
+}
+
+/** The tileset the link's slot shows, when the link is a tab that joins it. */
+const joinedTileset = (core: TilesCore, link: Link): ShownTileset | null => {
+  const tab = core.canBeTab(link);
+  const top = topOf(
+    core.store.getCanonicalSnapshot().surfaces[link.surface]?.committed ?? null
+  );
+  if (tab === null || top === null) {
+    return null;
+  }
+  const id = core.routeIdOf(top);
+  const row = id === null ? null : core.rowOf(id);
+  const config = id === null ? null : core.configOf(id);
+  const joins =
+    config !== null &&
+    config.join !== "never" &&
+    core.routeEntryFor(tab)?.id === top.entrypointId;
+  return id !== null && row !== null && config !== null && joins
+    ? { config, id, row }
+    : null;
+};
+
+/** The pane an open lands in: the one it names, else the focused one. */
+const paneFor = (options: OpenOptions, row: TileRow): string =>
+  options.pane === undefined ||
+  options.pane === "focused" ||
+  options.pane === "replace"
+    ? row.focus
+    : options.pane;
+
+/** A row with the active tab of `paneId` replaced by `link`. */
+const replacingActive =
+  (paneId: string, link: Link) =>
+  (current: TileRow): TileRow => {
+    const pane = findPane(current.layout.panes, paneId);
+    if (pane === null || pane.tabs.length === 0) {
+      return current;
+    }
+    return withPanes(
+      current,
+      updatePane(current.layout.panes, paneId, (found) => ({
+        ...found,
+        tabs: found.tabs.with(found.active, link),
+      })),
+      paneId
+    );
+  };
+
+/** A row with `link` added to `paneId` (or put in place of its preview of that class). */
+const adding =
+  (paneId: string, link: Link, options: OpenOptions) =>
+  (current: TileRow): TileRow =>
+    findPane(current.layout.panes, paneId) === null
+      ? current
+      : withPanes(
+          current,
+          updatePane(current.layout.panes, paneId, (pane) =>
+            insertTab(pane, link, {
+              activate: options.activate ?? true,
+              ...(options.index === undefined ? {} : { index: options.index }),
+              ...(options.preview === undefined
+                ? {}
+                : { preview: options.preview }),
+            })
+          ),
+          paneId
+        );
+
+/**
+ * Routes an open of a tab into the tileset its slot shows: a new pane (`pane: "new"`, `disposition: "side"`), the
+ * pane already holding it (`reveal`), the active tab replaced (`pane: "replace"`), or a tab in the target pane.
+ * Null when the open is no tile write, so it goes through the open pipeline instead.
+ */
+export const routeOpen = (
+  core: TilesCore,
+  link: Link,
+  options: OpenOptions
+): Promise<NavOutcome> | null => {
+  const shown = joinedTileset(core, link);
+  if (shown === null) {
+    return null;
+  }
+  const { config, id, row } = shown;
+  core.context.loaders.start(link, "open");
+  const tiles = scopedTileActions(core, () => id);
+  const history =
+    options.history === undefined ? {} : { history: options.history };
+  if (options.pane === "new" || options.disposition === "side") {
+    tiles.split("row", {
+      side: options.side ?? "right",
+      tab: link,
+      ...history,
+    });
+    return presented;
+  }
+  const reveals = options.reveal === "existing" || config.reveal === "existing";
+  const holder = reveals
+    ? listTilePanes(row.layout.panes).find(
+        (pane) => tabIndex(pane, link) !== -1
+      )
+    : undefined;
+  if (holder !== undefined) {
+    tiles.activateTab(holder.id, tabIndex(holder, link), history);
+    return presented;
+  }
+  const target = paneFor(options, row);
+  core.write(
+    id,
+    options.pane === "replace"
+      ? replacingActive(target, link)
+      : adding(target, link, options),
+    history
+  );
+  return presented;
+};

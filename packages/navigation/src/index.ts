@@ -50,6 +50,22 @@ export type {
   HistoryMode,
   Redirect,
 } from "@/links/outcomes";
+export {
+  MAX_REDIRECT_HOPS,
+  RedirectLimitError,
+} from "@/runtime/redirect-limit-error";
+export type { EntrypointError } from "@/runtime/errors";
+export type { NavOutcome } from "@/runtime/context";
+export type { LeaveGuard } from "@/runtime/guards";
+export type { HistoryPersistence } from "@/runtime/persistence";
+export { FollowKeyMissingError } from "@/runtime/follow-key-missing-error";
+export { RekeyWithoutFollowError } from "@/runtime/rekey-without-follow-error";
+export { createNavigationRuntime } from "@/runtime/runtime";
+export type {
+  NavigationActions,
+  NavigationRuntime,
+  RuntimeOptions,
+} from "@/runtime/runtime";
 export type { Committed } from "@/state/committed";
 export type { PresentedState } from "@/state/presented";
 export { StackSlotError } from "@/state/stack-slot-error";
@@ -81,4 +97,22 @@ export type {
   EncodedHistory,
   HistoryDrop,
 } from "@/state/history-codec";
+export {
+  encodeTileSet,
+  parseTileSet,
+  TILESET_CODEC_VERSION,
+} from "@/tiles/codec";
+export type { EncodedTileSet, ParsedTileSet, TileDrop } from "@/tiles/codec";
+export { focusedTileTab, listTilePanes } from "@/tiles/panes";
+export type {
+  OpenOptions,
+  PaneNode,
+  Panes,
+  Side,
+  TileActions,
+  TileLayout,
+  TileRow,
+  TilesetActions,
+  TilesetReader,
+} from "@/tiles/types";
 export type { Link } from "@/links/link";

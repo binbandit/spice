@@ -1,0 +1,48 @@
+import type { Clock } from "@dune/core";
+
+import type { ReportEntrypointError } from "@/runtime/errors";
+import type { LeaveGuards } from "@/runtime/guards";
+import type { LoaderCache } from "@/runtime/loaders";
+import type { PresentedState } from "@/state/presented";
+import type { KeepAlive } from "@/tiles/keep";
+
+/** A React root presenting the runtime: while attached, the `navigation` store shows what it committed. */
+export interface Presenter {
+  readonly publish: (state: PresentedState) => void;
+  readonly detach: () => void;
+}
+
+/** What the React layer needs from a runtime beyond its public surface. */
+export interface RuntimeInternals {
+  readonly loaders: LoaderCache;
+  readonly guards: LeaveGuards;
+  readonly keep: KeepAlive;
+  readonly report: ReportEntrypointError;
+  readonly clock: Clock;
+  readonly attachPresenter: () => Presenter;
+}
+
+const internals = new WeakMap<object, RuntimeInternals>();
+
+export const registerInternals = (
+  runtime: object,
+  parts: RuntimeInternals
+): void => {
+  internals.set(runtime, parts);
+};
+
+export class ForeignRuntimeError extends TypeError {
+  override readonly name = "ForeignRuntimeError";
+
+  constructor() {
+    super("This navigation runtime was not made by createNavigationRuntime");
+  }
+}
+
+export const internalsOf = (runtime: object): RuntimeInternals => {
+  const parts = internals.get(runtime);
+  if (parts === undefined) {
+    throw new ForeignRuntimeError();
+  }
+  return parts;
+};
