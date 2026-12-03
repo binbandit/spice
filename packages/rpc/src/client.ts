@@ -1,5 +1,6 @@
 import { EdgeBridge } from "@/bridge";
 import type { AnyEdge, AnyMethod } from "@/declaration";
+import { registerEdge } from "@/devtools";
 import type { EdgeClient } from "@/edge-types";
 import type { RpcMeasures } from "@/measures";
 import type { ClientTransport } from "@/transport";
@@ -46,5 +47,12 @@ export function bridgeEdge(
         ) => bridge.listen(handlers),
       }
     : {};
+  // A bridge lives as long as the process that made it, so its devtools registration is never released.
+  registerEdge({
+    kind: "rpc-edge",
+    methods: Object.keys(declaration.methods),
+    name: declaration.edge,
+    role: "bridge",
+  });
   return Object.freeze({ ...methods, ...events });
 }

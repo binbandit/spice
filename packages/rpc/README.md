@@ -86,4 +86,4 @@ export const useNotes = (transport: ClientTransport) => {
 
 - `rpcOptional(v)` outputs `T | undefined` and `rpcObject` leaves a missing optional field out of its value, so handler args type optional fields as `field?: T`.
 - A trust `test` that throws denies the call: trust fails closed.
-- Devtools registration of edges (`rpc-edge` targets) is not in phase 1; `measures` covers call timing.
+- Devtools: with a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), `serveEdge` registers an `rpc-edge` target `{ name, role: "serve", methods }` until `dispose`, and `bridgeEdge` one with `role: "bridge"`. rpc reads the hook itself, so it does not depend on `@orni/core`; `measures` covers call timing.

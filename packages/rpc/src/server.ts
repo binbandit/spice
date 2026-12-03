@@ -9,6 +9,7 @@ import {
   EDGE_VALIDATOR_FAILED,
 } from "@/codes";
 import type { AnyEdge, EventMap } from "@/declaration";
+import { registerEdge } from "@/devtools";
 import { EdgeCallFailure } from "@/edge-call-failure";
 import { EdgeTrustPolicyMissingError } from "@/edge-trust-policy-missing-error";
 import type { ArgsOf, EventsOf, ReplyOf } from "@/edge-types";
@@ -228,11 +229,19 @@ export function serveEdge(
     Promise.resolve(probe(payload))
   );
 
+  const releaseDevtools = registerEdge({
+    kind: "rpc-edge",
+    methods: Object.keys(methods),
+    name: edge,
+    role: "serve",
+  });
+
   return Object.freeze({
     dispose: () => {
       for (const channel of [...channels, probeChannel(edge)]) {
         transport.removeHandler(channel);
       }
+      releaseDevtools?.();
     },
     emit: (event: string, payload: unknown) => {
       transport.broadcast(eventChannel(edge, event), payload);
