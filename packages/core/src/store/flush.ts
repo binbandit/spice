@@ -9,9 +9,23 @@ const deferred: (() => void)[] = [];
 
 let batchQueue: (() => void)[] | null = null;
 
-type Outcome<R> =
-  | { readonly ok: true; readonly value: R }
-  | { readonly ok: false; readonly error: unknown };
+const noFailure: unique symbol = Symbol("dune.flush.noFailure");
+
+/** Runs and clears the queue (work may queue more; the iterator picks it up) and returns the first error. */
+const drain = (queue: (() => void)[]): unknown => {
+  let failure: unknown = noFailure;
+  for (const work of queue) {
+    try {
+      work();
+    } catch (error) {
+      if (failure === noFailure) {
+        failure = error;
+      }
+    }
+  }
+  queue.length = 0;
+  return failure;
+};
 
 /** Runs `run` inside the active flush, or opens one (`null` counts as a default commit). The first error wins. */
 export const inFlush = <R>(kind: CommitKind | null, run: () => R): R => {
@@ -23,28 +37,20 @@ export const inFlush = <R>(kind: CommitKind | null, run: () => R): R => {
   }
   flushing = true;
   transitionOnly = kind === "transition";
-  let outcome: Outcome<R>;
+  let value: R;
   try {
-    outcome = { ok: true, value: run() };
+    value = run();
   } catch (error) {
-    outcome = { error, ok: false };
+    drain(deferred);
+    flushing = false;
+    throw error;
   }
-  // Deferred work may defer more (derived chains); the array iterator picks those up.
-  for (const work of deferred) {
-    try {
-      work();
-    } catch (error) {
-      if (outcome.ok) {
-        outcome = { error, ok: false };
-      }
-    }
-  }
-  deferred.length = 0;
+  const failure = drain(deferred);
   flushing = false;
-  if (!outcome.ok) {
-    throw outcome.error;
+  if (failure !== noFailure) {
+    throw failure;
   }
-  return outcome.value;
+  return value;
 };
 
 /** Queues `run` for the end of the active flush; callers must be inside one. */
@@ -65,23 +71,10 @@ export const deferToBatch = (publish: () => void): boolean => {
   return true;
 };
 
-const runAll = (queue: readonly (() => void)[]): Outcome<null> => {
-  let outcome: Outcome<null> = { ok: true, value: null };
-  for (const publish of queue) {
-    try {
-      publish();
-    } catch (error) {
-      if (outcome.ok) {
-        outcome = { error, ok: false };
-      }
-    }
-  }
-  return outcome;
-};
-
 /**
  * Defers every default publish made inside `run` to its end, then publishes each written store once, in one
- * flush. Transition writes keep their own microtask. Nested batches join the outermost one.
+ * flush. Transition writes keep their own microtask. Nested batches join the outermost one. A throwing `run`
+ * still publishes what it wrote, and its error wins over any publish error.
  */
 export const batch = <R>(run: () => R): R => {
   if (batchQueue !== null) {
@@ -89,20 +82,22 @@ export const batch = <R>(run: () => R): R => {
   }
   const queue: (() => void)[] = [];
   batchQueue = queue;
-  let outcome: Outcome<R>;
+  let value: R;
   try {
-    outcome = { ok: true, value: run() };
+    value = run();
   } catch (error) {
-    outcome = { error, ok: false };
-  } finally {
     batchQueue = null;
+    try {
+      inFlush(null, () => drain(queue));
+    } catch {
+      // the callback's error is the one to report
+    }
+    throw error;
   }
-  const published = inFlush(null, () => runAll(queue));
-  if (!outcome.ok) {
-    throw outcome.error;
+  batchQueue = null;
+  const failure = inFlush(null, () => drain(queue));
+  if (failure !== noFailure) {
+    throw failure;
   }
-  if (!published.ok) {
-    throw published.error;
-  }
-  return outcome.value;
+  return value;
 };
