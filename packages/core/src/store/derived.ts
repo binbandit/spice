@@ -5,9 +5,11 @@ import type { Measures } from "@/devtools/measures";
 import { DerivedCycleError } from "@/store/derived-cycle-error";
 import { DerivedWriteError } from "@/store/derived-write-error";
 import { Emitter } from "@/store/emitter";
+import { writeEpoch } from "@/store/epoch";
 import { deferToFlushEnd, flushCommitKind, inFlush } from "@/store/flush";
 import { isHoldable } from "@/store/guards";
 import { Observation } from "@/store/observation";
+import { SourceStore } from "@/store/source-store";
 import type {
   Commit,
   CommitKind,
@@ -84,6 +86,10 @@ class Derived<T> implements DerivedStore<T> {
   #dirty = false;
   // This store's position in `refreshing` while it refreshes, else -1.
   #refreshing = -1;
+  // The write epoch this value was last validated at, and whether every upstream store advances that epoch (a
+  // foreign store's writes do not, so a graph that reaches one must always re-validate).
+  #validatedAt = -1;
+  #closed = false;
   #queued = false;
   #disposed = false;
   #recomputes = 0;
@@ -185,6 +191,14 @@ class Derived<T> implements DerivedStore<T> {
   }
 
   #refresh(): { readonly value: T } {
+    const computed = this.#computed;
+    if (
+      computed !== null &&
+      this.#closed &&
+      this.#validatedAt === writeEpoch()
+    ) {
+      return computed;
+    }
     if (this.#refreshing !== -1) {
       throw new DerivedCycleError([
         ...refreshing.slice(this.#refreshing),
@@ -194,14 +208,29 @@ class Derived<T> implements DerivedStore<T> {
     this.#refreshing = refreshing.length;
     refreshing.push(this.name);
     try {
-      const computed = this.#computed;
-      return computed !== null && !this.#dependenciesMoved()
-        ? computed
-        : this.#recompute(computed);
+      const fresh =
+        computed !== null && !this.#dependenciesMoved()
+          ? computed
+          : this.#recompute(computed);
+      this.#closed = this.#upstreamClosed();
+      this.#validatedAt = writeEpoch();
+      return fresh;
     } finally {
       refreshing.pop();
       this.#refreshing = -1;
     }
+  }
+
+  #upstreamClosed(): boolean {
+    for (const store of this.#dependencies.keys()) {
+      const closed =
+        store instanceof SourceStore ||
+        (store instanceof Derived && store.#closed);
+      if (!closed) {
+        return false;
+      }
+    }
+    return true;
   }
 
   #recompute(previous: { readonly value: T } | null): { readonly value: T } {

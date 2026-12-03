@@ -1,6 +1,7 @@
 import { attachMeasures } from "@/devtools/measures";
 import type { Measures } from "@/devtools/measures";
 import { Emitter } from "@/store/emitter";
+import { recordWrite } from "@/store/epoch";
 import { deferToBatch, inFlush } from "@/store/flush";
 import type { Observation } from "@/store/observation";
 import type { Commit, Store, Unsubscribe, WriteOptions } from "@/store/types";
@@ -52,6 +53,7 @@ export class SourceStore<T> implements Store<T> {
     }
     this.#value = next;
     this.#version += 1;
+    recordWrite();
     if (options?.commit === "transition") {
       this.#transitionPending = true;
       if (!this.#transitionArmed) {

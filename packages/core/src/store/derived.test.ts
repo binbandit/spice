@@ -104,3 +104,54 @@ test("a derived cycle fails with an error naming the cycle instead of overflowin
   holder.a = null;
   expect(a.get()).toBe(2);
 });
+
+test("a write re-validates a push-mode chain in time linear in its depth", () => {
+  const source = createStore(0);
+  let last: ReadableStore<number> = source;
+  for (let level = 0; level < 200; level += 1) {
+    const below = last;
+    last = createDerivedStore({
+      name: `level-${level}`,
+      read: (get) => get(below) + 1,
+    });
+  }
+  last.subscribe(() => {});
+  let versionReads = 0;
+  const { version } = source;
+  Object.assign(source, {
+    version: () => {
+      versionReads += 1;
+      return version();
+    },
+  });
+  source.set(1);
+  expect(last.get()).toBe(201);
+  expect(versionReads).toBeLessThan(10);
+});
+
+test("a graph that reaches a store Dune did not build keeps re-validating", () => {
+  const inner = createStore(1);
+  const foreign: ReadableStore<number> = {
+    get: () => inner.get(),
+    name: "foreign",
+    subscribe: (listener) => inner.subscribe(listener),
+    subscribeCommits: (listener) => inner.subscribeCommits(listener),
+    version: () => inner.version(),
+  };
+  const useForeign = createStore(false);
+  const local = createStore(10);
+  const middle = createDerivedStore({
+    name: "middle",
+    read: (get) => (get(useForeign) ? get(foreign) : get(local)),
+  });
+  const top = createDerivedStore({
+    name: "top",
+    read: (get) => get(middle) * 2,
+  });
+  expect(top.get()).toBe(20);
+  useForeign.set(true);
+  expect(top.get()).toBe(2);
+  // Writes behind the foreign store do not advance the epoch, so only re-validation can see them.
+  Object.assign(foreign, { get: () => 5, version: () => inner.version() + 1 });
+  expect(top.get()).toBe(10);
+});
