@@ -566,10 +566,10 @@ export interface LeaveGuard {
 }
 
 /**
- * What `useAppNavigation()` returns: the actions plus the presented state. Every declared slot is present (a stack
- * slot reads `[]` when empty); slots beyond workspace and overlay depend on the app, so only those two are named.
+ * What `useAppNavigation()` returns: the actions except `rekey` (that one lives on `runtime.actions`), the presented
+ * workspace and overlay, pending flags for every declared slot, and the history flags and cause.
  */
-export type AppNavigation = NavigationActions & {
+export type AppNavigation = Omit<NavigationActions, "rekey"> & {
   readonly workspace: Committed;
   readonly overlay: Committed;
   readonly pending: Readonly<Record<string, boolean>>;

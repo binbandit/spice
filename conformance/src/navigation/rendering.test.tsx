@@ -289,7 +289,7 @@ describe("Root and views", () => {
 });
 
 describe("useAppNavigation", () => {
-  test("returns the actions with every presented slot, pending flags, history flags and cause", async () => {
+  test("returns the actions with the presented workspace and overlay, pending flags, history flags and cause", async () => {
     const chat = defineEntrypoint();
     const side = defineEntrypoint();
     const { app } = appOf(
@@ -316,15 +316,10 @@ describe("useAppNavigation", () => {
     await openInAct(() => app.runtime.actions.open(side.link()));
     const current = seen.at(-1);
     expect(typeof current?.open).toBe("function");
-    expect(typeof current?.rekey).toBe("function");
     expect(current?.workspace).toMatchObject({ entrypointId: "view:chat" });
     expect(current?.overlay).toBeNull();
-    expect(
-      current === undefined ? null : Reflect.get(current, "rhs")
-    ).toMatchObject({ entrypointId: "rhs:side" });
-    expect(current === undefined ? null : Reflect.get(current, "tray")).toEqual(
-      []
-    );
+    // rekey is an action of the runtime, not of the hook's result.
+    expect(typeof app.runtime.actions.rekey).toBe("function");
     expect(current?.pending).toEqual({
       overlay: false,
       rhs: false,
