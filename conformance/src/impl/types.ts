@@ -113,10 +113,16 @@ export type ResourceSnapshot<T> =
     }
   | { readonly status: "empty" }
   | { readonly status: "unavailable"; readonly reason: string };
-export type Settled<T> = Exclude<
-  ResourceSnapshot<T>,
-  { readonly status: "loading" }
->;
+/** A resource snapshot that is not `loading` (spelled out, not `Exclude`d, so separate declarations unify). */
+export type Settled<T> =
+  | { readonly status: "ready"; readonly value: T }
+  | {
+      readonly status: "failed";
+      readonly failure: Failure;
+      readonly previous?: T;
+    }
+  | { readonly status: "empty" }
+  | { readonly status: "unavailable"; readonly reason: string };
 
 export interface Clock {
   readonly now: () => number;
@@ -276,44 +282,31 @@ export interface CoreApi {
 }
 
 // ---- React binding (3.4)
+//
+// The hooks are overload sets whose type parameter is the whole source (or member) type, read back with indexed
+// access. TypeScript relates these structurally, so a separately declared implementation satisfies them; one
+// signature computing the value with its own conditional types would only relate to an identical declaration.
 
-/** What a binding source reads as: a resource reads as its settled snapshot. */
-export type SourceValue<Source> =
-  Source extends StoreDeclaration<string, infer Created>
-    ? SourceValue<Created>
-    : Source extends ResourceLike<infer T>
-      ? Settled<T>
-      : Source extends ReadableStore<infer T>
-        ? T
-        : Source extends { readonly value: ReadableStore<infer T> }
-          ? T
-          : never;
-export type StoreSource =
-  | StoreDeclaration<string, unknown>
-  | ReadableStore<unknown>
-  | ResourceLike<unknown>
-  | { readonly value: ReadableStore<unknown> };
-
-interface FamilyLike {
-  readonly kind: "store-family";
+/** A handle exposing a store as `value`. */
+export interface StoreHandle {
+  readonly value: ReadableStore<unknown>;
 }
-type MemberOf<Family> = Family extends {
-  readonly peek: (key: never) => infer M;
-}
-  ? Exclude<M, null>
-  : never;
-type FamilyMember<Parent> =
-  Parent extends StoreDeclaration<string, infer Created>
-    ? FamilyMember<Created>
-    : Parent extends ReadableStore<infer Family>
-      ? MemberOf<Family>
-      : Parent extends { readonly value: ReadableStore<infer Family> }
-        ? MemberOf<Family>
-        : never;
-export type FamilyParent =
-  | StoreDeclaration<string, unknown>
-  | ReadableStore<FamilyLike>
-  | { readonly value: ReadableStore<FamilyLike> };
+/** A source given directly or through the declaration that creates it (resolved by `StoresProvider`). */
+export type Declared<S> = S | StoreDeclaration<string, S>;
+/** A store holding a family, or a handle exposing one as `value`. */
+export type FamilySource<K, M> =
+  | ReadableStore<StoreFamily<K, M>>
+  | { readonly value: ReadableStore<StoreFamily<K, M>> };
+/** What a store reads as. */
+export type StoreValue<S extends ReadableStore<unknown>> = ReturnType<S["get"]>;
+/** What a handle reads as: its `value` store's value. */
+export type HandleValue<H extends StoreHandle> = ReturnType<H["value"]["get"]>;
+/** What a resource reads as: its settled snapshot. */
+export type SettledOf<R extends ResourceLike<unknown>> = Exclude<
+  ReturnType<R["snapshots"]["get"]>,
+  { readonly status: "loading" }
+>;
+type Equals<T> = (a: T, b: T) => boolean;
 
 export interface ReactApi {
   readonly StoresProvider: (props: {
@@ -323,23 +316,45 @@ export interface ReactApi {
   readonly useStoreHandle: <Created>(
     declaration: StoreDeclaration<string, Created>
   ) => Created;
-  readonly useStoreValue: <
-    Source extends StoreSource,
-    Selected = SourceValue<Source>,
-  >(
-    source: Source,
-    selector?: (value: SourceValue<Source>) => Selected,
-    equals?: (a: Selected, b: Selected) => boolean
-  ) => Selected;
-  readonly useMemberValue: <
-    Parent extends FamilyParent,
-    Selected = SourceValue<FamilyMember<Parent>>,
-  >(
-    parent: Parent,
-    key: unknown,
-    selector?: (value: SourceValue<FamilyMember<Parent>>) => Selected,
-    equals?: (a: Selected, b: Selected) => boolean
-  ) => Selected | null;
+  /** Reads a resource (as its settled snapshot, suspending on the first load), a store, or a handle. */
+  readonly useStoreValue: {
+    <R extends ResourceLike<unknown>, Selected = SettledOf<R>>(
+      source: Declared<R>,
+      selector?: (value: SettledOf<R>) => Selected,
+      equals?: Equals<Selected>
+    ): NoInfer<Selected>;
+    <S extends ReadableStore<unknown>, Selected = StoreValue<S>>(
+      source: Declared<S>,
+      selector?: (value: StoreValue<S>) => Selected,
+      equals?: Equals<Selected>
+    ): NoInfer<Selected>;
+    <H extends StoreHandle, Selected = HandleValue<H>>(
+      source: Declared<H>,
+      selector?: (value: HandleValue<H>) => Selected,
+      equals?: Equals<Selected>
+    ): NoInfer<Selected>;
+  };
+  /** Reads a family member (created during render when absent); `null` while it stays absent. */
+  readonly useMemberValue: {
+    <K, M extends ResourceLike<unknown>, Selected = SettledOf<M>>(
+      parent: Declared<FamilySource<K, M>>,
+      key: K,
+      selector?: (value: SettledOf<M>) => Selected,
+      equals?: Equals<Selected>
+    ): NoInfer<Selected> | null;
+    <K, M extends ReadableStore<unknown>, Selected = StoreValue<M>>(
+      parent: Declared<FamilySource<K, M>>,
+      key: K,
+      selector?: (value: StoreValue<M>) => Selected,
+      equals?: Equals<Selected>
+    ): NoInfer<Selected> | null;
+    <K, M extends StoreHandle, Selected = HandleValue<M>>(
+      parent: Declared<FamilySource<K, M>>,
+      key: K,
+      selector?: (value: HandleValue<M>) => Selected,
+      equals?: Equals<Selected>
+    ): NoInfer<Selected> | null;
+  };
   readonly StoresProviderMissingError: ErrorClass;
   /** A stable function that always calls the latest committed `fn` (not callable during render). */
   readonly useCommittedCallback: <Args extends unknown[], Result>(
@@ -354,6 +369,10 @@ export interface ReactApi {
 }
 
 // ---- RPC edge contract (2.9, 3.6)
+//
+// Type-only information rides on optional string-keyed `"~types"` properties (the Standard Schema convention),
+// never on unique symbols, and is read back with indexed access rather than `infer`, so an implementation that
+// declares the same shapes separately satisfies these types structurally.
 
 export type Envelope<T> =
   | { readonly ok: true; readonly value: T }
@@ -379,38 +398,45 @@ export interface OptionalValidator<T> extends Validator<T> {
   readonly optional: true;
 }
 export type Fields = Readonly<Record<string, Validator<unknown>>>;
-type Simplify<T> = { [K in keyof T]: T[K] };
-export type FieldsValue<F extends Fields> = Simplify<
-  {
-    readonly [
-      K in keyof F as F[K] extends OptionalValidator<unknown> ? never : K
-    ]: StandardSchemaV1.InferOutput<F[K]>;
-  } & {
-    readonly [
-      K in keyof F as F[K] extends OptionalValidator<unknown> ? K : never
-    ]?: StandardSchemaV1.InferOutput<F[K]>;
-  }
->;
+/** The keys of `F` whose validator is optional. */
+export type OptionalKeys<F extends Fields> = {
+  readonly [K in keyof F]: F[K] extends OptionalValidator<unknown> ? K : never;
+}[keyof F];
+/** The object a set of fields validates to: optional validators make optional keys. */
+export type FieldsValue<F extends Fields> = {
+  readonly [
+    K in Exclude<keyof F, OptionalKeys<F>>
+  ]: StandardSchemaV1.InferOutput<F[K]>;
+} & {
+  readonly [K in OptionalKeys<F>]?: StandardSchemaV1.InferOutput<F[K]>;
+};
 export interface ObjectValidator<F extends Fields> extends Validator<
   FieldsValue<F>
 > {
   readonly fields: Readonly<F>;
 }
 
-declare const noArgs: unique symbol;
-/** The argument type of a method declared with `.noArgs`. */
-export type NoArgs = typeof noArgs;
-declare const replyType: unique symbol;
-declare const eventsType: unique symbol;
-export interface MethodDeclaration<Args, Reply> {
+/** What a `.noArgs` handler receives: the empty object the client sent. */
+export type NoArgs = Readonly<Record<string, never>>;
+/** Type-only facts of a method: handler args, the client's parameter list, and the reply. */
+export interface MethodTypes<Args, Call extends unknown[], Reply> {
+  readonly args: Args;
+  readonly call: Call;
+  readonly reply: Reply;
+}
+export interface MethodDeclaration<
+  Args,
+  Reply,
+  Call extends unknown[] = [args: Args],
+> {
   readonly schema: StandardSchemaV1<unknown, Args> | null;
   readonly nullableReply: boolean;
-  /** Phantom: never present at runtime. */
-  readonly [replyType]?: Reply;
+  /** Type-only: never present at runtime. */
+  readonly "~types"?: MethodTypes<Args, Call, Reply>;
 }
-export type AnyMethod = MethodDeclaration<unknown, unknown>;
+export type AnyMethod = MethodDeclaration<unknown, unknown, unknown[]>;
 export interface MethodBuilder<Reply> {
-  readonly noArgs: MethodDeclaration<NoArgs, Reply>;
+  readonly noArgs: MethodDeclaration<NoArgs, Reply, []>;
   readonly args: {
     <const F extends Fields>(
       fields: F
@@ -420,22 +446,21 @@ export interface MethodBuilder<Reply> {
     ): MethodDeclaration<StandardSchemaV1.InferOutput<S>, Reply>;
   };
 }
-/** Phantom event map marker returned by `rpcType<Events>()`. */
-export interface EventTypes<Events> {
-  readonly [eventsType]?: Events;
-}
 export type EventMap = Readonly<Record<string, unknown>>;
+/** Type-only event map carried by `rpcType<Events>()` and by edge declarations. */
+export interface EventTypes<Events extends EventMap> {
+  /** Type-only: never present at runtime. */
+  readonly "~types"?: { readonly events: Events };
+}
 export interface EdgeDeclaration<
   Edge extends string,
   Methods extends Readonly<Record<string, AnyMethod>>,
   Events extends EventMap,
-> {
+> extends EventTypes<Events> {
   readonly kind: "rpc-edge";
   readonly edge: Edge;
   readonly methods: Methods;
   readonly hasEvents: boolean;
-  /** Phantom: never present at runtime. */
-  readonly [eventsType]?: Events;
 }
 export type AnyEdge = EdgeDeclaration<
   string,
@@ -443,29 +468,18 @@ export type AnyEdge = EdgeDeclaration<
   EventMap
 >;
 
-type ArgsOf<M> =
-  M extends MethodDeclaration<infer Args, unknown> ? Args : never;
-type ReplyOf<M> =
-  M extends MethodDeclaration<unknown, infer Reply> ? Reply : never;
-type MethodsOf<E> =
-  E extends EdgeDeclaration<string, infer Methods, EventMap> ? Methods : never;
-type EventsOf<E> =
-  E extends EdgeDeclaration<
-    string,
-    Readonly<Record<string, AnyMethod>>,
-    infer Events
-  >
-    ? Events
-    : never;
-type ClientMethod<M> = [ArgsOf<M>] extends [NoArgs]
-  ? () => Promise<ReplyOf<M>>
-  : (args: ArgsOf<M>) => Promise<ReplyOf<M>>;
+export type ArgsOf<M extends AnyMethod> = NonNullable<M["~types"]>["args"];
+export type CallOf<M extends AnyMethod> = NonNullable<M["~types"]>["call"];
+export type ReplyOf<M extends AnyMethod> = NonNullable<M["~types"]>["reply"];
+export type EventsOf<E extends AnyEdge> = NonNullable<E["~types"]>["events"];
 export type EventHandlers<Events extends EventMap> = {
   readonly [K in keyof Events]?: (payload: Events[K]) => void;
 };
 /** Methods call the edge; edges declared with events also get `subscribe(handlers) => unsubscribe`. */
 export type EdgeClient<E extends AnyEdge> = {
-  readonly [K in keyof MethodsOf<E>]: ClientMethod<MethodsOf<E>[K]>;
+  readonly [K in keyof E["methods"]]: (
+    ...args: CallOf<E["methods"][K]>
+  ) => Promise<ReplyOf<E["methods"][K]>>;
 } & ([keyof EventsOf<E>] extends [never]
   ? unknown
   : {
@@ -502,13 +516,13 @@ export interface ServeOptions<E extends AnyEdge, Sender> {
   readonly transport: ServerTransport<Sender>;
   readonly trust: Readonly<Record<string, TrustPolicy<Sender>>>;
   readonly handlers: {
-    readonly [K in keyof MethodsOf<E>]: {
+    readonly [K in keyof E["methods"]]: {
       readonly trust: string;
       readonly run: (
-        args: ArgsOf<MethodsOf<E>[K]>,
+        args: ArgsOf<E["methods"][K]>,
         sender: Sender,
         context: HandlerContext
-      ) => ReplyOf<MethodsOf<E>[K]> | Promise<ReplyOf<MethodsOf<E>[K]>>;
+      ) => ReplyOf<E["methods"][K]> | Promise<ReplyOf<E["methods"][K]>>;
     };
   };
   readonly report?: (denied: {
