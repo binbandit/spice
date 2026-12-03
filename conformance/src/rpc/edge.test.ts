@@ -373,7 +373,7 @@ describe("probe", () => {
     const failure = await caught(bridgeEdge(notes, wire.client).count());
     expect([failure.code, failure.detail]).toEqual([
       "edge/transport-failed",
-      "No handler registered for 'dune-rpc:notes:m:count'",
+      wire.missDetail("dune-rpc:notes:m:count"),
     ]);
     expect(wire.calls.map((call) => [call.channel, call.payload])).toEqual([
       ["dune-rpc:notes:m:count", {}],
@@ -466,13 +466,15 @@ describe("trust", () => {
 });
 
 describe("events and lifecycle", () => {
-  test("emit reaches subscribed handlers until they unsubscribe", () => {
-    const { client, server } = servedNotes();
+  test("emit reaches subscribed handlers until they unsubscribe", async () => {
+    const { client, server, wire } = servedNotes();
     const pages: unknown[] = [];
     const stop = client.subscribe({ page: (page) => pages.push(page) });
     server.emit("page", { count: 1, sessionId: "s1" });
+    await wire.settle();
     stop();
     server.emit("page", { count: 2, sessionId: "s1" });
+    await wire.settle();
     expect(pages).toEqual([{ count: 1, sessionId: "s1" }]);
   });
 
