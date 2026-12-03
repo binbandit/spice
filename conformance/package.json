@@ -7,6 +7,7 @@
     "@dune/core": "workspace:*",
     "@dune/deep-links": "workspace:*",
     "@dune/react": "workspace:*",
-    "@dune/rpc": "workspace:*"
+    "@dune/rpc": "workspace:*",
+    "@dune/scheduling": "workspace:*"
   }
 }
