@@ -1,0 +1,55 @@
+# Release scripts
+
+```sh
+bun run build            # every package -> .release/packages/<folder> (ESM + bundled .d.ts + publish manifest)
+bun run release:verify   # pack each one, lint it, and prove a consumer can install, type-check and import it
+bun run release:check    # both
+```
+
+`.release/` is gitignored. Packages are never built or packed in place: their `exports` keep pointing at `./src/*.ts`, so Bun, Vite and `tsc -b` keep running sources with no build step, and `tsc -b`'s declaration output in `packages/*/dist` never meets the published files.
+
+## Build (`build.ts`)
+
+[tsdown](https://tsdown.dev) builds each package (Rolldown for JS, `rolldown-plugin-dts` for declarations):
+
+- **ESM only**, `platform: "neutral"`, not minified, no source maps (the sources are not published).
+- **`@/` aliases resolved** through the package's own `tsconfig.json`; **every other import stays external** (npm packages, `node:` builtins, `bun`). A library ships imports of its dependencies, never copies.
+- **Declarations bundled** per entry, with shared chunks. TypeScript 7.0 has no declaration-emit API, so the plugin runs the `tsgo` CLI and prints a deprecation warning; upgrading to TypeScript 7.1 switches it to the API and the warning goes away.
+
+Why tsdown: it is the maintained successor of tsup on the same Rolldown stack the repo's Vite 8 uses, it is the only bundler here that resolves path aliases in both JS and declarations, and it supports TypeScript 7. `tsc` alone leaves `@/` in its output and cannot bundle declarations; `bun build` emits no declarations; tsup is in maintenance.
+
+What a package builds and publishes comes from its `package.json` by convention (`workspace.ts`), so there is no per-package release config:
+
+| In the repo | Published |
+| --- | --- |
+| `exports` target `./src/<path>.ts(x)` | `{ "types": "./dist/<path>.d.ts", "default": "./dist/<path>.js" }` |
+| `exports` target under `./src/testing/` | left out (test helpers that import `bun:test`) |
+| any other `exports` target (`./fixtures/*`) | kept, and its folder shipped |
+| `bin` target in `src` | `./dist/<path>.js` (shebang kept, executable) |
+| `workspace:*` / `workspace:^` | the sibling's exact version / `^version` (packages release in lockstep) |
+| `files` | `files` if set, else `dist` plus the data folders |
+| `scripts`, `devDependencies` | dropped |
+| `publishConfig.exports` / `.bin` | used instead of the derived ones, when a package states them |
+
+The package's `README.md` and `LICENSE` (or the repository's) are copied next to the build.
+
+## Verify (`verify.ts`)
+
+For each built package:
+
+1. **Imports**: every bare import in `dist` (JS and declarations) is declared in `dependencies`, `peerDependencies` or `optionalDependencies` (`node:*` and `bun` are allowed), and no JS refers to a relative `.ts` path (sources are not published).
+2. **publint** (strict) on the staged package.
+3. **`bun pm pack`** into `.release/tarballs`, then **arethetypeswrong** on the tarball with the ESM-only profile (CommonJS resolutions ignored).
+
+Then one consumer in `.release/consumer` installs every tarball (inter-package dependencies overridden to the tarballs, peers and their `@types` from the root's ranges), and:
+
+4. **type-checks** a file importing every entry, twice (`module: nodenext` and `bundler`), with `skipLibCheck: false`, so the published declarations themselves are checked;
+5. **imports every entry at runtime** under Node; an entry that needs Bun (it imports `bun`) is retried under Bun and noted.
+
+Any problem exits 1 with the package and the reason.
+
+## CI
+
+`.github/workflows/ci.yml` runs on Ubuntu and macOS: `bun install --frozen-lockfile`, `bunx tsc -b`, `bunx ultracite check`, `bun run test:ours`, `bun run test:transports`, `bun test packages`, and `bun run release:check` (Ubuntu only; packing does not depend on the OS). A Rust job runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test` in `crates/` (Linux installs Tauri's WebKitGTK libraries first).
+
+`bun run test:oracle` is not in CI: it runs the conformance suite against the original implementation, which `conformance/` loads from a locally installed copy of the app it was extracted from. CI machines do not have it.

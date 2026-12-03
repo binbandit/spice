@@ -17,6 +17,9 @@
       "path": "packages/deep-links"
     },
     {
+      "path": "packages/navigation"
+    },
+    {
       "path": "packages/devtools"
     },
     {
@@ -33,6 +36,9 @@
     },
     {
       "path": "conformance"
+    },
+    {
+      "path": "scripts"
     }
   ]
 }
