@@ -1,0 +1,230 @@
+{
+  "about": "Call frames and the reply frames a server must answer them with. The served edge is `notes`, defined identically in each test runner: count (no args, open) -> 3; find {id} (nullable, trust 'trusted') -> null for \"missing\" else \"note <id>\"; rows {sessionId, start, held?} (open) -> [\"<sessionId>@<start>\"], throws \"rows exploded\" for \"boom\", fails notes/locked for \"typed\". Senders are \"trusted\" or \"untrusted\". Cases with `failure` compare the code and a detail prefix, because validation wording differs by language.",
+  "exchanges": [
+    {
+      "name": "a no-args call replies an ok envelope",
+      "call": { "k": "call", "id": 1, "ch": "dune-rpc:notes:m:count", "p": {} },
+      "reply": {
+        "k": "reply",
+        "id": 1,
+        "ok": true,
+        "v": { "ok": true, "value": 3 }
+      }
+    },
+    {
+      "name": "undeclared fields are dropped before the handler runs",
+      "call": {
+        "k": "call",
+        "id": 2,
+        "ch": "dune-rpc:notes:m:rows",
+        "p": { "sessionId": "s1", "start": 2, "extra": true }
+      },
+      "reply": {
+        "k": "reply",
+        "id": 2,
+        "ok": true,
+        "v": { "ok": true, "value": ["s1@2"] }
+      }
+    },
+    {
+      "name": "a nullable method replies null",
+      "call": {
+        "k": "call",
+        "id": 3,
+        "ch": "dune-rpc:notes:m:find",
+        "p": { "id": "missing" }
+      },
+      "reply": {
+        "k": "reply",
+        "id": 3,
+        "ok": true,
+        "v": { "ok": true, "value": null }
+      }
+    },
+    {
+      "name": "a trusted sender passes a require policy",
+      "call": {
+        "k": "call",
+        "id": 4,
+        "ch": "dune-rpc:notes:m:find",
+        "p": { "id": "a" }
+      },
+      "reply": {
+        "k": "reply",
+        "id": 4,
+        "ok": true,
+        "v": { "ok": true, "value": "note a" }
+      }
+    },
+    {
+      "name": "an untrusted sender gets the denial, before argument validation",
+      "sender": "untrusted",
+      "call": { "k": "call", "id": 5, "ch": "dune-rpc:notes:m:find", "p": 42 },
+      "reply": {
+        "k": "reply",
+        "id": 5,
+        "ok": true,
+        "v": {
+          "ok": false,
+          "failure": {
+            "code": "edge/untrusted-sender",
+            "detail": "only trusted windows may read notes"
+          }
+        }
+      }
+    },
+    {
+      "name": "a throwing handler fails as edge/handler-failed with its message",
+      "call": {
+        "k": "call",
+        "id": 6,
+        "ch": "dune-rpc:notes:m:rows",
+        "p": { "sessionId": "boom", "start": 0 }
+      },
+      "reply": {
+        "k": "reply",
+        "id": 6,
+        "ok": true,
+        "v": {
+          "ok": false,
+          "failure": {
+            "code": "edge/handler-failed",
+            "detail": "rows exploded"
+          }
+        }
+      }
+    },
+    {
+      "name": "a handler's own failure keeps its code and detail",
+      "call": {
+        "k": "call",
+        "id": 7,
+        "ch": "dune-rpc:notes:m:rows",
+        "p": { "sessionId": "typed", "start": 0 }
+      },
+      "reply": {
+        "k": "reply",
+        "id": 7,
+        "ok": true,
+        "v": {
+          "ok": false,
+          "failure": {
+            "code": "notes/locked",
+            "detail": "the session is locked"
+          }
+        }
+      }
+    },
+    {
+      "name": "a wrongly typed field fails as edge/invalid-args naming the method and path",
+      "call": {
+        "k": "call",
+        "id": 8,
+        "ch": "dune-rpc:notes:m:rows",
+        "p": { "sessionId": 1, "start": 0 }
+      },
+      "failure": {
+        "code": "edge/invalid-args",
+        "detailPrefix": "rows: args.sessionId: "
+      }
+    },
+    {
+      "name": "a no-args method still needs an object",
+      "call": {
+        "k": "call",
+        "id": 9,
+        "ch": "dune-rpc:notes:m:count",
+        "p": "x"
+      },
+      "failure": {
+        "code": "edge/invalid-args",
+        "detailPrefix": "count: args: "
+      }
+    },
+    {
+      "name": "a missing payload is invalid args, not a crash",
+      "call": { "k": "call", "id": 10, "ch": "dune-rpc:notes:m:count" },
+      "failure": {
+        "code": "edge/invalid-args",
+        "detailPrefix": "count: args: "
+      }
+    },
+    {
+      "name": "the probe answers true for a served method",
+      "call": {
+        "k": "call",
+        "id": 11,
+        "ch": "dune-rpc:notes:probe",
+        "p": "rows"
+      },
+      "reply": {
+        "k": "reply",
+        "id": 11,
+        "ok": true,
+        "v": { "ok": true, "value": true }
+      }
+    },
+    {
+      "name": "the probe answers edge/unknown-method for a method the edge does not serve",
+      "call": {
+        "k": "call",
+        "id": 12,
+        "ch": "dune-rpc:notes:probe",
+        "p": "nope"
+      },
+      "reply": {
+        "k": "reply",
+        "id": 12,
+        "ok": true,
+        "v": {
+          "ok": false,
+          "failure": {
+            "code": "edge/unknown-method",
+            "detail": "nope: the notes edge does not serve this method."
+          }
+        }
+      }
+    },
+    {
+      "name": "the probe rejects a payload that is not a method name",
+      "call": { "k": "call", "id": 13, "ch": "dune-rpc:notes:probe", "p": 1 },
+      "reply": {
+        "k": "reply",
+        "id": 13,
+        "ok": true,
+        "v": {
+          "ok": false,
+          "failure": {
+            "code": "edge/invalid-args",
+            "detail": "probe: the payload must be a method name."
+          }
+        }
+      }
+    },
+    {
+      "name": "an unserved method channel is a transport miss",
+      "call": { "k": "call", "id": 14, "ch": "dune-rpc:notes:m:nope", "p": {} },
+      "reply": {
+        "k": "reply",
+        "id": 14,
+        "ok": false,
+        "v": "no handler for dune-rpc:notes:m:nope"
+      }
+    },
+    {
+      "name": "an unserved edge's probe is a transport miss",
+      "call": {
+        "k": "call",
+        "id": 15,
+        "ch": "dune-rpc:ghost:probe",
+        "p": "ping"
+      },
+      "reply": {
+        "k": "reply",
+        "id": 15,
+        "ok": false,
+        "v": "no handler for dune-rpc:ghost:probe"
+      }
+    }
+  ]
+}

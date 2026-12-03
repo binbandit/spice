@@ -1,0 +1,35 @@
+# @dune/transport-frames
+
+The frame protocol under Dune's message-based transports, and the client and server engines that speak it over any ordered link. `@dune/transport-message-port` and `@dune/transport-tauri` are thin adapters on top; the Rust server (`crates/dune-edge`) speaks the same frames.
+
+```ts
+{
+  k: ("call", id, ch, p);
+} // ch = dune-rpc:<edge>:m:<method> | dune-rpc:<edge>:probe
+{
+  k: ("reply", id, ok, v);
+} // ok: true -> v is the envelope; ok: false -> v is an error string (nobody serves ch)
+{
+  k: ("event", ch, p);
+} // ch = dune-rpc:<edge>:e:<event>
+```
+
+- **Frames are molten's.** A reply with `ok: false` is a transport-level miss (`no handler for <ch>`), so the client rejects and `@dune/rpc` asks the probe channel whether the method is unknown or the transport is broken. A served call always replies `ok: true` with its envelope, success or failure.
+- **A message is a frame or a batch.** With `batching: "microtask"` (the default) frames produced in one task travel as one array, in order; `"none"` sends one frame per message, which is molten's wire.
+- **Order is the contract.** Links must keep send order in each direction. That is what makes snapshot-then-push safe: a `watch` reply lands before the pushes that follow it.
+- **Robust by default.** Malformed frames are dropped. A batch that cannot be sent (one payload that does not clone) is retried frame by frame, so only the bad call fails. A reply that cannot cross still settles its call. A throwing event listener is reported with `reportError` and does not stop the others.
+
+## API
+
+| Export | What it does |
+| --- | --- |
+| `createFrameClient(link, { batching? })` | A `ClientTransport` plus `failPending(reason)` and `close(reason?)`. |
+| `createFrameServer({ batching? })` | `{ transport, connect(link, sender) }`: one `ServerTransport` for `serveEdge`, any number of links, each its own sender; broadcasts reach every link. |
+| `FrameLink` | `{ send(message), listen(receive) }`: what a transport adapter provides. `send` may throw or reject to fail what it carried. |
+| `parseFrame`, `framesOf`, `messageOf`, `missDetail` | The codec. |
+| `@dune/transport-frames/testing` | `loopback()` (an async, structured-cloning link pair), `throughJson`, `conformanceWire` and `runConformanceOver` (run `conformance/src/rpc` over a real transport). |
+| `@dune/transport-frames/fixtures/*.json` | Golden frames and served exchanges, tested here and in `crates/dune-edge`. |
+
+## Golden fixtures
+
+`fixtures/frames.json` lists frames that must read, frames that must be dropped, and batches. `fixtures/exchanges.json` lists call frames and the reply frames a server must answer with, for a small `notes` edge defined the same way in both test runners. Both the TypeScript server here and the Rust `EdgeServer` pass them; only `edge/invalid-args` wording differs by language (serde vs Standard Schema), so those cases compare the code and the `<method>: args<path>: ` prefix.
