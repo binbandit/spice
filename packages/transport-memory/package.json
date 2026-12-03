@@ -1,0 +1,36 @@
+{
+  "name": "@usespice/transport-memory",
+  "version": "0.0.0",
+  "private": true,
+  "description": "In-memory transport for @usespice/rpc edges: tests and single-context apps.",
+  "keywords": [
+    "memory",
+    "rpc",
+    "spice",
+    "testing",
+    "transport"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/transport-memory/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/transport-memory"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test:conformance": "cd ../.. && bun test --preload ./packages/transport-memory/src/testing/conformance.ts conformance/src/rpc"
+  },
+  "dependencies": {
+    "@usespice/rpc": "workspace:*"
+  },
+  "devDependencies": {
+    "@usespice/transport-frames": "workspace:*"
+  }
+}

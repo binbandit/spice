@@ -1,0 +1,36 @@
+{
+  "name": "@usespice/transport-message-port",
+  "version": "0.0.0",
+  "private": true,
+  "description": "MessagePort transport for @usespice/rpc edges: web workers, iframes, worker_threads and Electron ports.",
+  "keywords": [
+    "electron",
+    "messageport",
+    "rpc",
+    "spice",
+    "transport",
+    "web-worker"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/transport-message-port/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/transport-message-port"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "bench": "bun ./bench/batching.ts",
+    "test:conformance": "cd ../.. && bun test --preload ./packages/transport-message-port/src/testing/conformance.ts conformance/src/rpc"
+  },
+  "dependencies": {
+    "@usespice/rpc": "workspace:*",
+    "@usespice/transport-frames": "workspace:*"
+  }
+}

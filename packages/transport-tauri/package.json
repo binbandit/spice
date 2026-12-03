@@ -1,0 +1,41 @@
+{
+  "name": "@usespice/transport-tauri",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Tauri 2 webview transport for @usespice/rpc edges served by a Rust core.",
+  "keywords": [
+    "ipc",
+    "rpc",
+    "rust",
+    "spice",
+    "tauri",
+    "transport"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/transport-tauri/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/transport-tauri"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "test:conformance": "cd ../.. && bun test --preload ./packages/transport-tauri/src/testing/conformance.ts conformance/src/rpc"
+  },
+  "dependencies": {
+    "@usespice/rpc": "workspace:*",
+    "@usespice/transport-frames": "workspace:*"
+  },
+  "devDependencies": {
+    "@tauri-apps/api": "^2.13.0"
+  },
+  "peerDependencies": {
+    "@tauri-apps/api": "^2.0.0"
+  }
+}
