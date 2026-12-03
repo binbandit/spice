@@ -23,6 +23,7 @@ File-based navigation for React apps built on `@orni/core`. Entrypoints are fold
 | `encodeHistory` / `decodeHistory`, `encodeTileSet` / `parseTileSet`, `listTilePanes`, `focusedTileTab` | Versioned JSON (`HISTORY_CODEC_VERSION`, `TILESET_CODEC_VERSION` = 1). |
 | `Orni.Root`, `Orni.Workspace`, `Orni.Overlay`, `Orni.Slot`, `Orni.Tile` | Rendering: slots as `<Activity>` layers (retained recents hidden), tiles kept alive per `keep`. |
 | `Link`, `useAppNavigation`, `useNavigationActions`, `useNavigationRuntime`, `useLeaveGuard`, `useMountedTiles`, `usePaneTransition`, `PaneTransition`, `EntrypointBoundary` | React surface. |
+| `loadTranscriptCard(card)`, `useTranscriptCard(card)` | A discovered transcript card's view component (`TranscriptCardProps`: `{ entry }`), as a promise or suspending. |
 | `orni({ root? })` from `@orni/navigation/vite` | Vite plugin: `import { modules } from "virtual:orni/catalog"`. |
 
 ### Actions
@@ -147,8 +148,9 @@ With a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), every runtime regis
 - **Keep-alive counts presence.** A tile is mounted (present) and either active or not. It is kept only after being shown, and a release settles a microtask later, so React re-running an effect for an `active` flip reads as hidden, not gone.
 - **Boot restore keeps the restored entry and what follows it.** When saved history does not fit the 50-entry limit, the window starts at the saved current entry, moving back only as far as the end of the saved entries requires.
 
+- **Per-key rows are keyed by follow keys.** A `rows: "per-key"` route on a following slot keeps one row per key of the slot it follows; tab opens land in the current key's row, `rekey` moves (or merges) the row before it moves follow memory, and an emptied row keeps one empty pane. See `docs/navigation.md`.
+
 ## Not implemented yet
 
-- Per-key tile rows (`tileset.rows: "per-key"`) are validated but act like ordinary rows, so `rekey` moves follow memory only.
 - Render budgets and tracing (`Profiler` around views, the `tracing` option).
 - App-id stamping in the Vite plugin.

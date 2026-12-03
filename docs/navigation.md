@@ -321,3 +321,51 @@ export const disconnect = connectBrowserHistory(app.runtime, {
 A screen with `tileset: true` can open as a tab. A **tileset route** (`tileset: "route"` or `{ role: "route", ... }`, with a `tilesetId` param) is the screen that hosts panes of tabs. `open(link, { pane: "new" | "focused" | paneId, disposition: "side" })` places tabs; the tile actions (`split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `reopenClosedTab`, `createTileset`, ...) edit layouts, and `<Orni.Tile link active>` renders one tab with keep-alive. Layouts persist through `navigation.tilesets` with `encodeTileSet`/`parseTileSet`, which, like history, never throw.
 
 Route options: `close` (`"neighbour"`, `"recent"`, `"row-recent"`: which tab activates after a close), `history` (`"location"`, `"tab"`, `{ tab: "shown" }`: whether tab focus creates history entries), `minPanes`, `maxRows`, `rows: "per-key"`, `reopen: { max }`, `reveal: "existing"`, `join`.
+
+### Per-key rows
+
+A route with `rows: "per-key"` gives a following slot one tileset per key of the slot it follows, for example a side panel with its own tabs per chat:
+
+```ts
+// features/panel/rhs/entrypoint.ts: the rhs slot follows the workspace
+export default defineEntrypoint<{ readonly tilesetId?: string }>({
+  params: { "~standard": type({ "tilesetId?": "string" })["~standard"] },
+  tileset: { role: "route", rows: "per-key" },
+});
+```
+
+- Opening a tab of that route (`open(page.link({ url }))`) puts it in the row of the key the slot follows right now (or of `{ key }`), creating the row on first use, and shows that row in the slot.
+- Opening the route itself without a `tilesetId` shows the current key's row, creating an empty one.
+- When the followed slot moves to another key, the following slot shows that key's row, or nothing.
+- `rekey(slot, { from, to })` moves a row to its new key (a draft chat that became real keeps its panel). When `to` already has a row, `from`'s tabs join it and `from`'s row closes.
+- A per-key row never closes by losing its tabs: it keeps one empty pane. `createTileset` does not make per-key rows; their keys do.
+- The slot must follow another (`declareSurfaces({ rhs: "single" }, { follow: { rhs: "workspace" } })`), and a slot holds at most one per-key route.
+
+## Transcript cards
+
+A card renders one kind of transcript entry. `<feature>/cards/<entryKind>/<entryType>/card.ts` default-exports `defineTranscriptCard({ placeholderHeight, frame? })`, and its `view.tsx` default-exports a component of `TranscriptCardProps` (`{ entry }`). Discovery lists cards as `catalog.transcriptCards` and `catalog.transcriptCardsByProtocolKey["<entryKind>:<entryType>"]`. `transcriptCardSchema` makes discovery refuse cards for entry kinds or types the transcript does not have.
+
+```tsx
+const TranscriptRow = ({
+  entry,
+}: {
+  readonly entry: { readonly kind: string; readonly type: string };
+}) => {
+  const card =
+    app.catalog.transcriptCardsByProtocolKey[`${entry.kind}:${entry.type}`];
+  return card === undefined ? null : <Card card={card} entry={entry} />;
+};
+
+const Card = ({
+  card,
+  entry,
+}: {
+  readonly card: TranscriptCardEntry;
+  readonly entry: unknown;
+}) => {
+  const View = useTranscriptCard(card); // suspends until the view's chunk has loaded
+  return <View entry={entry} />;
+};
+```
+
+`loadTranscriptCard(card)` gives the same component as a promise (preloading, or outside React). The entry is the app's data, so a card checks the shape it expects.
