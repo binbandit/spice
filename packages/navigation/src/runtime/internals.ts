@@ -1,5 +1,6 @@
 import type { Clock } from "@orni/core";
 
+import type { Link } from "@/links/link";
 import type { ReportEntrypointError } from "@/runtime/errors";
 import type { LeaveGuards } from "@/runtime/guards";
 import type { LoaderCache } from "@/runtime/loaders";
@@ -12,6 +13,12 @@ export interface Presenter {
   readonly detach: () => void;
 }
 
+/** How links map to URLs, when the app has connected browser history. */
+export interface UrlMapping {
+  readonly toUrl: (link: Link) => string | null;
+  readonly fromUrl: (href: string) => Link | null;
+}
+
 /** What the React layer needs from a runtime beyond its public surface. */
 export interface RuntimeInternals {
   readonly loaders: LoaderCache;
@@ -20,6 +27,8 @@ export interface RuntimeInternals {
   readonly report: ReportEntrypointError;
   readonly clock: Clock;
   readonly attachPresenter: () => Presenter;
+  /** Set while browser history is connected; `<Link>` falls back to it for hrefs. */
+  readonly urls: { current: UrlMapping | null };
 }
 
 const internals = new WeakMap<object, RuntimeInternals>();

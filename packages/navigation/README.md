@@ -85,6 +85,29 @@ navigation.panel; // readonly Link[], for declareSurfaces({ panel: "stack" })
 
 Without a registration, `useAppNavigation()` still types `workspace` and `overlay` as `Link | null`. Slot options are typed too: `declareSurfaces({ panel: "stack" }, { retain: { panle: 1 } })` does not compile.
 
+## Browser history
+
+Desktop shells navigate without URLs; a web app wants real ones. `connectBrowserHistory` from `@orni/navigation/browser` mirrors the runtime to `window.history`. It is opt-in, and nothing of it runs or loads unless you call it.
+
+```ts
+import { connectBrowserHistory } from "@orni/navigation/browser";
+
+const disconnect = connectBrowserHistory(app.runtime, {
+  toUrl: (link) => (chat.is(link) ? `/chat/${link.params.id}` : null),
+  fromUrl: (url) => {
+    const id = /^\/chat\/(?<id>[\w-]+)$/u.exec(url)?.groups?.id;
+    return id === undefined ? null : chat.link({ id });
+  },
+});
+```
+
+- **URLs follow the runtime's own history.** A new history entry pushes a URL and a rewritten one (`replace`) replaces it. A move to an entry the browser holds (`actions.back()`, `goTo`) makes the browser go there too. Each browser entry records the runtime entry it stands for.
+- **The browser drives the runtime.** Back and forward (`popstate`) restore the matching runtime entry, leave guards included; when a guard vetoes, the browser returns to where it was. A browser entry the runtime no longer has opens its URL through `fromUrl`.
+- **Boot opens the current URL** in place of the first entry, when `fromUrl` maps it.
+- **`<Link>` renders `toUrl` hrefs**, unless the app's own link policy maps URLs, so a modified click opens the real URL in a new tab.
+- The URL names one slot's link (`slot`, default `workspace`), and the empty slot is `home` (default `/`). URLs are app-relative: `pathname + search + hash`.
+- With browser history, leave `navigation.history` persistence off: the browser keeps the history.
+
 ## Vite plugin
 
 `orni()` from `@orni/navigation/vite` serves one virtual module, `virtual:orni/catalog` (also exported as `CATALOG_MODULE`). Its only export, `modules`, holds the records `createOrniApp` and `buildCatalogFromModules` take: every `entrypoint.ts`, `card.ts`, `loading.tsx` and `error.tsx` under `root` as eager modules, and every `view.tsx` and `layout.tsx` as lazy ones, so views are code-split per entrypoint.

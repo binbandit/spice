@@ -153,10 +153,13 @@ export const Link = ({
   to,
   ...anchor
 }: LinkProps) => {
-  const { app } = useRoot("<Link>");
+  const { app, internals } = useRoot("<Link>");
   const { presented } = useFrame("<Link>");
   const { actions } = app.runtime;
-  const policy = app.links;
+  // Connected browser history maps URLs when the app's own link policy does not.
+  const urls = internals.urls.current;
+  const policy: LinkPolicy | undefined =
+    urls === null ? app.links : { ...urls, ...app.links };
   const resolved = resolveTarget(policy, to, href);
   const { target } = resolved;
   const intent = useIntent(actions, target, prepare);

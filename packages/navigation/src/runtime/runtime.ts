@@ -481,6 +481,7 @@ export function createNavigationRuntime<Facts, Deps>(
     clock,
     guards,
     keep: tiles.keep,
+    urls: { current: null },
     loaders,
     report,
   });
