@@ -50,4 +50,35 @@ export type {
   HistoryMode,
   Redirect,
 } from "@/links/outcomes";
+export type { Committed } from "@/state/committed";
+export type { PresentedState } from "@/state/presented";
+export { StackSlotError } from "@/state/stack-slot-error";
+export type {
+  DispatchKind,
+  NavigationEvent,
+  NavigationStore,
+} from "@/state/store";
+export type {
+  CanonicalState,
+  FollowRows,
+  History,
+  HistoryEntry,
+  HistoryRecord,
+  NavCause,
+  NavigationCommand,
+  PendingOpen,
+  SlotState,
+  TileFocus,
+  TilesFocus,
+} from "@/state/types";
+export {
+  decodeHistory,
+  encodeHistory,
+  HISTORY_CODEC_VERSION,
+} from "@/state/history-codec";
+export type {
+  DecodedHistory,
+  EncodedHistory,
+  HistoryDrop,
+} from "@/state/history-codec";
 export type { Link } from "@/links/link";
