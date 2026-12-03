@@ -1,0 +1,32 @@
+{
+  "name": "@usespice/transport-frames",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Shared frame protocol, codec and engines for message-based Spice RPC transports.",
+  "keywords": [
+    "ipc",
+    "protocol",
+    "rpc",
+    "spice",
+    "transport"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/transport-frames/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/transport-frames"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./fixtures/*": "./fixtures/*"
+  },
+  "dependencies": {
+    "@usespice/rpc": "workspace:*"
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "valid": [
+    {
+      "name": "call",
+      "json": {
+        "k": "call",
+        "id": 1,
+        "ch": "spice-rpc:notes:m:rows",
+        "p": { "sessionId": "s1", "start": 0 }
+      }
+    },
+    {
+      "name": "call whose undefined payload a JSON link dropped",
+      "json": { "k": "call", "id": 2, "ch": "spice-rpc:notes:m:count" },
+      "payload": "absent"
+    },
+    {
+      "name": "call with the largest safe id",
+      "json": {
+        "k": "call",
+        "id": 9007199254740991,
+        "ch": "spice-rpc:notes:probe",
+        "p": "rows"
+      }
+    },
+    {
+      "name": "reply carrying an ok envelope",
+      "json": {
+        "k": "reply",
+        "id": 1,
+        "ok": true,
+        "v": { "ok": true, "value": ["s1@0"] }
+      }
+    },
+    {
+      "name": "reply carrying a failed envelope",
+      "json": {
+        "k": "reply",
+        "id": 4,
+        "ok": true,
+        "v": {
+          "ok": false,
+          "failure": {
+            "code": "edge/invalid-args",
+            "detail": "rows: args.start: must be number, got string"
+          }
+        }
+      }
+    },
+    {
+      "name": "transport miss",
+      "json": {
+        "k": "reply",
+        "id": 3,
+        "ok": false,
+        "v": "no handler for spice-rpc:notes:m:nope"
+      }
+    },
+    {
+      "name": "event",
+      "json": {
+        "k": "event",
+        "ch": "spice-rpc:notes:e:page",
+        "p": { "count": 1, "sessionId": "s1" }
+      }
+    },
+    {
+      "name": "event with a null payload and text that JSON must escape",
+      "json": {
+        "k": "event",
+        "ch": "spice-rpc:notes:e:title",
+        "p": { "title": "naïve ☃   \"quoted\"", "none": null }
+      }
+    },
+    {
+      "name": "unknown fields are ignored",
+      "json": {
+        "k": "event",
+        "ch": "spice-rpc:notes:e:page",
+        "p": 1,
+        "extra": true
+      },
+      "canonical": { "k": "event", "ch": "spice-rpc:notes:e:page", "p": 1 }
+    }
+  ],
+  "invalid": [
+    { "name": "unknown kind", "json": { "k": "ping", "id": 1 } },
+    { "name": "no kind", "json": { "id": 1, "ch": "x", "p": null } },
+    {
+      "name": "string id",
+      "json": { "k": "call", "id": "1", "ch": "x", "p": null }
+    },
+    {
+      "name": "fractional id",
+      "json": { "k": "call", "id": 1.5, "ch": "x", "p": null }
+    },
+    {
+      "name": "negative id",
+      "json": { "k": "reply", "id": -1, "ok": true, "v": null }
+    },
+    {
+      "name": "call without a channel",
+      "json": { "k": "call", "id": 1, "p": null }
+    },
+    {
+      "name": "reply without ok",
+      "json": { "k": "reply", "id": 1, "v": null }
+    },
+    {
+      "name": "reply with a string ok",
+      "json": { "k": "reply", "id": 1, "ok": "true", "v": null }
+    },
+    { "name": "event without a channel", "json": { "k": "event", "p": 1 } },
+    { "name": "a string", "json": "call" },
+    { "name": "null", "json": null }
+  ],
+  "batches": [
+    {
+      "name": "batch in send order",
+      "json": [
+        { "k": "reply", "id": 1, "ok": true, "v": { "ok": true, "value": 3 } },
+        {
+          "k": "event",
+          "ch": "spice-rpc:notes:e:page",
+          "p": { "count": 2, "sessionId": "s1" }
+        }
+      ],
+      "frames": 2
+    },
+    {
+      "name": "a malformed entry is dropped, the rest kept",
+      "json": [
+        { "k": "call", "id": 1, "ch": "spice-rpc:notes:m:count", "p": {} },
+        { "k": "bogus" },
+        { "k": "call", "id": 2, "ch": "spice-rpc:notes:m:count", "p": {} }
+      ],
+      "frames": 2
+    },
+    { "name": "empty batch", "json": [], "frames": 0 }
+  ]
+}
