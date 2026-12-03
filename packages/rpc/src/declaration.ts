@@ -4,9 +4,14 @@ import { RpcMethodDeclarationError } from "@/rpc-method-declaration-error";
 import { isRpcValidator, rpcObject } from "@/schema";
 import type { Fields, FieldsValue } from "@/schema";
 
-declare const noArgs: unique symbol;
-/** The argument type of a method declared with `.noArgs`: clients call it with nothing and send `{}`. */
-export type NoArgs = typeof noArgs;
+declare const noArgsBrand: unique symbol;
+/**
+ * The argument type of a method declared with `.noArgs`: clients call it with nothing and send `{}`. A branded
+ * interface rather than a bare `unique symbol`, so declaration files that export an edge can always name it.
+ */
+export interface NoArgs {
+  readonly [noArgsBrand]: true;
+}
 
 declare const replyType: unique symbol;
 declare const eventsType: unique symbol;
