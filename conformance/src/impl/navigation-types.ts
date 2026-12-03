@@ -527,7 +527,10 @@ export interface DuneAppOptions<Facts, Deps> {
   readonly clock?: Clock;
 }
 export interface DuneApp {
+  readonly catalog: Catalog;
   readonly runtime: NavigationRuntime;
+  readonly stores?: StoreRegistry;
+  readonly links?: LinkPolicy;
 }
 export interface SlotTransition {
   readonly enter?: string;

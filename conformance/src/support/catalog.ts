@@ -35,12 +35,16 @@ export const entrypointModules = (
     readonly layout?: ComponentType<never>;
     readonly loading?: ComponentType;
     readonly error?: ComponentType<never>;
+    /** Loads `view.tsx` instead of resolving `view` at once, to hold or fail the chunk load. */
+    readonly loadView?: () => Promise<unknown>;
   } = {}
 ): CatalogModule[] => {
   const modules: CatalogModule[] = [
     { module: { default: declaration }, path: `${folder}/entrypoint.ts` },
     {
-      module: () => Promise.resolve({ default: components.view ?? EmptyView }),
+      module:
+        components.loadView ??
+        (() => Promise.resolve({ default: components.view ?? EmptyView })),
       path: `${folder}/view.tsx`,
     },
   ];
