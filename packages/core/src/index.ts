@@ -21,6 +21,11 @@ export {
 } from "@/registry/declare";
 export { StoreGraphError } from "@/registry/store-graph-error";
 export type {
+  Dependency,
+  DepsOf,
+  PortsOf,
+  RegisteredPorts,
+  Register,
   StoreContext,
   StoreDeclaration,
   StoreRegistry,

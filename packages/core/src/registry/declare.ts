@@ -10,6 +10,8 @@ import {
 import { Registry } from "@/registry/registry";
 import { StoreGraphError } from "@/registry/store-graph-error";
 import type {
+  Dependency,
+  RegisteredPorts,
   StoreContext,
   StoreDeclaration,
   StoreRegistry,
@@ -27,20 +29,28 @@ interface Declared {
 
 const declared = new WeakMap<object, Declared>();
 
-/** Declares a store for `createStores`; the frozen token carries the created type and the ports `create` needs. */
+/**
+ * Declares a store for `createStores`; the frozen token carries the created type and the ports `create` needs.
+ * `create` gets the registered app ports unless it annotates its own; dependencies given as declarations type
+ * `deps`.
+ */
 export function declareStore<
   const Name extends string,
-  const Dependencies extends string,
-  Ports,
+  const Dependencies extends Dependency,
   Created,
+  Ports = RegisteredPorts,
 >(
-  spec: StoreSpec<Name, Dependencies, Ports, Created>
+  spec: StoreSpec<Name, Dependencies, Created, Ports>
 ): StoreDeclaration<Name, Created, Ports>;
 export function declareStore(
-  spec: StoreSpec<string, string, unknown, unknown>
+  spec: StoreSpec<string, Dependency, unknown, unknown>
 ): StoreDeclaration {
   const declaration: StoreDeclaration = Object.freeze({
-    dependencies: spec.dependencies,
+    dependencies: Object.freeze(
+      spec.dependencies.map((dependency) =>
+        typeof dependency === "string" ? dependency : dependency.name
+      )
+    ),
     kind: "store",
     name: spec.name,
   });
@@ -55,7 +65,7 @@ export function declareStore(
 export const isStoreDeclaration = (value: unknown): value is StoreDeclaration =>
   typeof value === "object" && value !== null && declared.has(value);
 
-type PortsOf<Declaration> = (
+type DemandedPorts<Declaration> = (
   Declaration extends StoreDeclaration<string, unknown, infer Ports>
     ? (ports: Ports) => void
     : never
@@ -81,7 +91,7 @@ export const createStores = <
   const Declarations extends readonly StoreDeclaration[],
 >(
   declarations: Declarations,
-  ports: PortsOf<Declarations[number]>,
+  ports: DemandedPorts<Declarations[number]>,
   options: StoresOptions = {}
 ): StoreRegistry => {
   const { measures } = options;

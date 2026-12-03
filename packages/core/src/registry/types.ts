@@ -18,27 +18,66 @@ export interface StoreDeclaration<
   };
 }
 
-/** What `create` receives. Annotate `ports` here to make `createStores` demand them. */
+/**
+ * Apps register what they hand `createStores` once, and every `declareStore` sees it:
+ *
+ * ```ts
+ * declare module "@orni/core" {
+ *   interface Register {
+ *     ports: AppPorts;
+ *   }
+ * }
+ * ```
+ */
+// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type -- filled by module augmentation
+export interface Register {}
+
+/** The ports of a register: its `ports`, or `unknown` while nothing is registered. */
+export type PortsOf<R> = R extends { readonly ports: infer Ports }
+  ? Ports
+  : unknown;
+
+/** The app's ports, as registered on `Register`. */
+export type RegisteredPorts = PortsOf<Register>;
+
+/** A store `create` depends on: its name, or its declaration (which types `deps` with what it creates). */
+export type Dependency = string | StoreDeclaration<string, unknown, never>;
+
+type DependencyName<D> = D extends string
+  ? D
+  : D extends StoreDeclaration<infer Name, unknown, never>
+    ? Name
+    : never;
+
+type DependencyValue<D> =
+  D extends StoreDeclaration<string, infer Created, never> ? Created : unknown;
+
+/** What `create` finds in `deps`: each declared dependency by name, typed when it was given as a declaration. */
+export type DepsOf<Dependencies extends Dependency> = {
+  readonly [D in Dependencies as DependencyName<D>]: DependencyValue<D>;
+};
+
+/** What `create` receives: its name, its dependencies, and the app's ports (or the ones it annotates). */
 export interface StoreContext<
   Name extends string = string,
-  Dependencies extends string = string,
-  Ports = unknown,
+  Deps = Readonly<Record<string, unknown>>,
+  Ports = RegisteredPorts,
 > {
   readonly name: Name;
-  readonly deps: Readonly<Record<Dependencies, unknown>>;
+  readonly deps: Deps;
   readonly ports: Ports;
 }
 
 export interface StoreSpec<
   Name extends string,
-  Dependencies extends string,
-  Ports,
+  Dependencies extends Dependency,
   Created,
+  Ports,
 > {
   readonly name: Name;
   readonly dependencies: readonly Dependencies[];
   readonly create: (
-    context: StoreContext<Name, Dependencies, Ports>
+    context: StoreContext<Name, DepsOf<Dependencies>, Ports>
   ) => Created;
 }
 

@@ -23,6 +23,7 @@ Versioned observable stores with demand-driven loading, for apps that keep their
 | `familyText(family, key)`, `ensureMember(parent, key)` | Key text; create-if-current for bindings that create members during render. |
 | `contentEquals(a, b)` | Structural equality for selectors (arrays and plain objects by content, Maps by value, Sets and other objects by identity). |
 | `declareStore({ name, dependencies, create })`, `createStores(declarations, ports, { measures? })` | The store graph; `StoreGraphError` names duplicates, missing dependencies and cycles. |
+| `Register`, `RegisteredPorts`, `StoreContext`, `DepsOf` | App-wide ports by module augmentation; what `create` receives. |
 | `realClock`, `Clock` | The time seam resources use. |
 | `DevtoolsHook`, `Measures` | `globalThis.__ORNI_DEVTOOLS_HOOK__` registration and the publish/rpc timing sink. Absent hook, zero cost. |
 
@@ -37,22 +38,23 @@ import {
   declareStore,
 } from "@orni/core";
 
-interface Ports {
-  readonly engine: {
-    readonly profile: (signal: AbortSignal) => Promise<{ name: string } | null>;
-  };
+// Once per app: the ports every `create` receives.
+declare module "@orni/core" {
+  interface Register {
+    ports: {
+      readonly engine: {
+        readonly profile: (
+          signal: AbortSignal
+        ) => Promise<{ name: string } | null>;
+      };
+    };
+  }
 }
 
 export const profile = declareStore({
   name: "profile",
   dependencies: [],
-  create: ({
-    name,
-    ports,
-  }: {
-    readonly name: "profile";
-    readonly ports: Ports;
-  }) => ({
+  create: ({ name, ports }) => ({
     resource: createResourceStore({
       name,
       read: (signal) => ports.engine.profile(signal),
@@ -62,8 +64,16 @@ export const profile = declareStore({
   }),
 });
 
-// `createStores` demands exactly the ports the declarations need.
-const stores = createStores([profile], {
+// A dependency given as its declaration types `deps`: `deps.profile` is what `profile` created.
+export const greeting = declareStore({
+  name: "greeting",
+  dependencies: [profile],
+  create: ({ deps, name }) =>
+    createStore(deps.profile.editing.get() ? "Editing" : "Hello", { name }),
+});
+
+// `createStores` demands the registered ports (plus any a store annotates for itself).
+const stores = createStores([greeting, profile], {
   engine: {
     profile: async () => {
       throw new ClassifiedFailure({ code: "signed-out" });
@@ -75,7 +85,12 @@ await resource.load();
 resource.snapshots.get(); // { status: "unavailable", reason: "signed-out" }
 ```
 
+### Ports and dependencies
+
+- **Ports** come from `Register` (module augmentation, as above), so an unannotated `create({ ports })` is typed. A store that needs something else annotates its context, for example `create: (context: StoreContext<"audit", unknown, AuditPorts>) => ...`. `createStores` then demands both.
+- **Dependencies** are names or declarations. A declaration types its entry in `deps` with what that store creates; a name reads as `unknown`. The token records names either way.
+
 ## Notes
 
 - Layout follows the spec's 4.2 with one class per file (the repo's lint rule): `store/family/` holds the member, membership and table modules, and error classes have their own files.
-- Phase 1 scheduling is the microtask boundaries the store semantics need plus `realClock`; task, retry, deadline and debounce policies wait for a consumer.
+- Store boundaries (where an unobserved cleanup waits) are named policies from `@orni/scheduling`, which also holds the task, retry, deadline, debounce, idle, ttl and serial policies.
