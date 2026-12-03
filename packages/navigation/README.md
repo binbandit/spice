@@ -1,0 +1,90 @@
+# @dune/navigation
+
+File-based navigation for React apps built on `@dune/core`. Entrypoints are folders (`entrypoint.ts`, `view.tsx`, optionally `layout.tsx`, `loading.tsx`, `error.tsx`). A catalog discovers them, and a runtime opens them into named slots (`workspace`, `overlay`, and any you declare). Every open goes through one pipeline: resolve hook, availability, loader, leave guards, then a transition commit. History, per-key follow memory and tilesets (panes of tabs) all live in one canonical state.
+
+- **Links are identities.** A link's canonical text is `<slot>:<entrypointId>[?<params JSON>]`, with sorted keys, no `undefined`, `-0` as `0`, and frozen params. Only links this package made (a catalog's `link()`, `parseLocation`, the codecs) have one.
+- **Every async step re-checks its ticket.** A newer navigation over the same slot supersedes an older one: its signal aborts, the loader runs it owned are let go, and it resolves `dropped` once its loader settles. It never commits.
+- **Opens and history presents commit as transitions**, tagged `<prefix>:open|replace|close|back|forward` plus `<prefix>:workspace-only` or `<prefix>:overlay-only`. They carry no tags at all when neither of those slots changed. Pending tickets, closes and pops commit as default updates.
+- **History** holds at most 50 entries and never two equal ones in a row. It keeps only links that can still open (a retained link survives while it is committed). Follow memory holds at most 200 keys per slot.
+- **Codecs never throw.** `decodeHistory` and `parseTileSet` return what is valid plus typed drops, re-validated against the current catalog.
+
+## API
+
+| Export | What it does |
+| --- | --- |
+| `defineEntrypoint({ id?, index?, params?, tileset?, viewBoundary?, availability?, preload?, loader?, resolve? })` | Declares a routable screen. `link(params)`, `uri(params)` and `is(link)` work once a catalog discovered it. |
+| `declareSurfaces(kinds, { retain?, follow?, keep?, covers?, persist? })` | Slots beyond `workspace` and `overlay` (both `single`), with every option validated up front. |
+| `buildCatalogFromModules(modules, { surfaces?, transcriptCardSchema? })` | Discovery from `import.meta.glob`-style records. It reports every problem in one `CatalogValidationError`. |
+| `createNavigationRuntime(catalog, options, { clock? })` | `{ catalog, store, navigation, actions, tilesets, slots }`, see below. |
+| `createDuneApp(modules, { surfaces?, links?, navigation, stores?, clock? })` | Catalog plus runtime plus what `<Dune.Root>` provides. |
+| `redirect(link, { history? })`, `external(url)`, `handled()` | What a loader (returns or throws a redirect) or `resolve` hook gives back. |
+| `available()`, `hidden()`, `retained(reason)`, `unavailable(reason)` | Availability policy results; the policies along an entry's path fold outermost first. |
+| `locationText`, `sameLink`, `parseLocation(catalog, text)` | Link identity and its inverse. |
+| `encodeHistory` / `decodeHistory`, `encodeTileSet` / `parseTileSet`, `listTilePanes`, `focusedTileTab` | Versioned JSON (`HISTORY_CODEC_VERSION`, `TILESET_CODEC_VERSION` = 1). |
+| `Dune.Root`, `Dune.Workspace`, `Dune.Overlay`, `Dune.Slot`, `Dune.Tile` | Rendering: slots as `<Activity>` layers (retained recents hidden), tiles kept alive per `keep`. |
+| `Link`, `useAppNavigation`, `useNavigationActions`, `useNavigationRuntime`, `useLeaveGuard`, `useMountedTiles`, `usePaneTransition`, `PaneTransition`, `EntrypointBoundary` | React surface. |
+| `dune({ root? })` from `@dune/navigation/vite` | Vite plugin: `import { modules } from "virtual:dune/catalog"`. |
+
+### Actions
+
+`open(link, { history, disposition, pane, side, activate, index, preview, reveal })`, `replace`, `prepare(link, { cause })` (returns its cancel), `invalidate`, `push` / `pop` (stack slots; pushes run one after another), `close`, `dismiss` (goes back when the entry was opened over the slot), `back` / `forward` / `goTo(steps | key)` and `rekey(slot, { from, to })`. Then the tile actions: `split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `restoreFocus` and `setPanes`. On `actions` they act on the focused tileset; `tileset(id)` and `tilesetOn(slot)` scope them. Last, `createTileset`, `createTilesetAt`, `closeTileset`, `closeTabs`, `retargetTabs` and `reopenClosedTab`.
+
+## Example
+
+```tsx
+// features/chat/workspace/entrypoint.ts
+import { defineEntrypoint } from "@dune/navigation";
+import { type } from "arktype";
+
+const params = type({ id: "string" });
+export default defineEntrypoint<{ readonly id: string }, Chat>({
+  params: { "~standard": params["~standard"] },
+  loader: (link, { signal }) => fetchChat(link.params.id, signal),
+});
+
+// features/chat/workspace/view.tsx
+export default ({ preloaded }: ViewProps<{ readonly id: string }, Chat>) => (
+  <ChatView chat={preloaded} />
+);
+
+// main.tsx
+import { createStore } from "@dune/core";
+import { createDuneApp, Dune } from "@dune/navigation";
+import { modules } from "virtual:dune/catalog";
+
+const app = createDuneApp(modules, {
+  navigation: {
+    facts: createStore({ signedIn: true }, { name: "facts" }),
+    onEntrypointError: (error) => console.error(error),
+  },
+});
+
+export const Shell = () => (
+  <Dune.Root app={app} home={Home}>
+    <Dune.Workspace />
+    <Dune.Overlay />
+  </Dune.Root>
+);
+```
+
+Declare the virtual module for TypeScript once in the app:
+
+```ts
+declare module "virtual:dune/catalog" {
+  export const modules: readonly import("@dune/navigation").CatalogModule[];
+}
+```
+
+## Design notes
+
+- **Catalog entries are descriptions.** `CatalogEntry` holds ids, paths and labels. The declaration, its options and the module loaders stay with the runtime, so the public catalog carries no functions.
+- **Loader runs are owned.** Opens and prepares own a run. When the last owner lets go before the run settles, its signal aborts. A settled run is never aborted. Views read runs per slot revision, so a newer run (a prepare) never replaces what a committed view shows until the slot commits again, and a run with no mounted view left is dropped.
+- **Follow memory is write-through:** the row of the live key always holds what the following slot shows. A key change files nothing extra and swaps in the new key's row, or idle when it has none.
+- **Keep-alive counts presence.** A tile is mounted (present) and either active or not. It is kept only after being shown, and a release settles a microtask later, so React re-running an effect for an `active` flip reads as hidden, not gone.
+- **Boot restore keeps back history.** When saved history does not fit the 50-entry limit, the window drops the entries after the saved current one first.
+
+## Not implemented yet
+
+- Per-key tile rows (`tileset.rows: "per-key"`) are validated but act like ordinary rows, so `rekey` moves follow memory only.
+- Render budgets and tracing (`Profiler` around views, the `tracing` option).
+- App-id stamping in the Vite plugin.
