@@ -122,15 +122,21 @@ const runResolve = async (
   }
 };
 
-/** Runs `work` (sync or async), reporting what it throws or rejects with. */
+/**
+ * Runs `work` (sync or async), reporting what it throws or rejects with, unless `signal` aborted first: a hook
+ * that honors its signal rejects when a newer navigation supersedes it, and that is no failure.
+ */
 const reportFailure = async (
   work: () => unknown,
+  signal: AbortSignal,
   report: (error: unknown) => void
 ): Promise<void> => {
   try {
     await work();
   } catch (error) {
-    report(error);
+    if (!signal.aborted) {
+      report(error);
+    }
   }
 };
 
@@ -159,6 +165,7 @@ export const runPreloadHook = (
   }
   void reportFailure(
     () => shape.preload?.(link, { cause, deps: context.deps, signal }),
+    signal,
     reportFor(context, link)
   );
 };
