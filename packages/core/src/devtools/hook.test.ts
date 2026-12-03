@@ -82,6 +82,7 @@ test("named stores, resources, derived stores and registries register; unnamed s
     recomputes: 1,
     state: "computed",
     value: 2,
+    version: 0,
   });
   expect(
     registry?.kind === "stores" && registry.declaredAt(declaration)

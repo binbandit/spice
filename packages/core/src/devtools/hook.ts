@@ -11,6 +11,8 @@ export interface StoreTarget {
 
 export interface DerivedInspection {
   readonly state: "computed" | "stale";
+  /** The version of the last computed value; reading it never recomputes. */
+  readonly version: number;
   readonly recomputes: number;
   readonly lastCommit: CommitKind | null;
   readonly value: unknown;

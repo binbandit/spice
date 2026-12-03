@@ -162,6 +162,7 @@ class Derived<T> implements DerivedStore<T> {
         computed === null || this.#dependenciesMoved() ? "stale" : "computed",
       subscribers: this.#emitter.listenerCount,
       value: computed?.value,
+      version: this.#version,
     };
   }
 
