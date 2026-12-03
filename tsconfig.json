@@ -38,6 +38,9 @@
       "path": "packages/transport-tauri"
     },
     {
+      "path": "packages/create-orni-app"
+    },
+    {
       "path": "conformance"
     },
     {

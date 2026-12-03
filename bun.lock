@@ -42,6 +42,13 @@
         "@orni/scheduling": "workspace:*",
       },
     },
+    "packages/create-orni-app": {
+      "name": "create-orni-app",
+      "version": "0.0.0",
+      "bin": {
+        "create-orni-app": "./src/cli.ts",
+      },
+    },
     "packages/deep-links": {
       "name": "@orni/deep-links",
       "version": "0.0.0",
@@ -439,6 +446,8 @@
     "commander": ["commander@15.1.0", "", {}, "sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ=="],
 
     "confbox": ["confbox@0.1.8", "", {}, "sha512-RMtmw0iFkeR4YV+fUOSucriAQNb9g8zFR52MWCtl+cCZOFRNL6zeB395vPzFhEjjn4fMxXudmELnl/KF/WrK6w=="],
+
+    "create-orni-app": ["create-orni-app@workspace:packages/create-orni-app"],
 
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 
