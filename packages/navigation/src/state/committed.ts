@@ -2,10 +2,10 @@ import type { SlotKind } from "@/catalog/surfaces";
 import { isLink, locationText } from "@/links/link";
 import type { Link } from "@/links/link";
 
-/** What a slot shows: one link (single slot), a stack of links bottom first (stack slot), or nothing. */
+/** What a slot shows: a single slot one link or nothing, a stack slot its links bottom first (empty when nothing). */
 export type Committed = Link | null | readonly Link[];
 
-const noLinks: readonly Link[] = Object.freeze([]);
+export const noLinks: readonly Link[] = Object.freeze([]);
 
 const isStack = (committed: Committed): committed is readonly Link[] =>
   Array.isArray(committed);
@@ -22,13 +22,17 @@ export const linksOf = (committed: Committed): readonly Link[] => {
 export const topOf = (committed: Committed): Link | null =>
   linksOf(committed).at(-1) ?? null;
 
-/** How a slot of `kind` holds `link` on its own. */
+/** How a slot of `kind` holds `link` on its own (a stack holds nothing as an empty list). */
 export const committedFor = (kind: SlotKind, link: Link | null): Committed => {
-  if (link === null) {
-    return null;
+  if (kind === "single") {
+    return link;
   }
-  return kind === "stack" ? Object.freeze([link]) : link;
+  return link === null ? noLinks : Object.freeze([link]);
 };
+
+/** A committed value in the form a slot of `kind` holds: a stack always a list, a single slot its top link. */
+export const committedAs = (kind: SlotKind, committed: Committed): Committed =>
+  kind === "stack" ? linksOf(committed) : topOf(committed);
 
 const isLinkArray = (value: unknown): value is readonly Link[] =>
   Array.isArray(value) && value.every(isLink);

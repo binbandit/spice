@@ -3,7 +3,13 @@ import type { Link } from "@/links/link";
 import type { HistoryMode } from "@/links/outcomes";
 import { commit, idleOf, isIdle, openInto, slotOf } from "@/state/commit";
 import type { ReduceContext } from "@/state/commit";
-import { committedFor, identical, linksOf, topOf } from "@/state/committed";
+import {
+  committedAs,
+  committedFor,
+  identical,
+  linksOf,
+  topOf,
+} from "@/state/committed";
 import type { Committed } from "@/state/committed";
 import { Draft } from "@/state/draft";
 import { mergeRows, noRows, rekeyRows } from "@/state/follow";
@@ -227,7 +233,11 @@ const present = (
       : Object.freeze({ ...command.entry, key: command.key });
   const surfaces = new Draft(state.surfaces);
   for (const slot of slotNames(state.kinds)) {
-    const committed = entryCommitted(entry, slot);
+    // Saved entries may hold an empty stack as nothing: each slot takes the form its kind holds.
+    const committed = committedAs(
+      state.kinds[slot] ?? "single",
+      entryCommitted(entry, slot)
+    );
     const current = slotOf(state, slot);
     if (!identical(current.committed, committed) || current.pending !== null) {
       surfaces.set(slot, { committed, pending: null });

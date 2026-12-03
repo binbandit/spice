@@ -2,6 +2,7 @@ import type { Catalog } from "@/catalog/catalog";
 import { hasSlot, slotNames } from "@/catalog/surfaces";
 import type { Link } from "@/links/link";
 import { parseLocation } from "@/links/location";
+import { noLinks } from "@/state/committed";
 import type { Committed } from "@/state/committed";
 import { createEntry, historyKey } from "@/state/history";
 import { HISTORY_CODEC_VERSION, LOCATION_FORMAT } from "@/state/history-codec";
@@ -69,10 +70,10 @@ const readCommitted = (
   slot: string,
   value: unknown
 ): { readonly committed: Committed } | { readonly reason: LinkReason } => {
-  if (value === null || value === undefined) {
-    return { committed: null };
-  }
   const stack = catalog.surfaces[slot] === "stack";
+  if (value === null || value === undefined) {
+    return { committed: stack ? noLinks : null };
+  }
   if (stack && !Array.isArray(value)) {
     return { reason: "not-a-list" };
   }
@@ -91,7 +92,7 @@ const readCommitted = (
   if (!stack) {
     return { committed: links[0] ?? null };
   }
-  return { committed: links.length === 0 ? null : Object.freeze(links) };
+  return { committed: links.length === 0 ? noLinks : Object.freeze(links) };
 };
 
 // ---- tile focus

@@ -69,7 +69,7 @@ export const Shell = () => (
 
 ## Typed slots
 
-`declareSurfaces` keeps the kinds it is given, and the type flows through `createOrniApp` (or `buildCatalogFromModules` and `createNavigationRuntime`) to what the runtime presents. A single slot presents `Link | null`, a stack `readonly Link[]` (empty when nothing is open), and `workspace` and `overlay` are single by construction. `app.runtime.store.getState().panel` is typed from the app value itself. React hooks have no app value to infer from, so register the app once:
+`declareSurfaces` keeps the kinds it is given, and the type flows through `createOrniApp` (or `buildCatalogFromModules` and `createNavigationRuntime`) to what the runtime presents. A single slot presents `Link | null`, a stack `readonly Link[]` (empty when nothing is open, in canonical state too), and `workspace` and `overlay` are single by construction. `useAppNavigation()` carries every action except `rekey`, which stays on `useNavigationActions()`. `app.runtime.store.getState().panel` is typed from the app value itself. React hooks have no app value to infer from, so register the app once:
 
 ```ts
 declare module "@orni/navigation" {
