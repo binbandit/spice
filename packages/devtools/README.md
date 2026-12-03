@@ -36,7 +36,7 @@ if (import.meta.env.DEV) {
 }
 ```
 
-A launcher pill sits at the bottom right; Alt+Shift+D toggles a resizable bottom drawer. The overlay renders in a shadow root, so its styles and the app's never mix. It only watches while open.
+Both mounts take `theme: "system" | "light" | "dark"` (default `system`, which follows the OS). A launcher pill sits at the bottom right; Alt+Shift+D toggles a resizable bottom drawer. The overlay renders in a shadow root, so its styles and the app's never mix. It only watches while open.
 
 ### Standalone tab (BroadcastChannel)
 
@@ -129,6 +129,7 @@ The App page appears once an `app` target registers.
 - A plain store's "last commit" is only known for commits made while a panel was watching.
 - A stale derived store shows no version: reading it would recompute it.
 - Subscriber counts change without a commit, so a watching panel asks for a fresh snapshot every two seconds.
+- Devtools subtract their own commit listener from a store's subscribers, but not an app's `watchLocation`: when that holds a store's commits, the store shows one extra subscriber while a panel watches (one, however many panels are open).
 
 ## Development
 

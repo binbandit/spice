@@ -64,7 +64,7 @@ const AppView = ({ app }: { readonly app: AppRow }) => (
           <table className="dd-table">
             <thead>
               <tr>
-                <th>Id</th>
+                <th className="dd-fit">Id</th>
                 <th>Surface</th>
               </tr>
             </thead>

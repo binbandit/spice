@@ -1,4 +1,4 @@
-import type { Commit, HoldableStore, Unsubscribe } from "@dune/core";
+import type { Unsubscribe } from "@dune/core";
 
 // The hook `@dune/core` looks for, plus the hub behind it that remembers live targets until a collector attaches.
 import { hookGlobal, hubSymbolKey } from "@/brand";
@@ -16,13 +16,14 @@ export interface DevtoolsHub {
   /** Replays the live targets to `listener`, then reports every later registration and release. */
   readonly attach: (listener: HubListener) => Unsubscribe;
   /**
-   * Hears target `id`'s commits through one shared `holdCommits`, however many collectors listen. Core counts that
-   * hold as a subscriber, so a collector subtracts exactly one while `isTapped`.
+   * Shares one upstream watch of target `id` (`start`) among every collector that listens, so devtools add one
+   * listener however many panels are open. Core counts a store's `holdCommits` as a subscriber, so a collector
+   * subtracts exactly one while `isTapped`.
    */
-  readonly tapCommits: (
+  readonly tap: <Event>(
     id: number,
-    store: HoldableStore<unknown>,
-    listener: (commit: Commit) => void
+    start: (emit: (event: Event) => void) => Unsubscribe,
+    listener: (event: Event) => void
   ) => Unsubscribe;
   readonly isTapped: (id: number) => boolean;
 }
@@ -67,32 +68,36 @@ const install = (mode: HookMode): DevtoolsHub => {
   const listeners = new Set<HubListener>();
   let nextId = 0;
 
-  const taps = new Map<
-    number,
-    {
-      readonly release: Unsubscribe;
-      readonly listeners: Set<(commit: Commit) => void>;
-    }
-  >();
+  interface Tap {
+    readonly release: Unsubscribe;
+    readonly listeners: Set<(event: unknown) => void>;
+  }
+  const taps = new Map<number, Tap>();
 
   const hub: DevtoolsHub = {
     isTapped: (id) => taps.has(id),
-    tapCommits: (id, store, listener) => {
+    tap: <Event>(
+      id: number,
+      start: (emit: (event: Event) => void) => Unsubscribe,
+      listener: (event: Event) => void
+    ) => {
       let tap = taps.get(id);
       if (tap === undefined) {
-        const fanOut = new Set<(commit: Commit) => void>();
-        const hold = store.holdCommits((commit) => {
+        const fanOut = new Set<(event: unknown) => void>();
+        const release = start((event) => {
           for (const each of fanOut) {
-            each(commit);
+            each(event);
           }
         });
-        tap = { listeners: fanOut, release: hold };
+        tap = { listeners: fanOut, release };
         taps.set(id, tap);
       }
+      // One target id always taps with the same `start`, so its listeners all take the same event type.
+      const shared = listener as (event: unknown) => void;
       const { listeners: tapListeners, release } = tap;
-      tapListeners.add(listener);
+      tapListeners.add(shared);
       return () => {
-        tapListeners.delete(listener);
+        tapListeners.delete(shared);
         if (tapListeners.size === 0 && taps.get(id)?.release === release) {
           taps.delete(id);
           release();

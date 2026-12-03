@@ -1,5 +1,29 @@
 // The panel's stylesheet, as a string so it works in a shadow root (overlay) and a plain page alike, with no
 // bundler CSS handling. Every class is `dd-` prefixed.
+
+// One set of dark tokens, applied by the system preference unless a mount forces a theme.
+const darkTokens = `
+  --dd-bg: #17171a;
+  --dd-bg-subtle: #1d1d21;
+  --dd-bg-hover: #25252a;
+  --dd-bg-selected: #1c2740;
+  --dd-fg: #ececf0;
+  --dd-fg-muted: #a0a0aa;
+  --dd-fg-faint: #6c6c76;
+  --dd-border: #2b2b31;
+  --dd-border-strong: #3a3a42;
+  --dd-accent: #7aa2ff;
+  --dd-accent-soft: rgba(122, 162, 255, 0.14);
+  --dd-flash: rgba(122, 162, 255, 0.18);
+  --dd-green: #4ade80;
+  --dd-amber: #fbbf24;
+  --dd-red: #fb923c;
+  --dd-violet: #c58af9;
+  --dd-teal: #2dd4bf;
+  --dd-shadow: 0 10px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color-scheme: dark;
+`;
+
 export const panelStyles = `
 .dd-theme {
   --dd-bg: #ffffff;
@@ -31,26 +55,11 @@ export const panelStyles = `
 }
 @media (prefers-color-scheme: dark) {
   .dd-theme:not([data-theme="light"]) {
-    --dd-bg: #17171a;
-    --dd-bg-subtle: #1d1d21;
-    --dd-bg-hover: #25252a;
-    --dd-bg-selected: #1c2740;
-    --dd-fg: #ececf0;
-    --dd-fg-muted: #a0a0aa;
-    --dd-fg-faint: #6c6c76;
-    --dd-border: #2b2b31;
-    --dd-border-strong: #3a3a42;
-    --dd-accent: #7aa2ff;
-    --dd-accent-soft: rgba(122, 162, 255, 0.14);
-    --dd-flash: rgba(122, 162, 255, 0.18);
-    --dd-green: #4ade80;
-    --dd-amber: #fbbf24;
-    --dd-red: #fb923c;
-    --dd-violet: #a78bfa;
-    --dd-teal: #2dd4bf;
-    --dd-shadow: 0 10px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.08);
-    color-scheme: dark;
+${darkTokens}
   }
+}
+.dd-theme[data-theme="dark"] {
+${darkTokens}
 }
 .dd-theme *, .dd-theme *::before, .dd-theme *::after { box-sizing: border-box; }
 .dd-theme button, .dd-theme input { font: inherit; color: inherit; }
@@ -138,7 +147,8 @@ export const panelStyles = `
   cursor: pointer;
   white-space: nowrap;
 }
-.dd-button:hover { background: var(--dd-bg-hover); color: var(--dd-fg); }
+.dd-button:hover:enabled { background: var(--dd-bg-hover); color: var(--dd-fg); }
+.dd-button:disabled { opacity: 0.45; cursor: default; }
 .dd-button[aria-pressed="true"] { color: var(--dd-accent); background: var(--dd-accent-soft); }
 .dd-button-bordered { border-color: var(--dd-border); background: var(--dd-bg); color: var(--dd-fg); }
 .dd-icon { width: 14px; height: 14px; flex: none; }
@@ -192,6 +202,7 @@ export const panelStyles = `
   white-space: nowrap;
 }
 .dd-table .dd-num { text-align: right; width: 1%; }
+.dd-table .dd-fit { width: 1%; }
 .dd-table tbody tr:hover { background: var(--dd-bg-hover); }
 .dd-table tbody tr[data-selected="true"] { background: var(--dd-bg-selected); }
 .dd-name { font-family: var(--dd-mono); font-size: 11.5px; }
@@ -314,25 +325,27 @@ export const panelStyles = `
 .dd-v-cut { color: var(--dd-amber); font-style: italic; }
 .dd-summary { color: var(--dd-fg-faint); }
 
-.dd-graph { flex: 1; min-height: 0; overflow: auto; background:
+/* Flex plus \`margin: auto\` centers a graph that fits and scrolls one that does not, without clipping its start. */
+.dd-graph { flex: 1; min-height: 0; display: flex; overflow: auto; background:
   radial-gradient(circle, var(--dd-border) 1px, transparent 1px) 0 0 / 16px 16px; }
-.dd-graph svg { display: block; }
-.dd-node rect { fill: var(--dd-bg); stroke: var(--dd-border-strong); stroke-width: 1; }
+.dd-graph svg { display: block; flex: none; margin: auto; }
+.dd-node-box { fill: var(--dd-bg); stroke: var(--dd-border-strong); stroke-width: 1; }
 .dd-node text { fill: var(--dd-fg); font: 11.5px var(--dd-mono); }
 .dd-node .dd-node-kind { fill: var(--dd-fg-faint); font: 10px var(--dd-sans); }
-.dd-node { cursor: pointer; }
-.dd-node:hover rect { stroke: var(--dd-accent); }
+.dd-node { cursor: pointer; outline: none; }
+.dd-node:focus-visible .dd-node-box { stroke: var(--dd-accent); stroke-width: 2; }
+.dd-node:hover .dd-node-box { stroke: var(--dd-accent); }
 .dd-node[data-tone="derived"] .dd-node-bar { fill: var(--dd-violet); }
 .dd-node[data-tone="named"] .dd-node-bar { fill: var(--dd-accent); }
 .dd-node[data-tone="resource"] .dd-node-bar { fill: var(--dd-teal); }
 .dd-node[data-tone="declared"] .dd-node-bar { fill: var(--dd-fg-faint); }
-.dd-node[data-focus="self"] rect { stroke: var(--dd-accent); stroke-width: 1.5; }
-.dd-node[data-focus="near"] rect { stroke: var(--dd-accent); }
-.dd-node[data-focus="far"] { opacity: 0.35; }
+.dd-node[data-focus="self"] .dd-node-box { stroke: var(--dd-accent); stroke-width: 1.5; }
+.dd-node[data-focus="near"] .dd-node-box { stroke: var(--dd-accent); }
+.dd-node[data-focus="far"] { opacity: 0.45; }
 .dd-edge { fill: none; stroke: var(--dd-fg-faint); stroke-width: 1.25; }
 .dd-edge[data-focus="near"] { stroke: var(--dd-accent); stroke-width: 1.5; }
 .dd-edge[data-focus="far"] { opacity: 0.3; }
-.dd-arrow { fill: var(--dd-fg-faint); }
+.dd-arrow { fill: context-stroke; }
 
 .dd-form { display: flex; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--dd-border); flex: none; }
 .dd-form .dd-search { flex: 1; width: auto; font-family: var(--dd-mono); font-size: 11.5px; }

@@ -18,7 +18,11 @@
     <script type="module">
       import { mountDevtoolsPanel } from "@dune/devtools/panel";
 
-      mountDevtoolsPanel(document.getElementById("panel"));
+      const theme =
+        new URLSearchParams(location.search).get("theme") ?? "system";
+      document.documentElement.style.colorScheme =
+        theme === "system" ? "light dark" : theme;
+      mountDevtoolsPanel(document.getElementById("panel"), { theme });
     </script>
   </body>
 </html>

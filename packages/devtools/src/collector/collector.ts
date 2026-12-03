@@ -4,6 +4,7 @@
 // serialization. Watching attaches non-demanding commit listeners (`holdCommits`), so a panel never keeps a store
 // observed or a derived store recomputing.
 import type {
+  Commit,
   DerivedStoreTarget,
   MeasureEntry,
   Measures,
@@ -427,18 +428,23 @@ export const startCollector = (options: CollectorOptions): Collector => {
   const watchEntry = (id: number, entry: Entry): Unsubscribe | null => {
     switch (entry.kind) {
       case "store": {
-        return hub.tapCommits(id, entry.target.store, (commit) => {
-          lastCommits.set(id, commit.kind);
-          pendingCommits.set(entry.name, {
-            kind: commit.kind,
-            name: entry.name,
-            version: commit.version,
-          });
-          markDirty("stores", entry.name);
-          if (holdsFamily(id, entry)) {
-            markDirty("families", entry.name);
+        const { store } = entry.target;
+        return hub.tap<Commit>(
+          id,
+          (emit) => store.holdCommits(emit),
+          (commit) => {
+            lastCommits.set(id, commit.kind);
+            pendingCommits.set(entry.name, {
+              kind: commit.kind,
+              name: entry.name,
+              version: commit.version,
+            });
+            markDirty("stores", entry.name);
+            if (holdsFamily(id, entry)) {
+              markDirty("families", entry.name);
+            }
           }
-        });
+        );
       }
       case "derived": {
         // Not `holdCommits`: holding a derived store switches it to eager recomputes.
@@ -447,10 +453,15 @@ export const startCollector = (options: CollectorOptions): Collector => {
         );
       }
       case "app": {
-        return (
-          entry.target.watchLocation?.(() => markDirty("apps", entry.name)) ??
-          null
-        );
+        const app = entry.target;
+        const { watchLocation } = app;
+        return watchLocation === undefined
+          ? null
+          : hub.tap<undefined>(
+              id,
+              (emit) => watchLocation.call(app, () => emit(undefined)),
+              () => markDirty("apps", entry.name)
+            );
       }
       default: {
         return null;

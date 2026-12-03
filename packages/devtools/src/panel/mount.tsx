@@ -22,6 +22,23 @@ export interface MountedPanel {
 
 const styleId = "dd-panel-styles";
 
+/** `system` follows the OS preference; `light` and `dark` force one. */
+export type PanelTheme = "system" | "light" | "dark";
+
+const applyTheme = (element: HTMLElement, theme: PanelTheme = "system") => {
+  if (theme === "system") {
+    delete element.dataset.theme;
+  } else {
+    element.dataset.theme = theme;
+  }
+};
+
+export interface PanelMountOptions {
+  /** Defaults to the `panel` end of the default BroadcastChannel. */
+  readonly channel?: DevtoolsChannel<PanelMessage>;
+  readonly theme?: PanelTheme;
+}
+
 const addStyles = (root: Document | ShadowRoot) => {
   if (root.querySelector(`#${styleId}`) !== null) {
     return;
@@ -38,10 +55,12 @@ const addStyles = (root: Document | ShadowRoot) => {
  */
 export const mountDevtoolsPanel = (
   element: HTMLElement,
-  channel: DevtoolsChannel<PanelMessage> = broadcastChannel("panel")
+  options: PanelMountOptions = {}
 ): MountedPanel => {
+  const channel = options.channel ?? broadcastChannel("panel");
   addStyles(document);
   element.classList.add("dd-theme");
+  applyTheme(element, options.theme);
   const client = createPanelClient(channel);
   const root = createRoot(element);
   root.render(<DevtoolsPanel client={client} />);
@@ -160,6 +179,7 @@ const Overlay = ({
 export interface OverlayOptions extends Omit<CollectorOptions, "channel"> {
   /** Open the drawer immediately instead of showing the launcher. */
   readonly open?: boolean;
+  readonly theme?: PanelTheme;
 }
 
 export interface MountedOverlay {
@@ -187,6 +207,7 @@ export const mountDevtoolsOverlay = (
   addStyles(shadow);
   const container = document.createElement("div");
   container.className = "dd-theme";
+  applyTheme(container, options.theme);
   shadow.append(container);
   const root = createRoot(container);
   root.render(<Overlay client={client} startOpen={options.open ?? false} />);

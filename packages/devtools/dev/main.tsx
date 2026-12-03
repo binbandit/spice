@@ -267,7 +267,15 @@ if (root !== null) {
 }
 
 const params = new URLSearchParams(location.search);
-mountDevtoolsOverlay({ label: "playground", open: params.has("open") });
+const theme = params.get("theme");
+// The playground page follows the forced theme too, so the overlay is judged on a matching page.
+document.documentElement.style.colorScheme =
+  theme === "dark" || theme === "light" ? theme : "light dark";
+mountDevtoolsOverlay({
+  label: "playground",
+  open: params.has("open"),
+  theme: theme === "dark" || theme === "light" ? theme : "system",
+});
 startCollector({ channel: broadcastChannel("process"), label: "playground" });
 connectBridge({ label: "playground" });
 void registry.get(profile).load();

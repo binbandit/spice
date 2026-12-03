@@ -10,6 +10,7 @@ import {
   storeFamily,
 } from "@dune/core";
 
+import { hookGlobal } from "@/brand";
 import { memoryChannelPair } from "@/channel/memory";
 import { startCollector } from "@/collector/collector";
 import { installDevtoolsHook, uninstallDevtoolsHook } from "@/collector/hub";
@@ -290,6 +291,43 @@ test("several watching collectors count as no subscribers", () => {
     message?.type === "snapshot" && message.snapshot.stores[0]?.subscribers
   ).toBe(1);
   stop();
+});
+
+test("several watching collectors share one location watch per app", () => {
+  const first = setup();
+  const second = setup();
+  const location = createStore("/a");
+  let watches = 0;
+  const hook = Reflect.get(globalThis, hookGlobal) as {
+    register: (target: unknown) => () => void;
+  };
+  const release = hook.register({
+    currentLocation: () => location.get(),
+    kind: "app",
+    name: "app",
+    watchLocation: (listener: () => void) => {
+      watches += 1;
+      const stop = location.holdCommits(listener);
+      return () => {
+        watches -= 1;
+        stop();
+      };
+    },
+  });
+  first.panel.send({ measuring: false, type: "watch", watching: true });
+  second.panel.send({ measuring: false, type: "watch", watching: true });
+  expect(watches).toBe(1);
+  second.take();
+  location.set("/b");
+  second.runTask();
+  expect(second.take()).toContainEqual(
+    expect.objectContaining({ type: "snapshot-patch" })
+  );
+  first.panel.send({ measuring: false, type: "watch", watching: false });
+  expect(watches).toBe(1);
+  second.panel.send({ measuring: false, type: "watch", watching: false });
+  expect(watches).toBe(0);
+  release();
 });
 
 test("a store holding a family reports its members", () => {

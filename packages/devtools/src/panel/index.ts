@@ -11,6 +11,8 @@ export type {
   MountedOverlay,
   MountedPanel,
   OverlayOptions,
+  PanelMountOptions,
+  PanelTheme,
 } from "@/panel/mount";
 export { DevtoolsPanel } from "@/panel/panel";
 export type { DevtoolsPanelProps, PanelPage } from "@/panel/panel";

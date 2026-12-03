@@ -197,7 +197,12 @@ export const GraphPage = ({
               transform={`translate(${node.x},${node.y})`}
             >
               {node.site === null ? null : <title>{node.site}</title>}
-              <rect height={nodeHeight} rx="6" width={node.width} />
+              <rect
+                className="dd-node-box"
+                height={nodeHeight}
+                rx="6"
+                width={node.width}
+              />
               <rect
                 className="dd-node-bar"
                 height={nodeHeight - 16}
