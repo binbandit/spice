@@ -1,10 +1,14 @@
 export { BRAND, DEVTOOLS_HOOK_GLOBAL } from "@/brand";
+export { registerDevtools } from "@/devtools/hook";
 export type {
+  AppEntrypoint,
+  AppTarget,
   DerivedInspection,
   DerivedStoreTarget,
   DevtoolsHook,
   DevtoolsTarget,
   RegistryTarget,
+  RpcEdgeTarget,
   StoreTarget,
 } from "@/devtools/hook";
 export type {

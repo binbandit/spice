@@ -37,7 +37,37 @@ export interface RegistryTarget {
   readonly declaredAt: (declaration: StoreDeclaration) => string | null;
 }
 
-export type DevtoolsTarget = StoreTarget | DerivedStoreTarget | RegistryTarget;
+/** An entrypoint a navigation app can open. */
+export interface AppEntrypoint {
+  readonly id: string;
+  readonly surface?: string | null;
+}
+
+/** A navigation app: where it is, what it can open, and (when it allows it) a way to open a location. */
+export interface AppTarget {
+  readonly kind: "app";
+  readonly name: string;
+  readonly currentLocation: () => unknown;
+  readonly entrypoints?: () => readonly AppEntrypoint[];
+  readonly openLocation?: (location: string) => unknown;
+  /** Calls `listener` whenever the location changes. */
+  readonly watchLocation?: (listener: () => void) => Unsubscribe;
+}
+
+/** One side of an rpc edge: the process serving it, or one calling it. */
+export interface RpcEdgeTarget {
+  readonly kind: "rpc-edge";
+  readonly name: string;
+  readonly role: "serve" | "bridge";
+  readonly methods: readonly string[];
+}
+
+export type DevtoolsTarget =
+  | StoreTarget
+  | DerivedStoreTarget
+  | RegistryTarget
+  | AppTarget
+  | RpcEdgeTarget;
 
 /** What a devtools agent installs as `globalThis.__ORNI_DEVTOOLS_HOOK__` before the app loads. */
 export interface DevtoolsHook {
