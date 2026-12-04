@@ -1,0 +1,182 @@
+# @usespice/navigation
+
+File-based navigation for React apps built on `@usespice/core`. Entrypoints are folders (`entrypoint.ts`, `view.tsx`, optionally `layout.tsx`, `loading.tsx`, `error.tsx`). A catalog discovers them, and a runtime opens them into named slots (`workspace`, `overlay`, and any you declare). Every open goes through one pipeline: resolve hook, availability, loader, leave guards, then a transition commit. History, per-key follow memory and tilesets (panes of tabs) all live in one canonical state.
+
+- **Links are identities.** A link's canonical text is `<slot>:<entrypointId>[?<params JSON>]`, with sorted keys, no `undefined`, `-0` as `0`, and frozen params. Only links this package made (a catalog's `link()`, `parseLocation`, the codecs) have one.
+- **Every async step re-checks its ticket.** A newer navigation over the same slot supersedes an older one: its signal aborts, the loader runs it owned are let go, and it resolves `dropped` once its loader settles. It never commits.
+- **Opens and history presents commit as transitions**, tagged `<prefix>:open|replace|close|back|forward` plus `<prefix>:workspace-only` or `<prefix>:overlay-only`. They carry no tags at all when neither of those slots changed. Pending tickets, closes and pops commit as default updates.
+- **History** holds at most 50 entries and never two equal ones in a row. It keeps only links that can still open (a retained link survives while it is committed). Follow memory holds at most 200 keys per slot.
+- **Codecs never throw.** `decodeHistory` and `parseTileSet` return what is valid plus typed drops, re-validated against the current catalog.
+
+## API
+
+| Export | What it does |
+| --- | --- |
+| `defineEntrypoint({ id?, index?, params?, tileset?, viewBoundary?, availability?, preload?, loader?, resolve? })` | Declares a routable screen. `link(params)`, `uri(params)` and `is(link)` work once a catalog discovered it. |
+| `declareSurfaces(kinds, { retain?, follow?, keep?, covers?, persist? })` | Slots beyond `workspace` and `overlay` (both `single`), with every option validated up front. |
+| `buildCatalogFromModules(modules, { surfaces?, transcriptCardSchema? })` | Discovery from `import.meta.glob`-style records. It reports every problem in one `CatalogValidationError`. |
+| `createNavigationRuntime(catalog, options, { clock? })` | `{ catalog, store, navigation, actions, tilesets, slots }`, see below. |
+| `createSpiceApp(modules, { surfaces?, links?, navigation, stores?, clock? })` | Catalog plus runtime plus what `<Spice.Root>` provides. |
+| `redirect(link, { history? })`, `external(url)`, `handled()` | What a loader (returns or throws a redirect) or `resolve` hook gives back. |
+| `available()`, `hidden()`, `retained(reason)`, `unavailable(reason)` | Availability policy results; the policies along an entry's path fold outermost first. |
+| `locationText`, `sameLink`, `parseLocation(catalog, text)` | Link identity and its inverse. |
+| `encodeHistory` / `decodeHistory`, `encodeTileSet` / `parseTileSet`, `listTilePanes`, `focusedTileTab` | Versioned JSON (`HISTORY_CODEC_VERSION`, `TILESET_CODEC_VERSION` = 1). |
+| `Spice.Root`, `Spice.Workspace`, `Spice.Overlay`, `Spice.Slot`, `Spice.Tile` | Rendering: slots as `<Activity>` layers (retained recents hidden), tiles kept alive per `keep`. |
+| `Link`, `useAppNavigation`, `useNavigationActions`, `useNavigationRuntime`, `useLeaveGuard`, `useMountedTiles`, `usePaneTransition`, `PaneTransition`, `EntrypointBoundary` | React surface. |
+| `loadTranscriptCard(card)`, `useTranscriptCard(card)` | A discovered transcript card's view component (`TranscriptCardProps`: `{ entry }`), as a promise or suspending. |
+| `spice({ root? })` from `@usespice/navigation/vite` | Vite plugin: `import { modules } from "virtual:spice/catalog"`. |
+
+### Actions
+
+`open(link, { history, disposition, pane, side, activate, index, preview, reveal })`, `replace`, `prepare(link, { cause })` (returns its cancel), `invalidate`, `push` / `pop` (stack slots; pushes run one after another), `close`, `dismiss` (goes back when the entry was opened over the slot), `back` / `forward` / `goTo(steps | key)` and `rekey(slot, { from, to })`. Then the tile actions: `split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `restoreFocus` and `setPanes`. On `actions` they act on the focused tileset; `tileset(id)` and `tilesetOn(slot)` scope them. Last, `createTileset`, `createTilesetAt`, `closeTileset`, `closeTabs`, `retargetTabs` and `reopenClosedTab`.
+
+## Example
+
+```tsx
+// features/chat/workspace/entrypoint.ts
+import { defineEntrypoint } from "@usespice/navigation";
+import { type } from "arktype";
+
+const params = type({ id: "string" });
+export default defineEntrypoint<{ readonly id: string }, Chat>({
+  params: { "~standard": params["~standard"] },
+  loader: (link, { signal }) => fetchChat(link.params.id, signal),
+});
+
+// features/chat/workspace/view.tsx
+export default ({ preloaded }: ViewProps<{ readonly id: string }, Chat>) => (
+  <ChatView chat={preloaded} />
+);
+
+// main.tsx
+import { createStore } from "@usespice/core";
+import { createSpiceApp, Spice } from "@usespice/navigation";
+import { modules } from "virtual:spice/catalog";
+
+const app = createSpiceApp(modules, {
+  navigation: {
+    facts: createStore({ signedIn: true }, { name: "facts" }),
+    onEntrypointError: (error) => console.error(error),
+  },
+});
+
+export const Shell = () => (
+  <Spice.Root app={app} home={Home}>
+    <Spice.Workspace />
+    <Spice.Overlay />
+  </Spice.Root>
+);
+```
+
+## Typed slots
+
+`declareSurfaces` keeps the kinds it is given, and the type flows through `createSpiceApp` (or `buildCatalogFromModules` and `createNavigationRuntime`) to what the runtime presents. A single slot presents `Link | null`, a stack `readonly Link[]` (empty when nothing is open, in canonical state too), and `workspace` and `overlay` are single by construction. `useAppNavigation()` carries every action except `rekey`, which stays on `useNavigationActions()`. `app.runtime.store.getState().panel` is typed from the app value itself. React hooks have no app value to infer from, so register the app once:
+
+```ts
+declare module "@usespice/navigation" {
+  interface Register {
+    app: typeof app;
+  }
+}
+
+const navigation = useAppNavigation();
+navigation.workspace; // Link | null
+navigation.panel; // readonly Link[], for declareSurfaces({ panel: "stack" })
+```
+
+Without a registration, `useAppNavigation()` still types `workspace` and `overlay` as `Link | null`. Slot options are typed too: `declareSurfaces({ panel: "stack" }, { retain: { panle: 1 } })` does not compile.
+
+## Browser history
+
+Desktop shells navigate without URLs; a web app wants real ones. `connectBrowserHistory` from `@usespice/navigation/browser` mirrors the runtime to `window.history`. It is opt-in, and nothing of it runs or loads unless you call it.
+
+```ts
+import { connectBrowserHistory } from "@usespice/navigation/browser";
+
+const disconnect = connectBrowserHistory(app.runtime, {
+  toUrl: (link) => (chat.is(link) ? `/chat/${link.params.id}` : null),
+  fromUrl: (url) => {
+    const id = /^\/chat\/(?<id>[\w-]+)$/u.exec(url)?.groups?.id;
+    return id === undefined ? null : chat.link({ id });
+  },
+});
+```
+
+- **URLs follow the runtime's own history.** A new history entry pushes a URL and a rewritten one (`replace`) replaces it. A move to an entry the browser holds (`actions.back()`, `goTo`) makes the browser go there too. Each browser entry records the runtime entry it stands for.
+- **The browser drives the runtime.** Back and forward (`popstate`) restore the matching runtime entry, leave guards included; when a guard vetoes, the browser returns to where it was. A browser entry the runtime no longer has opens its URL through `fromUrl`.
+- **Boot opens the current URL** in place of the first entry, when `fromUrl` maps it.
+- **`<Link>` renders `toUrl` hrefs**, unless the app's own link policy maps URLs, so a modified click opens the real URL in a new tab.
+- The URL names one slot's link (`slot`, default `workspace`), and the empty slot is `home` (default `/`). URLs are app-relative: `pathname + search + hash`.
+- With browser history, leave `navigation.history` persistence off: the browser keeps the history.
+
+## Vite plugin
+
+`spice()` from `@usespice/navigation/vite` serves one virtual module, `virtual:spice/catalog` (also exported as `CATALOG_MODULE`). Its only export, `modules`, holds the records `createSpiceApp` and `buildCatalogFromModules` take: every `entrypoint.ts`, `card.ts`, `loading.tsx` and `error.tsx` under `root` as eager modules, and every `view.tsx` and `layout.tsx` as lazy ones, so views are code-split per entrypoint.
+
+```ts
+// vite.config.ts
+import { spice } from "@usespice/navigation/vite";
+import { defineConfig } from "vite";
+
+export default defineConfig({ plugins: [spice({ root: "/src" })] }); // root defaults to /src
+```
+
+Declare the module for TypeScript once in the app:
+
+```ts
+declare module "virtual:spice/catalog" {
+  export const modules: readonly import("@usespice/navigation").CatalogModule[];
+}
+```
+
+Without Vite, pass the same records yourself, for example from `import.meta.glob` or a hand-written list of `{ path, module }`.
+
+## App identity
+
+An app names itself in `spice.config.mjs` at its root: `export default { app: { id: "notes" }, telemetry: true }` (telemetry defaults to true). The `spice()` plugin stamps that into the build as defines. Other bundlers spread `await spiceDefines(import.meta.dirname)` from `@usespice/navigation/build` into their `define`. At runtime, `telemetryEnabled()` reads the flag and `appId()` the id, which render tracing uses as its service name. A `telemetry: false` app is stamped without an id, so check `telemetryEnabled()` first. `appId()` throws `SpiceAppIdNotStampedError` in a build that carries no id.
+
+## Render tracing
+
+Every entrypoint view and `layout.tsx` sits in a `<Profiler>`, and a `loading.tsx` fallback is timed: an insertion effect stamps when it appears and a layout cleanup when it leaves. Give the app a sink to get the events:
+
+```ts
+import { createStore } from "@usespice/core";
+import { createSpiceApp } from "@usespice/navigation";
+import { otlpSink } from "@usespice/navigation/tracing";
+import { modules } from "virtual:spice/catalog";
+
+export const app = createSpiceApp(modules, {
+  navigation: {
+    facts: createStore({}, { name: "facts" }),
+    onEntrypointError: (error) => console.error(error),
+  },
+  tracing: otlpSink({ endpoint: "http://localhost:4318/v1/traces" }),
+  budgets: { "workspace:notes": 16, home: 50 },
+});
+```
+
+- Events (`RenderEvent` from `@usespice/core`) name their view: `boundary` (the entrypoint id, `layout:<id>` for its layout, `<boundary>#<link>` inside a tile, `home`), `entrypoint`, `budgetId`, `slot` and `link`. Kinds: `render` (React reports these in development and profiling builds only), `fallback-shown`, `fallback-dismissed` (with `durationMs`), `view-dismissed` (unmounted or hidden), and `first-presented` once, when the first workspace view or home commits.
+- `budgets` maps budget ids (`<slot>:<feature>[/<segments>]`, `layout:<slot>:<feature>...`, `home`) to milliseconds. A render or loading wait past its budget says `overBudget: true` and is measured on the performance timeline as `spice.over-budget:<budgetId>`, where browser profilers show it.
+- Sinks from `@usespice/navigation/tracing`: `otlpSink({ endpoint, serviceName?, headers?, flushMs? })` posts OTLP protobuf spans (service name: the stamped app id; nothing is sent when the build has `telemetry: false`), and `portSink(port)` posts `{ type: "spice.render-trace", events }` to a `MessagePort`, worker or window. A sink is any `{ record(event) }`.
+- A host can trace an app that has no `tracing` option: it sets `globalThis[Symbol.for("spice.render-trace.session")] = { sampleRate, port?, endpoint? }` before the app loads. The app then loads its sink module (only then) and keeps the events from before it loaded. `sampleRate` in (0, 1] is required.
+- `app.tracing` resolves to the sink in use (the option, the session's, or null when there is none or the load was sampled out). It rejects when the session record is malformed.
+- Off costs nothing: with no sink, budgets or devtools watching, views build no events, and the profilers stay mounted so turning tracing on never remounts a view. A navigation re-renders only the views whose link or slot revision changed.
+
+## Devtools
+
+With a hook installed (`globalThis.__SPICE_DEVTOOLS_HOOK__`), every runtime registers an `app` target named by `options.name` (default `app`):
+
+- `currentLocation()` gives `{ slots: [{ name, kind, committed, pending }], history: { index, entries }, cause }`, with links as location texts and `pending` as `{ text, ticket }`.
+- `entrypoints()` gives `[{ id, surface }]`.
+- `openLocation(text)` opens a location text (its outcome), or gives `{ ok: false, reason }` when the text does not parse.
+- `watchLocation(listener)` calls `listener` on every store change.
+- `budgets()` gives the app's budgets, and `watchRenders(listener)` streams its render events while watched.
+
+## Design notes
+
+- **Catalog entries are descriptions.** `CatalogEntry` holds ids, paths and labels. The declaration, its options and the module loaders stay with the runtime, so the public catalog carries no functions.
+- **Loader runs are owned.** Opens and prepares own a run. When the last owner lets go before the run settles, its signal aborts. A settled run is never aborted. Views read runs per slot revision, so a newer run (a prepare) never replaces what a committed view shows until the slot commits again, and a run with no mounted view left is dropped.
+- **Follow memory is write-through:** the row of the live key always holds what the following slot shows. A key change files nothing extra and swaps in the new key's row, or idle when it has none.
+- **Keep-alive counts presence.** A tile is mounted (present) and either active or not. It is kept only after being shown, and a release settles a microtask later, so React re-running an effect for an `active` flip reads as hidden, not gone.
+- **Boot restore keeps the restored entry and what follows it.** When saved history does not fit the 50-entry limit, the window starts at the saved current entry, moving back only as far as the end of the saved entries requires.
+- **Per-key rows are keyed by follow keys.** A `rows: "per-key"` route on a following slot keeps one row per key of the slot it follows; tab opens land in the current key's row, `rekey` moves (or merges) the row before it moves follow memory, and an emptied row keeps one empty pane. See `docs/navigation.md`.

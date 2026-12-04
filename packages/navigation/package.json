@@ -1,0 +1,42 @@
+{
+  "name": "@usespice/navigation",
+  "version": "0.0.0",
+  "private": true,
+  "description": "File-based navigation for React 19 apps on Spice: surfaces, typed links, loaders, leave guards, history and tilesets.",
+  "keywords": [
+    "navigation",
+    "react",
+    "react-19",
+    "routing",
+    "spice",
+    "tileset",
+    "vite"
+  ],
+  "homepage": "https://binbandit.github.io/spice/docs/packages/navigation/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/navigation"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./browser": "./src/browser/history.ts",
+    "./build": "./src/build/index.ts",
+    "./vite": "./src/vite/plugin.ts",
+    "./tracing": "./src/tracing/index.ts"
+  },
+  "dependencies": {
+    "@standard-schema/spec": "^1.1.0",
+    "@usespice/core": "workspace:*",
+    "@usespice/react": "workspace:*",
+    "@usespice/scheduling": "workspace:*"
+  },
+  "peerDependencies": {
+    "react": "^19.2.0"
+  }
+}
