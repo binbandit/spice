@@ -6,6 +6,7 @@ import type { LeaveGuards } from "@/runtime/guards";
 import type { LoaderCache } from "@/runtime/loaders";
 import type { PresentedState } from "@/state/presented";
 import type { KeepAlive } from "@/tiles/keep";
+import type { RenderRecorder } from "@/tracing/recorder";
 
 /** A React root presenting the runtime: while attached, the `navigation` store shows what it committed. */
 export interface Presenter {
@@ -27,6 +28,8 @@ export interface RuntimeInternals {
   readonly report: ReportEntrypointError;
   readonly clock: Clock;
   readonly attachPresenter: () => Presenter;
+  /** Where views report renders and loading fallbacks. */
+  readonly renders: RenderRecorder;
   /** Set while browser history is connected; `<Link>` falls back to it for hrefs. */
   readonly urls: { current: UrlMapping | null };
 }

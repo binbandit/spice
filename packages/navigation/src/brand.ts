@@ -34,3 +34,18 @@ export const stampedAppId = (): string | undefined =>
 /** The stamped telemetry flag, or undefined in a build that was not stamped. */
 export const stampedTelemetry = (): boolean | undefined =>
   typeof __ORNI_TELEMETRY__ === "boolean" ? __ORNI_TELEMETRY__ : undefined;
+
+/** The `Symbol.for` key of `RENDER_TRACE_SESSION`, for a host script that does not import Orni. */
+export const RENDER_TRACE_SESSION_KEY = `${BRAND}.render-trace.session`;
+
+/** What a host puts on `globalThis`, before the app loads, to have it trace renders (a `RenderTraceSession`). */
+export const RENDER_TRACE_SESSION = Symbol.for(RENDER_TRACE_SESSION_KEY);
+
+/** The instrumentation scope of render spans, and their attributes' prefix: `<brand>.entrypoint`, ... */
+export const TRACE_ATTRIBUTE_PREFIX = BRAND;
+
+/** What `portSink` posts: `{ type: RENDER_TRACE_MESSAGE, events }`. */
+export const RENDER_TRACE_MESSAGE = `${BRAND}.render-trace`;
+
+/** The performance-timeline measure an over-budget render or loading wait gets, followed by its budget id. */
+export const OVER_BUDGET_MEASURE = `${BRAND}.over-budget:`;

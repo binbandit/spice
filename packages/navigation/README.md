@@ -135,6 +135,33 @@ Without Vite, pass the same records yourself, for example from `import.meta.glob
 
 An app names itself in `orni.config.mjs` at its root: `export default { app: { id: "notes" }, telemetry: true }` (telemetry defaults to true). The `orni()` plugin stamps that into the build as defines. Other bundlers spread `await orniDefines(import.meta.dirname)` from `@orni/navigation/build` into their `define`. At runtime, `telemetryEnabled()` reads the flag and `appId()` the id, which render tracing uses as its service name. A `telemetry: false` app is stamped without an id, so check `telemetryEnabled()` first. `appId()` throws `OrniAppIdNotStampedError` in a build that carries no id.
 
+## Render tracing
+
+Every entrypoint view and `layout.tsx` sits in a `<Profiler>`, and a `loading.tsx` fallback is timed: an insertion effect stamps when it appears and a layout cleanup when it leaves. Give the app a sink to get the events:
+
+```ts
+import { createStore } from "@orni/core";
+import { createOrniApp } from "@orni/navigation";
+import { otlpSink } from "@orni/navigation/tracing";
+import { modules } from "virtual:orni/catalog";
+
+export const app = createOrniApp(modules, {
+  navigation: {
+    facts: createStore({}, { name: "facts" }),
+    onEntrypointError: (error) => console.error(error),
+  },
+  tracing: otlpSink({ endpoint: "http://localhost:4318/v1/traces" }),
+  budgets: { "workspace:notes": 16, home: 50 },
+});
+```
+
+- Events (`RenderEvent` from `@orni/core`) name their view: `boundary` (the entrypoint id, `layout:<id>` for its layout, `<boundary>#<link>` inside a tile, `home`), `entrypoint`, `budgetId`, `slot` and `link`. Kinds: `render` (React reports these in development and profiling builds only), `fallback-shown`, `fallback-dismissed` (with `durationMs`), `view-dismissed` (unmounted or hidden), and `first-presented` once, when the first workspace view or home commits.
+- `budgets` maps budget ids (`<slot>:<feature>[/<segments>]`, `layout:<slot>:<feature>...`, `home`) to milliseconds. A render or loading wait past its budget says `overBudget: true` and is measured on the performance timeline as `orni.over-budget:<budgetId>`, where browser profilers show it.
+- Sinks from `@orni/navigation/tracing`: `otlpSink({ endpoint, serviceName?, headers?, flushMs? })` posts OTLP protobuf spans (service name: the stamped app id; nothing is sent when the build has `telemetry: false`), and `portSink(port)` posts `{ type: "orni.render-trace", events }` to a `MessagePort`, worker or window. A sink is any `{ record(event) }`.
+- A host can trace an app that has no `tracing` option: it sets `globalThis[Symbol.for("orni.render-trace.session")] = { sampleRate, port?, endpoint? }` before the app loads. The app then loads its sink module (only then) and keeps the events from before it loaded. `sampleRate` in (0, 1] is required.
+- `app.tracing` resolves to the sink in use (the option, the session's, or null when there is none or the load was sampled out). It rejects when the session record is malformed.
+- Off costs nothing: with no sink, budgets or devtools watching, views build no events, and the profilers stay mounted so turning tracing on never remounts a view. A navigation re-renders only the views whose link or slot revision changed.
+
 ## Devtools
 
 With a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), every runtime registers an `app` target named by `options.name` (default `app`):
@@ -143,6 +170,7 @@ With a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), every runtime regis
 - `entrypoints()` gives `[{ id, surface }]`.
 - `openLocation(text)` opens a location text (its outcome), or gives `{ ok: false, reason }` when the text does not parse.
 - `watchLocation(listener)` calls `listener` on every store change.
+- `budgets()` gives the app's budgets, and `watchRenders(listener)` streams its render events while watched.
 
 ## Design notes
 
@@ -151,9 +179,4 @@ With a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), every runtime regis
 - **Follow memory is write-through:** the row of the live key always holds what the following slot shows. A key change files nothing extra and swaps in the new key's row, or idle when it has none.
 - **Keep-alive counts presence.** A tile is mounted (present) and either active or not. It is kept only after being shown, and a release settles a microtask later, so React re-running an effect for an `active` flip reads as hidden, not gone.
 - **Boot restore keeps the restored entry and what follows it.** When saved history does not fit the 50-entry limit, the window starts at the saved current entry, moving back only as far as the end of the saved entries requires.
-
 - **Per-key rows are keyed by follow keys.** A `rows: "per-key"` route on a following slot keeps one row per key of the slot it follows; tab opens land in the current key's row, `rekey` moves (or merges) the row before it moves follow memory, and an emptied row keeps one empty pane. See `docs/navigation.md`.
-
-## Not implemented yet
-
-- Render budgets and tracing (`Profiler` around views, the `tracing` option).

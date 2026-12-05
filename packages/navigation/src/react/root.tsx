@@ -2,6 +2,7 @@ import { StoresProvider, useStoreValue } from "@orni/react";
 import {
   Activity,
   addTransitionType,
+  memo,
   startTransition,
   useContext,
   useLayoutEffect,
@@ -33,6 +34,7 @@ import type { Frame, RootValue } from "@/react/context";
 import { EntrypointView } from "@/react/entrypoint-view";
 import { HomeAndIndexError } from "@/react/home-and-index-error";
 import { SlotNotDeclaredError } from "@/react/slot-not-declared-error";
+import { HOME_SUBJECT, TracedView } from "@/react/traced";
 import { internalsOf } from "@/runtime/internals";
 import type { RuntimeInternals } from "@/runtime/internals";
 import { linksOf, topOf } from "@/state/committed";
@@ -258,6 +260,15 @@ const SlotView = ({
 export const workspaceIsHome = (link: Link | null | undefined): boolean =>
   link === null || link === undefined;
 
+const TracedHome = ({ Home }: { readonly Home: ComponentType }) => (
+  <TracedView presents subject={HOME_SUBJECT}>
+    <Home />
+  </TracedView>
+);
+
+/** The home component, profiled as `home`; memoized so opening a screen only hides it. */
+const HomeView = memo(TracedHome);
+
 const Workspace = ({
   transition,
 }: {
@@ -280,7 +291,7 @@ const Workspace = ({
   return (
     <>
       <Activity mode={atHome ? "visible" : "hidden"} name={HOME_ACTIVITY}>
-        <Home />
+        <HomeView Home={Home} />
       </Activity>
       {slot}
     </>

@@ -1,4 +1,4 @@
-import { Suspense, use, useLayoutEffect } from "react";
+import { Suspense, memo, use, useLayoutEffect } from "react";
 import type { ComponentType, ReactNode } from "react";
 
 import type { Catalog } from "@/catalog/catalog";
@@ -10,6 +10,7 @@ import type { Link } from "@/links/link";
 import { ScopeContext, useRoot } from "@/react/context";
 import { EntrypointBoundary } from "@/react/entrypoint-boundary";
 import type { ErrorViewProps } from "@/react/props";
+import { TracedFallback, TracedView, subjectOf } from "@/react/traced";
 import { entryOf } from "@/runtime/context";
 import type { EntrypointError } from "@/runtime/errors";
 import type { GuardScope } from "@/runtime/guards";
@@ -98,12 +99,7 @@ const LayoutContent = ({
   return <Layout activeChild={activeChild}>{children}</Layout>;
 };
 
-/**
- * One link's entrypoint: its view under every ancestor `layout.tsx`, each behind an error boundary (the entry's
- * `error.tsx`, or the default) and a Suspense boundary showing the nearest `loading.tsx`. The view reads its
- * chunk and its loader value with `use`, per slot revision.
- */
-export const EntrypointView = ({
+const LinkEntrypoint = ({
   link,
   revision,
   scope,
@@ -129,8 +125,16 @@ export const EntrypointView = ({
     });
   };
   const Loading = loadingOf(catalog, entry);
-  // oxlint-disable-next-line react/static-components -- a module's component, loaded once and stable; not created here
-  const fallback = Loading === null ? null : <Loading />;
+  const tile = scope.kind === "tile";
+  const subject = subjectOf(entry, link, { part: "view", tile });
+  // Without a loading.tsx the wait shows nothing, and nothing is timed.
+  const fallback =
+    Loading === null ? null : (
+      <TracedFallback subject={subject}>
+        {/* oxlint-disable-next-line react/static-components -- a module's component, loaded once and stable */}
+        <Loading />
+      </TracedFallback>
+    );
   const Fallback = entry.errorView?.Component ?? DefaultErrorView;
   let content: ReactNode = (
     <EntrypointBoundary
@@ -144,14 +148,20 @@ export const EntrypointView = ({
       resetKey={link}
     >
       <Suspense fallback={fallback}>
-        <ViewContent entry={entry} link={link} revision={revision} />
+        <TracedView
+          presents={scope.kind === "slot" && scope.surface === "workspace"}
+          subject={subject}
+        >
+          <ViewContent entry={entry} link={link} revision={revision} />
+        </TracedView>
       </Suspense>
     </EntrypointBoundary>
   );
   // Layouts wrap from the entry outwards, so the outermost ancestor's layout ends up outside.
   for (const [depth, id] of [...entry.path.entries()].toReversed()) {
-    const layout = recordById(catalog, id)?.layout;
-    if (layout === undefined) {
+    const owner = recordById(catalog, id);
+    const layout = owner?.layout;
+    if (owner === null || layout === undefined) {
       continue;
     }
     const childId = entry.path[depth + 1];
@@ -168,12 +178,24 @@ export const EntrypointView = ({
         resetKey={link}
       >
         <Suspense fallback={fallback}>
-          <LayoutContent activeChild={child} layout={layout}>
-            {content}
-          </LayoutContent>
+          <TracedView
+            subject={subjectOf(owner, link, { part: "layout", tile })}
+          >
+            <LayoutContent activeChild={child} layout={layout}>
+              {content}
+            </LayoutContent>
+          </TracedView>
         </Suspense>
       </EntrypointBoundary>
     );
   }
   return <ScopeContext value={scope}>{content}</ScopeContext>;
 };
+
+/**
+ * One link's entrypoint: its view under every ancestor `layout.tsx`, each behind an error boundary (the entry's
+ * `error.tsx`, or the default) and a Suspense boundary showing the nearest `loading.tsx`. The view reads its
+ * chunk and its loader value with `use`, per slot revision. Memoized: a navigation elsewhere re-renders no view
+ * whose link, revision and scope stayed the same.
+ */
+export const EntrypointView = memo(LinkEntrypoint);

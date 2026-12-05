@@ -10,6 +10,7 @@ import type { NavOutcome } from "@/runtime/context";
 import { linksOf } from "@/state/committed";
 import type { Committed } from "@/state/committed";
 import type { NavigationStore } from "@/state/store";
+import type { RenderRecorder } from "@/tracing/recorder";
 
 const textsOf = (
   committed: Committed
@@ -49,8 +50,10 @@ export const registerApp = (parts: {
   readonly catalog: Catalog;
   readonly store: NavigationStore;
   readonly open: (link: Link) => Promise<NavOutcome>;
+  readonly renders: RenderRecorder;
 }): Unsubscribe | null =>
   registerDevtools(() => ({
+    budgets: () => parts.renders.budgets,
     currentLocation: () => locationOf(parts.store),
     entrypoints: () =>
       parts.catalog.entrypoints.map(({ id, surface }) => ({ id, surface })),
@@ -63,4 +66,5 @@ export const registerApp = (parts: {
         : { ok: false, reason: parsed.reason };
     },
     watchLocation: (listener) => parts.store.subscribe(() => listener()),
+    watchRenders: (listener) => parts.renders.add(listener),
   }));

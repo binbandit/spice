@@ -43,6 +43,8 @@ import type {
   TilesetActions,
   TilesetReader,
 } from "@/tiles/types";
+import { RenderRecorder } from "@/tracing/recorder";
+import type { RenderBudgets, RenderSink } from "@/tracing/types";
 
 export interface RuntimeOptions<Facts, Deps> {
   /** How devtools label this app (default `app`). */
@@ -67,6 +69,15 @@ export interface RuntimeOptions<Facts, Deps> {
     readonly onLoadError?: (error: unknown) => void;
     readonly onSaveError?: (error: unknown) => void;
   };
+}
+
+/** What the runtime runs on, beside its options: the app (`createOrniApp`) passes these through. */
+export interface RuntimeExtras {
+  readonly clock?: Clock;
+  /** Where views report how long they render and how long their loading fallbacks show. */
+  readonly tracing?: RenderSink;
+  /** Milliseconds per budget id; events past their budget say `overBudget` and get a performance measure. */
+  readonly budgets?: RenderBudgets;
 }
 
 export interface NavigationActions extends TilesetActions {
@@ -154,12 +165,12 @@ export function createNavigationRuntime<
 >(
   catalog: Catalog<S>,
   options: RuntimeOptions<Facts, Deps>,
-  extra?: { readonly clock?: Clock }
+  extra?: RuntimeExtras
 ): NavigationRuntime<S>;
 export function createNavigationRuntime<Facts, Deps>(
   catalog: Catalog,
   options: RuntimeOptions<Facts, Deps>,
-  extra: { readonly clock?: Clock } = {}
+  extra: RuntimeExtras = {}
 ): NavigationRuntime {
   const followKeys = options.follow ?? {};
   for (const [follower, followed] of followersOf(catalog.surfaces)) {
@@ -461,7 +472,12 @@ export function createNavigationRuntime<Facts, Deps>(
     });
   }
 
-  registerApp({ catalog, name: options.name ?? "app", open, store });
+  const renders = new RenderRecorder(extra.budgets);
+  const { tracing } = extra;
+  if (tracing !== undefined) {
+    renders.add((event) => tracing.record(event));
+  }
+  registerApp({ catalog, name: options.name ?? "app", open, renders, store });
 
   const runtime: NavigationRuntime = {
     actions,
@@ -489,6 +505,7 @@ export function createNavigationRuntime<Facts, Deps>(
     clock,
     guards,
     keep: tiles.keep,
+    renders,
     urls: { current: null },
     loaders,
     report,
