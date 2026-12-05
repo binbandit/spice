@@ -1,9 +1,9 @@
 // The panel protocol: what a running app (the collector) and a panel or bridge say to each other.
-import type { CommitKind, MeasureEntry } from "@orni/core";
+import type { CommitKind, MeasureEntry, RenderEvent } from "@orni/core";
 
 import type { EncodedValue } from "@/collector/encode";
 
-export const protocolVersion = 3;
+export const protocolVersion = 4;
 
 /**
  * `early`: the hook was installed before the app created its stores, so every target is visible.
@@ -61,6 +61,10 @@ export interface AppRow {
     readonly surface: string | null;
   }[];
   readonly canNavigate: boolean;
+  /** Whether the app reports render timings (the Renders page). */
+  readonly tracesRenders: boolean;
+  /** Render budgets by budget id, in ms. */
+  readonly budgets: Readonly<Record<string, number>>;
 }
 
 /** Every collection is keyed by its rows' `name`. */
@@ -116,6 +120,11 @@ export type ProcessMessage =
       readonly name: string;
     }
   | { readonly type: "measures"; readonly entries: readonly MeasureEntry[] }
+  | {
+      readonly type: "renders";
+      readonly app: string;
+      readonly events: readonly RenderEvent[];
+    }
   | {
       readonly type: "navigate-result";
       readonly id: number;
@@ -223,6 +232,7 @@ const processTypes = new Set<string>([
   "store-value",
   "store-missing",
   "measures",
+  "renders",
   "navigate-result",
 ] satisfies ProcessMessage["type"][]);
 

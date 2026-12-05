@@ -11,6 +11,7 @@ import type {
   MeasureEntry,
   Measures,
   RegistryTarget,
+  RenderEvent,
   RpcEdgeTarget,
   StoreTarget,
   Unsubscribe,
@@ -20,6 +21,7 @@ import type { DevtoolsChannel } from "@/channel/channel";
 import { encodeValue } from "@/collector/encode";
 import { attachDevtoolsHook } from "@/collector/hub";
 import type { DevtoolsHub } from "@/collector/hub";
+import { asRenderEvent, budgetsOf } from "@/collector/renders";
 import { declarationSite } from "@/collector/site";
 import { isPanelMessage, protocolVersion } from "@/protocol";
 import type {
@@ -88,6 +90,7 @@ const collectionOf = {
 } as const satisfies Record<Entry["kind"], Collection>;
 
 const maxPendingMeasures = 5000;
+const maxPendingRenders = 5000;
 
 const defaultSchedule = (flush: () => void): void => {
   setTimeout(flush, 0);
@@ -221,6 +224,7 @@ const appRow = (
 ): AppRow => {
   const { target } = entry;
   return {
+    budgets: budgetsOf(target.budgets?.() ?? {}),
     canNavigate: target.openLocation !== undefined,
     entrypoints: (target.entrypoints?.() ?? []).map((entrypoint) => ({
       id: entrypoint.id,
@@ -228,6 +232,7 @@ const appRow = (
     })),
     location: encodeValue(target.currentLocation(), { budget }).value,
     name: entry.name,
+    tracesRenders: target.watchRenders !== undefined,
   };
 };
 
@@ -254,9 +259,13 @@ export const startCollector = (options: CollectorOptions): Collector => {
   let watching = false;
   let measuring = false;
   const watchReleases = new Map<number, Unsubscribe>();
+  const failedWatches = new Map<number, string>();
   const pendingCommits = new Map<string, StoreCommit>();
   const dirty = new Map<Collection, Set<string>>();
   let pendingMeasures: MeasureEntry[] = [];
+  // Render events per app name, sent once per task like commits.
+  const pendingRenders = new Map<string, RenderEvent[]>();
+  let pendingRenderCount = 0;
   let flushScheduled = false;
 
   const send = (message: ProcessMessage) => channel.send(message);
@@ -288,9 +297,15 @@ export const startCollector = (options: CollectorOptions): Collector => {
       send({ entries: pendingMeasures, type: "measures" });
       pendingMeasures = [];
     }
+    // Patches first: a render batch can name an app the panel has not heard of yet.
     if (dirty.size > 0) {
       send({ patch: takePatch(), type: "snapshot-patch" });
     }
+    for (const [app, events] of pendingRenders) {
+      send({ app, events, type: "renders" });
+    }
+    pendingRenders.clear();
+    pendingRenderCount = 0;
   };
 
   const scheduleFlush = () => {
@@ -427,13 +442,52 @@ export const startCollector = (options: CollectorOptions): Collector => {
         }
       }
     }
-    const warnings =
-      hub.mode === "late"
+    const warnings = [
+      ...(hub.mode === "late"
         ? [
             "The devtools hook was installed after the app started: stores created before it are missing. Import @orni/devtools/install before the app.",
           ]
-        : [];
+        : []),
+      ...failedWatches.values(),
+    ];
     return { apps, edges, families, graphs, stores, warnings };
+  };
+
+  const watchLocation = (
+    id: number,
+    entry: Extract<Entry, { kind: "app" }>
+  ) => {
+    const app = entry.target;
+    const watch = app.watchLocation;
+    return watch === undefined
+      ? null
+      : hub.tap<undefined>(
+          id,
+          (emit) => watch.call(app, () => emit(undefined)),
+          () => markDirty("apps", entry.name)
+        );
+  };
+
+  const watchRenders = (id: number, entry: Extract<Entry, { kind: "app" }>) => {
+    const app = entry.target;
+    const watch = app.watchRenders;
+    return watch === undefined
+      ? null
+      : hub.tap<unknown>(
+          `renders:${id}`,
+          (emit) => watch.call(app, emit),
+          (reported) => {
+            const event = asRenderEvent(reported);
+            if (event === null || pendingRenderCount >= maxPendingRenders) {
+              return;
+            }
+            const events = pendingRenders.get(entry.name) ?? [];
+            events.push(event);
+            pendingRenders.set(entry.name, events);
+            pendingRenderCount += 1;
+            scheduleFlush();
+          }
+        );
   };
 
   // What watching an entry listens to. Only commits mark rows: subscriber counts have no event (panels `refresh`).
@@ -465,15 +519,18 @@ export const startCollector = (options: CollectorOptions): Collector => {
         );
       }
       case "app": {
-        const app = entry.target;
-        const { watchLocation } = app;
-        return watchLocation === undefined
-          ? null
-          : hub.tap<undefined>(
-              id,
-              (emit) => watchLocation.call(app, () => emit(undefined)),
-              () => markDirty("apps", entry.name)
-            );
+        const stopLocation = watchLocation(id, entry);
+        let stopRenders: Unsubscribe | null = null;
+        try {
+          stopRenders = watchRenders(id, entry);
+        } catch (error) {
+          stopLocation?.();
+          throw error;
+        }
+        return () => {
+          stopLocation?.();
+          stopRenders?.();
+        };
       }
       default: {
         return null;
@@ -481,16 +538,26 @@ export const startCollector = (options: CollectorOptions): Collector => {
     }
   };
 
+  // A target whose watch throws is left unwatched and named in the snapshot's warnings; the rest keep working.
   const startWatching = (id: number, entry: Entry) => {
-    const release = watchEntry(id, entry);
-    if (release !== null) {
-      watchReleases.set(id, release);
+    try {
+      const release = watchEntry(id, entry);
+      if (release !== null) {
+        watchReleases.set(id, release);
+      }
+      failedWatches.delete(id);
+    } catch (error) {
+      failedWatches.set(
+        id,
+        `Devtools could not watch ${entry.kind} "${entry.name}": ${errorText(error)}`
+      );
     }
   };
 
   const stopWatching = (id: number) => {
     watchReleases.get(id)?.();
     watchReleases.delete(id);
+    failedWatches.delete(id);
   };
 
   const markEntry = (id: number, entry: Entry) => {
@@ -540,6 +607,8 @@ export const startCollector = (options: CollectorOptions): Collector => {
       }
       pendingCommits.clear();
       pendingMeasures = [];
+      pendingRenders.clear();
+      pendingRenderCount = 0;
       dirty.clear();
     }
     watching = next;

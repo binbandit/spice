@@ -21,7 +21,9 @@ import {
   buildCatalogFromModules,
   createNavigationRuntime,
   defineEntrypoint,
+  Orni,
 } from "@orni/navigation";
+import type { Link, OrniApp } from "@orni/navigation";
 import { StoresProvider, useStoreHandle, useStoreValue } from "@orni/react";
 import {
   bridgeEdge,
@@ -170,31 +172,86 @@ memberOf(draftStore, 3).set("NDJSON over a unix socket");
 createStore({ message: "Saved" }, { name: "toast" });
 createStore({ message: "Copied" }, { name: "toast" });
 
-// A real navigation runtime and a real rpc edge, which register themselves with the hook.
+// A real navigation runtime and a real rpc edge, which register themselves with the hook. The views give the
+// Renders page something to time: the todos view is deliberately slow, and the todo and settings views load
+// behind fallbacks (the todo one past its budget).
+const pause = (ms: number) => {
+  const { promise, resolve } = Promise.withResolvers<undefined>();
+  setTimeout(resolve, ms);
+  return promise;
+};
+
 const todosScreen = defineEntrypoint();
 const todoScreen = defineEntrypoint({
+  loader: async (link: { readonly params: { readonly id: number } }) => {
+    await pause(150);
+    return link.params.id;
+  },
   params: rpcObject({ id: rpcNumber() }),
 });
 const settingsScreen = defineEntrypoint();
-const view = () => Promise.resolve({ default: () => null });
+
+const busyFor = (ms: number) => {
+  const until = performance.now() + ms;
+  while (performance.now() < until) {
+    // Spins on purpose: a view over its render budget.
+  }
+};
+
+const TodosView = () => {
+  busyFor(6);
+  return <p>All todos (a view that takes about 6ms to render).</p>;
+};
+const TodoView = ({ preloaded }: { readonly preloaded: number }) => (
+  <p>Todo {preloaded}</p>
+);
+const SettingsView = () => <p>Settings</p>;
+const Loading = () => <p className="loading">Loading…</p>;
+
+// A view's chunk arrives after `delayMs`, so its first open shows the loading fallback.
+const viewOf =
+  (component: unknown, delayMs = 0) =>
+  async () => {
+    await pause(delayMs);
+    return { default: component };
+  };
 const catalog = buildCatalogFromModules([
   {
     module: { default: todosScreen },
     path: "/features/todos/workspace/entrypoint.ts",
   },
-  { module: view, path: "/features/todos/workspace/view.tsx" },
+  { module: viewOf(TodosView), path: "/features/todos/workspace/view.tsx" },
   {
     module: { default: todoScreen },
     path: "/features/todo/workspace/entrypoint.ts",
   },
-  { module: view, path: "/features/todo/workspace/view.tsx" },
+  {
+    module: viewOf(TodoView, 400),
+    path: "/features/todo/workspace/view.tsx",
+  },
+  {
+    module: { default: Loading },
+    path: "/features/todo/workspace/loading.tsx",
+  },
   {
     module: { default: settingsScreen },
     path: "/features/settings/overlay/entrypoint.ts",
   },
-  { module: view, path: "/features/settings/overlay/view.tsx" },
+  {
+    module: viewOf(SettingsView, 120),
+    path: "/features/settings/overlay/view.tsx",
+  },
+  {
+    module: { default: Loading },
+    path: "/features/settings/overlay/loading.tsx",
+  },
 ]);
 const navigation = createNavigationRuntime(catalog, {
+  budgets: {
+    "overlay:settings": 8,
+    "workspace:todo": 300,
+    "workspace:todos": 4,
+  },
   facts: createStore({}, { name: "facts" }),
   name: "playground",
   onEntrypointError: (error) => console.error(error),
@@ -245,9 +302,7 @@ const TodoList = () => {
   const setMode = useStoreHandle(filter);
   const allTodos = useStoreHandle(todos);
   return (
-    <main
-      style={{ font: "14px system-ui", margin: "40px auto", maxWidth: 560 }}
-    >
+    <>
       <h1 style={{ fontSize: 20 }}>Playground</h1>
       <p>
         {counts.done} of {counts.total} done. Open devtools with the pill at the
@@ -305,16 +360,56 @@ const TodoList = () => {
           </li>
         ))}
       </ul>
-    </main>
+    </>
   );
 };
+
+const app: OrniApp = { catalog, runtime: navigation, stores: registry };
+
+const openScreen = (link: Link) => {
+  void navigation.actions.open(link);
+};
+
+const Screens = () => (
+  <section style={{ borderTop: "1px solid #8884", marginTop: 24 }}>
+    <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
+      <button onClick={() => openScreen(todosScreen.link())} type="button">
+        all todos
+      </button>
+      {[1, 2, 3].map((id) => (
+        <button
+          key={id}
+          onClick={() => openScreen(todoScreen.link({ id }))}
+          type="button"
+        >
+          todo {id}
+        </button>
+      ))}
+      <button onClick={() => openScreen(settingsScreen.link())} type="button">
+        settings
+      </button>
+      <button onClick={() => navigation.actions.back()} type="button">
+        back
+      </button>
+    </div>
+    <Orni.Workspace />
+    <Orni.Overlay />
+  </section>
+);
 
 const root = document.querySelector("#app");
 if (root !== null) {
   createRoot(root).render(
-    <StoresProvider stores={registry}>
-      <TodoList />
-    </StoresProvider>
+    <Orni.Root app={app}>
+      <StoresProvider stores={registry}>
+        <main
+          style={{ font: "14px system-ui", margin: "40px auto", maxWidth: 560 }}
+        >
+          <TodoList />
+          <Screens />
+        </main>
+      </StoresProvider>
+    </Orni.Root>
   );
 }
 

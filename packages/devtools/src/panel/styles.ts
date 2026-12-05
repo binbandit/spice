@@ -255,6 +255,16 @@ ${darkTokens}
 .dd-badge[data-tone="serve"] { color: var(--dd-teal); background: color-mix(in srgb, var(--dd-teal) 12%, transparent); }
 .dd-badge[data-tone="bridge"] { color: var(--dd-accent); background: var(--dd-accent-soft); }
 .dd-badges { display: inline-flex; gap: 4px; }
+.dd-badge[data-tone="loading"] { color: var(--dd-amber); background: color-mix(in srgb, var(--dd-amber) 12%, transparent); }
+.dd-over-count { color: var(--dd-red); font-weight: 500; }
+.dd-badge[data-tone="over"] { color: var(--dd-red); background: color-mix(in srgb, var(--dd-red) 12%, transparent); }
+.dd-cell-num { display: inline-flex; align-items: center; justify-content: flex-end; gap: 6px; }
+/* Two header rows: group names over their columns, each row sticky at its own offset. */
+.dd-grouped tr + tr th { top: 26px; }
+.dd-grouped th[rowspan] { vertical-align: bottom; padding-bottom: 6px; }
+.dd-table .dd-group { text-align: center; height: 22px; color: var(--dd-fg); }
+.dd-table .dd-group-start { border-left: 1px solid var(--dd-border); }
+.dd-table td[data-over="true"] { color: var(--dd-red); background: color-mix(in srgb, var(--dd-red) 10%, transparent); font-weight: 500; }
 .dd-status-cell { display: inline-flex; align-items: center; gap: 6px; }
 .dd-status-cell[data-status="computed"], .dd-status-cell[data-status="ready"] { color: var(--dd-green); }
 .dd-status-cell[data-status="stale"], .dd-status-cell[data-status="loading"] { color: var(--dd-amber); }

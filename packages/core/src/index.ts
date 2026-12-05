@@ -8,6 +8,8 @@ export type {
   DevtoolsHook,
   DevtoolsTarget,
   RegistryTarget,
+  RenderEvent,
+  RenderSubject,
   RpcEdgeTarget,
   StoreTarget,
 } from "@/devtools/hook";

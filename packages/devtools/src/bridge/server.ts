@@ -265,7 +265,9 @@ export const startBridge = async (
         }
         break;
       }
-      case "measures": {
+      // Timings are for panels; agents read snapshots and commits.
+      case "measures":
+      case "renders": {
         break;
       }
       default: {

@@ -43,6 +43,61 @@ export interface AppEntrypoint {
   readonly surface?: string | null;
 }
 
+/** Which view an event is about. */
+export interface RenderSubject {
+  /**
+   * The entrypoint id of a view, `layout:<id>` of its layout, `<boundary>#<link>` inside a tile (the tab's location
+   * text), or `home` for the home view.
+   */
+  readonly boundary: string;
+  /** The view's or layout's entrypoint; null for the home view. */
+  readonly entrypoint: string | null;
+  /** `<slot>:<feature>[/<segments>]` (`layout:` before it for a layout), or `home`: what budgets are keyed by. */
+  readonly budgetId: string;
+  readonly slot: string;
+  /** The view's location text (null for the home view and for a link without one). */
+  readonly link: string | null;
+}
+
+/** How long a view took to render or load, and whether that broke its budget. Times are `performance.now()` ms. */
+export type RenderEvent =
+  /** A `<Profiler>` commit of the view (React reports these in development and profiling builds only). */
+  | (RenderSubject & {
+      readonly kind: "render";
+      readonly phase: "mount" | "update" | "nested-update";
+      readonly startMs: number;
+      readonly actualMs: number;
+      readonly baseMs: number;
+      readonly budgetMs: number | null;
+      readonly overBudget: boolean;
+    })
+  /** The view's loading fallback was inserted; its dismissal carries the same id. */
+  | (RenderSubject & {
+      readonly kind: "fallback-shown";
+      readonly id: number;
+      readonly atMs: number;
+    })
+  /** The fallback left because the view committed (or the view went away). */
+  | (RenderSubject & {
+      readonly kind: "fallback-dismissed";
+      readonly id: number;
+      readonly atMs: number;
+      readonly durationMs: number;
+      readonly budgetMs: number | null;
+      readonly overBudget: boolean;
+    })
+  /** The first workspace view (or home) committed: how long after the app was created. */
+  | (RenderSubject & {
+      readonly kind: "first-presented";
+      readonly startMs: number;
+      readonly atMs: number;
+    })
+  /** The view unmounted, or its `<Activity>` hid it. */
+  | (RenderSubject & {
+      readonly kind: "view-dismissed";
+      readonly atMs: number;
+    });
+
 /** A navigation app: where it is, what it can open, and (when it allows it) a way to open a location. */
 export interface AppTarget {
   readonly kind: "app";
@@ -52,6 +107,12 @@ export interface AppTarget {
   readonly openLocation?: (location: string) => unknown;
   /** Calls `listener` whenever the location changes. */
   readonly watchLocation?: (listener: () => void) => Unsubscribe;
+  /** Milliseconds per budget id: a render or a loading fallback past its budget is over budget. */
+  readonly budgets?: () => Readonly<Record<string, number>>;
+  /** Streams render events while watched; nothing is built while nobody is. */
+  readonly watchRenders?: (
+    listener: (event: RenderEvent) => void
+  ) => Unsubscribe;
 }
 
 /** One side of an rpc edge: the process serving it, or one calling it. */

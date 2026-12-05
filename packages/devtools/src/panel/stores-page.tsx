@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PublishStats } from "@/panel/client";
 import { usePanelState } from "@/panel/context";
 import { count, countShown } from "@/panel/count";
+import { formatMs } from "@/panel/format";
 import { groupStores } from "@/panel/grouping";
 import type { StoreGroup } from "@/panel/grouping";
 import { ChevronIcon } from "@/panel/icons";
@@ -24,9 +25,6 @@ export const StatusCell = ({ status }: { readonly status: string | null }) =>
       {status}
     </span>
   );
-
-const formatMs = (ms: number): string =>
-  ms < 1 ? `${(ms * 1000).toFixed(0)}µs` : `${ms.toFixed(2)}ms`;
 
 interface RowProps {
   readonly row: StoreRow;

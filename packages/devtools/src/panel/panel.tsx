@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { productName } from "@/brand";
 import { AppPage } from "@/panel/app-page";
-import type { PanelClient } from "@/panel/client";
+import type { PanelClient, PanelState } from "@/panel/client";
 import {
   PanelClientContext,
   usePanelClient,
@@ -17,19 +17,40 @@ import {
   PlayIcon,
   RefreshIcon,
 } from "@/panel/icons";
+import { countOverruns } from "@/panel/renders";
+import { RendersPage } from "@/panel/renders-page";
 import { StoresPage } from "@/panel/stores-page";
 import { ValuesPage } from "@/panel/values-page";
 
-export type PanelPage = "stores" | "graph" | "values" | "edges" | "app";
+export type PanelPage =
+  | "stores"
+  | "graph"
+  | "values"
+  | "edges"
+  | "renders"
+  | "app";
 
 /** What each page's filter searches. The store pages share one, so a filter follows you between them. */
 const filterOf = {
   app: null,
   edges: "edges",
   graph: "stores",
+  renders: "entrypoints",
   stores: "stores",
   values: "stores",
-} as const satisfies Record<PanelPage, "stores" | "edges" | null>;
+} as const satisfies Record<
+  PanelPage,
+  "stores" | "edges" | "entrypoints" | null
+>;
+
+/** Over-budget renders and fallbacks across every app, for the Renders tab. */
+const totalOverruns = (state: PanelState): number => {
+  let over = 0;
+  for (const renders of state.renders.values()) {
+    over += countOverruns(renders);
+  }
+  return over;
+};
 
 const Status = () => {
   const connection = usePanelState((state) => state.connection);
@@ -113,9 +134,17 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
   const storeCount = usePanelState((state) => state.snapshot.stores.length);
   const hasApps = usePanelState((state) => state.snapshot.apps.length > 0);
   const edgeCount = usePanelState((state) => countEdges(state.snapshot.edges));
+  const tracesRenders = usePanelState((state) =>
+    state.snapshot.apps.some((app) => app.tracesRenders)
+  );
+  const overruns = usePanelState(totalOverruns);
   const warnings = usePanelState((state) => state.snapshot.warnings);
   const [page, setPage] = useState<PanelPage>("stores");
-  const [searches, setSearches] = useState({ edges: "", stores: "" });
+  const [searches, setSearches] = useState({
+    edges: "",
+    entrypoints: "",
+    stores: "",
+  });
   const search = searches.stores;
   const [selected, setSelected] = useState<string | null>(null);
   const open = (name: string) => {
@@ -127,6 +156,7 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
     { id: "graph", label: "Graph" },
     { id: "values", label: "Values" },
     ...(edgeCount > 0 ? [{ id: "edges", label: "Edges" } as const] : []),
+    ...(tracesRenders ? [{ id: "renders", label: "Renders" } as const] : []),
     ...(hasApps ? [{ id: "app", label: "App" } as const] : []),
   ];
   // A page whose targets all went away falls back to Stores.
@@ -141,6 +171,8 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
     );
   } else if (shownPage === "edges") {
     body = <EdgesPage search={searches.edges} />;
+  } else if (shownPage === "renders") {
+    body = <RendersPage search={searches.entrypoints} />;
   } else if (shownPage === "app") {
     body = <AppPage />;
   }
@@ -168,6 +200,14 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
               ) : null}
               {tab.id === "edges" ? (
                 <span className="dd-count">{edgeCount}</span>
+              ) : null}
+              {tab.id === "renders" && overruns > 0 ? (
+                <span
+                  className="dd-count dd-over-count"
+                  title={`${overruns} over budget`}
+                >
+                  {overruns}
+                </span>
               ) : null}
             </button>
           ))}

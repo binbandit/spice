@@ -62,7 +62,9 @@ export const asDevtoolsTarget = (value: unknown): DevtoolsTarget | null => {
     typeof value.currentLocation === "function" &&
     isOptionalFunction(value.entrypoints) &&
     isOptionalFunction(value.openLocation) &&
-    isOptionalFunction(value.watchLocation)
+    isOptionalFunction(value.watchLocation) &&
+    isOptionalFunction(value.budgets) &&
+    isOptionalFunction(value.watchRenders)
   ) {
     return value as unknown as AppTarget;
   }

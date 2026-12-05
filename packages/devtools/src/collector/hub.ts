@@ -10,17 +10,19 @@ export interface HubListener {
   readonly removed: (id: number) => void;
 }
 
+export type TapKey = number | `${string}:${number}`;
+
 export interface DevtoolsHub {
   readonly mode: HookMode;
   /** Replays the live targets to `listener`, then reports every later registration and release. */
   readonly attach: (listener: HubListener) => Unsubscribe;
   /**
-   * Shares one upstream watch of target `id` (`start`) among every collector that listens, so devtools add one
-   * listener however many panels are open. Core counts a store's `holdCommits` as a subscriber, so a collector
-   * subtracts exactly one while `isTapped`.
+   * Shares one upstream watch (`start`) among every collector that listens, so devtools add one listener however
+   * many panels are open. `key` is a target id, or a string for a target's second stream (`renders:<id>`). Core
+   * counts a store's `holdCommits` as a subscriber, so a collector subtracts exactly one while `isTapped`.
    */
   readonly tap: <Event>(
-    id: number,
+    key: TapKey,
     start: (emit: (event: Event) => void) => Unsubscribe,
     listener: (event: Event) => void
   ) => Unsubscribe;
@@ -71,16 +73,16 @@ const install = (mode: HookMode): DevtoolsHub => {
     readonly release: Unsubscribe;
     readonly listeners: Set<(event: unknown) => void>;
   }
-  const taps = new Map<number, Tap>();
+  const taps = new Map<TapKey, Tap>();
 
   const hub: DevtoolsHub = {
     isTapped: (id) => taps.has(id),
     tap: <Event>(
-      id: number,
+      key: TapKey,
       start: (emit: (event: Event) => void) => Unsubscribe,
       listener: (event: Event) => void
     ) => {
-      let tap = taps.get(id);
+      let tap = taps.get(key);
       if (tap === undefined) {
         const fanOut = new Set<(event: unknown) => void>();
         const release = start((event) => {
@@ -89,16 +91,16 @@ const install = (mode: HookMode): DevtoolsHub => {
           }
         });
         tap = { listeners: fanOut, release };
-        taps.set(id, tap);
+        taps.set(key, tap);
       }
-      // One target id always taps with the same `start`, so its listeners all take the same event type.
+      // One key always taps with the same `start`, so its listeners all take the same event type.
       const shared = listener as (event: unknown) => void;
       const { listeners: tapListeners, release } = tap;
       tapListeners.add(shared);
       return () => {
         tapListeners.delete(shared);
-        if (tapListeners.size === 0 && taps.get(id)?.release === release) {
-          taps.delete(id);
+        if (tapListeners.size === 0 && taps.get(key)?.release === release) {
+          taps.delete(key);
           release();
         }
       };

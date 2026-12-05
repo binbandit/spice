@@ -1,0 +1,91 @@
+// Render events an app reports, checked by shape and copied field by field: targets are only shape-checked when
+// they register, so this keeps anything the protocol does not name off the channel.
+import type { RenderEvent, RenderSubject } from "@orni/core";
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null;
+
+const isFiniteNumber = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value);
+
+const budgetOf = (value: unknown): number | null =>
+  isFiniteNumber(value) ? value : null;
+
+const isPhase = (
+  value: unknown
+): value is "mount" | "update" | "nested-update" =>
+  value === "mount" || value === "update" || value === "nested-update";
+
+const subjectOf = (value: Record<string, unknown>): RenderSubject | null => {
+  const { budgetId, entrypoint, link, slot } = value;
+  return typeof entrypoint === "string" &&
+    typeof budgetId === "string" &&
+    typeof slot === "string" &&
+    (link === null || typeof link === "string")
+    ? { budgetId, entrypoint, link, slot }
+    : null;
+};
+
+/** Narrows one reported event to the protocol's shape, or null for anything else. */
+export const asRenderEvent = (value: unknown): RenderEvent | null => {
+  if (!isRecord(value)) {
+    return null;
+  }
+  const subject = subjectOf(value);
+  if (subject === null) {
+    return null;
+  }
+  const { atMs, id } = value;
+  switch (value.kind) {
+    case "render": {
+      const { actualMs, baseMs, phase, startMs } = value;
+      return isPhase(phase) &&
+        isFiniteNumber(startMs) &&
+        isFiniteNumber(actualMs) &&
+        isFiniteNumber(baseMs)
+        ? {
+            ...subject,
+            actualMs,
+            baseMs,
+            budgetMs: budgetOf(value.budgetMs),
+            kind: "render",
+            overBudget: value.overBudget === true,
+            phase,
+            startMs,
+          }
+        : null;
+    }
+    case "fallback-shown": {
+      return isFiniteNumber(id) && isFiniteNumber(atMs)
+        ? { ...subject, atMs, id, kind: "fallback-shown" }
+        : null;
+    }
+    case "fallback-dismissed": {
+      const { durationMs } = value;
+      return isFiniteNumber(id) &&
+        isFiniteNumber(atMs) &&
+        isFiniteNumber(durationMs)
+        ? {
+            ...subject,
+            atMs,
+            budgetMs: budgetOf(value.budgetMs),
+            durationMs,
+            id,
+            kind: "fallback-dismissed",
+            overBudget: value.overBudget === true,
+          }
+        : null;
+    }
+    default: {
+      return null;
+    }
+  }
+};
+
+/** An app's budgets, keeping only finite numbers. */
+export const budgetsOf = (
+  budgets: Readonly<Record<string, number>>
+): Readonly<Record<string, number>> =>
+  Object.fromEntries(
+    Object.entries(budgets).filter(([, ms]) => isFiniteNumber(ms))
+  );

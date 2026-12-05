@@ -4,6 +4,8 @@ import type { MeasureEntry, ReadableStore } from "@orni/core";
 
 import type { DevtoolsChannel } from "@/channel/channel";
 import type { EncodedValue } from "@/collector/encode";
+import { emptyRenders, withRenderEvents } from "@/panel/renders";
+import type { AppRenders } from "@/panel/renders";
 import { applyPatch, emptySnapshot, isProcessMessage } from "@/protocol";
 import type {
   HookMode,
@@ -29,6 +31,8 @@ export interface PanelState {
   /** When each store last committed (panel clock), for highlighting fresh rows. */
   readonly committedAt: ReadonlyMap<string, number>;
   readonly publish: ReadonlyMap<string, PublishStats>;
+  /** Render timings by app name, collected while watching. */
+  readonly renders: ReadonlyMap<string, AppRenders>;
 }
 
 export interface StoreValue {
@@ -44,6 +48,8 @@ export interface PanelClient {
   readonly setWatching: (watching: boolean) => void;
   readonly setMeasuring: (measuring: boolean) => void;
   readonly refresh: () => void;
+  /** Forgets the render timings collected so far. */
+  readonly clearRenders: () => void;
   /** Null when the store is gone. */
   readonly readStore: (name: string) => Promise<StoreValue | null>;
   readonly navigate: (app: string, location: string) => Promise<void>;
@@ -65,6 +71,7 @@ const initialState: PanelState = {
   connection: null,
   measuring: false,
   publish: new Map(),
+  renders: new Map(),
   snapshot: emptySnapshot,
   watching: false,
 };
@@ -90,6 +97,16 @@ const withPublishes = (
   }
   return next;
 };
+
+const withoutShowing = (
+  renders: ReadonlyMap<string, AppRenders>
+): ReadonlyMap<string, AppRenders> =>
+  new Map(
+    Array.from(renders, ([app, appRenders]) => [
+      app,
+      { ...appRenders, showing: new Map() },
+    ])
+  );
 
 /** The replies that answer a request, matched by id. */
 type Reply = Extract<
@@ -147,6 +164,7 @@ export const createPanelClient = (
           ...previous,
           committedAt: new Map(),
           connection: { hookMode: message.hookMode, label: message.label },
+          renders: new Map(),
           snapshot: emptySnapshot,
         }));
         sendWatch();
@@ -172,6 +190,19 @@ export const createPanelClient = (
             committedAt.set(commit.name, at);
           }
           return { ...previous, committedAt };
+        });
+        return;
+      }
+      case "renders": {
+        update((previous) => {
+          const folded = withRenderEvents(
+            previous.renders.get(message.app) ?? emptyRenders,
+            message.events
+          );
+          return {
+            ...previous,
+            renders: new Map([...previous.renders, [message.app, folded]]),
+          };
         });
         return;
       }
@@ -220,6 +251,8 @@ export const createPanelClient = (
   };
 
   return {
+    clearRenders: () =>
+      update((previous) => ({ ...previous, renders: new Map() })),
     close: () => {
       if (state.get().watching) {
         channel.send({ measuring: false, type: "watch", watching: false });
@@ -259,7 +292,12 @@ export const createPanelClient = (
       sendWatch();
     },
     setWatching: (watching) => {
-      update((previous) => ({ ...previous, watching }));
+      update((previous) => ({
+        ...previous,
+        // Dismissals sent while paused are lost, so a fallback seen before the pause cannot be trusted as still up.
+        renders: watching ? withoutShowing(previous.renders) : previous.renders,
+        watching,
+      }));
       sendWatch();
       syncRefreshing();
     },

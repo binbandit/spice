@@ -52,7 +52,7 @@ test("an unwatched collector says hello and nothing else, however much the app w
   const { panel, take, tasks } = setup();
   const count = createStore(0, { name: "count" });
   expect(take()).toEqual([
-    { hookMode: "early", label: "test", protocol: 3, type: "hello" },
+    { hookMode: "early", label: "test", protocol: 4, type: "hello" },
   ]);
   for (let index = 1; index <= 100; index += 1) {
     count.set(index);
@@ -327,6 +327,150 @@ test("several watching collectors share one location watch per app", () => {
   expect(watches).toBe(1);
   second.panel.send({ measuring: false, type: "watch", watching: false });
   expect(watches).toBe(0);
+  release();
+});
+
+/** An app target that reports renders, counting how many watches it has. */
+const registerTracingApp = () => {
+  const listeners = new Set<(event: unknown) => void>();
+  const hook = Reflect.get(globalThis, hookGlobal) as {
+    register: (target: unknown) => () => void;
+  };
+  const release = hook.register({
+    budgets: () => ({ "workspace:todos": 16, "workspace:typo": "fast" }),
+    currentLocation: () => null,
+    kind: "app",
+    name: "app",
+    watchRenders: (listener: (event: unknown) => void) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  });
+  const emit = (event: unknown) => {
+    for (const listener of listeners) {
+      listener(event);
+    }
+  };
+  return { emit, listeners, release };
+};
+
+const render = {
+  actualMs: 21,
+  baseMs: 18,
+  budgetId: "workspace:todos",
+  budgetMs: 16,
+  entrypoint: "todos",
+  kind: "render",
+  link: "workspace:todos",
+  overBudget: true,
+  phase: "mount",
+  slot: "workspace",
+  startMs: 100,
+} as const;
+
+test("render timings are not watched until a panel watches", () => {
+  const { take } = setup();
+  const app = registerTracingApp();
+  expect(app.listeners.size).toBe(0);
+  app.emit(render);
+  expect(take().map((message) => message.type)).toEqual(["hello"]);
+  app.release();
+});
+
+test("watching sends an app's renders once per task, dropping malformed events", () => {
+  const { panel, runTask, take } = setup();
+  const app = registerTracingApp();
+  panel.send({ measuring: false, type: "watch", watching: true });
+  const [, snapshot] = take();
+  expect(
+    snapshot?.type === "snapshot" ? snapshot.snapshot.apps[0] : null
+  ).toMatchObject({ budgets: { "workspace:todos": 16 }, tracesRenders: true });
+  app.emit({ ...render, extra: "not sent" });
+  app.emit({ ...render, actualMs: "slow" });
+  const subject = {
+    budgetId: render.budgetId,
+    entrypoint: render.entrypoint,
+    link: null,
+    slot: render.slot,
+  };
+  app.emit({
+    ...subject,
+    atMs: 130,
+    durationMs: 30,
+    id: 1,
+    kind: "fallback-dismissed",
+  });
+  app.emit({ atMs: 130, durationMs: 30, id: 2, kind: "fallback-dismissed" });
+  expect(take()).toEqual([]);
+  runTask();
+  expect(take()).toEqual([
+    {
+      app: "app",
+      events: [
+        render,
+        {
+          ...subject,
+          atMs: 130,
+          budgetMs: null,
+          durationMs: 30,
+          id: 1,
+          kind: "fallback-dismissed",
+          overBudget: false,
+        },
+      ],
+      type: "renders",
+    },
+  ]);
+  panel.send({ measuring: false, type: "watch", watching: false });
+  expect(app.listeners.size).toBe(0);
+  app.release();
+});
+
+test("several watching collectors share one render watch per app", () => {
+  const first = setup();
+  const second = setup();
+  const app = registerTracingApp();
+  first.panel.send({ measuring: false, type: "watch", watching: true });
+  second.panel.send({ measuring: false, type: "watch", watching: true });
+  expect(app.listeners.size).toBe(1);
+  first.take();
+  second.take();
+  app.emit(render);
+  first.runTask();
+  second.runTask();
+  expect(first.take()).toHaveLength(1);
+  expect(second.take()).toHaveLength(1);
+  app.release();
+});
+
+test("an app whose render watch throws is skipped with a warning, and its location watch released", () => {
+  const { panel, take } = setup();
+  let locationWatches = 0;
+  const hook = Reflect.get(globalThis, hookGlobal) as {
+    register: (target: unknown) => () => void;
+  };
+  const release = hook.register({
+    currentLocation: () => null,
+    kind: "app",
+    name: "broken",
+    watchLocation: () => {
+      locationWatches += 1;
+      return () => {
+        locationWatches -= 1;
+      };
+    },
+    watchRenders: () => {
+      throw new Error("not ready");
+    },
+  });
+  createStore(0, { name: "count" });
+  panel.send({ measuring: false, type: "watch", watching: true });
+  const snapshot = take().find((message) => message.type === "snapshot");
+  expect(snapshot?.type === "snapshot" && snapshot.snapshot).toMatchObject({
+    stores: [{ name: "count" }],
+    warnings: ['Devtools could not watch app "broken": not ready'],
+  });
+  expect(locationWatches).toBe(0);
   release();
 });
 
