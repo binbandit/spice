@@ -1,6 +1,9 @@
-// Serves the static export the way GitHub Pages will: under /orni/, folders as their index.html, and
-// 404.html for anything missing. `bun run serve [port]` after `bun run build`.
+// Serves the static export the way GitHub Pages will: under /orni/, folders as their index.html, 404.html for
+// anything missing, and text gzipped, so what loads here weighs what readers download.
+// `bun run serve [port]` after `bun run build`.
 import path from "node:path";
+
+import type { BunFile } from "bun";
 
 import { basePath } from "@/lib/shared";
 
@@ -23,6 +26,23 @@ const fileFor = async (pathname: string) => {
   return null;
 };
 
+const COMPRESSIBLE = /^(?:text\/|application\/(?:javascript|json)|image\/svg)/u;
+
+const respond = async (request: Request, file: BunFile, status = 200) => {
+  const accepts = request.headers.get("accept-encoding")?.includes("gzip");
+  if (accepts !== true || !COMPRESSIBLE.test(file.type)) {
+    return new Response(file, { status });
+  }
+  return new Response(Bun.gzipSync(await file.bytes()), {
+    headers: {
+      "content-encoding": "gzip",
+      "content-type": file.type,
+      vary: "accept-encoding",
+    },
+    status,
+  });
+};
+
 const server = Bun.serve({
   fetch: async (request) => {
     const { pathname } = new URL(request.url);
@@ -32,13 +52,9 @@ const server = Bun.serve({
     const file = pathname.startsWith(`${basePath}/`)
       ? await fileFor(pathname)
       : null;
-    if (file !== null) {
-      return new Response(file);
-    }
-    return new Response(Bun.file(path.join(root, "404.html")), {
-      headers: { "content-type": "text/html" },
-      status: 404,
-    });
+    return file === null
+      ? respond(request, Bun.file(path.join(root, "404.html")), 404)
+      : respond(request, file);
   },
   port,
 });
