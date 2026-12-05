@@ -128,6 +128,35 @@ export const removePane = (panes: Panes, id: string): Panes | null =>
   removeFrom(panes, id).node;
 
 /**
+ * The pane next to `id` across its parent split: in the sibling subtree, the pane on the edge `id` shares (its
+ * first when `id` came first, its last otherwise). Null for a lone pane or an unknown id.
+ */
+export const siblingPaneOf = (panes: Panes, id: string): string | null => {
+  if (panes.kind === "pane") {
+    return null;
+  }
+  const [first, second] = panes.children;
+  if (first.kind === "pane" && first.id === id) {
+    return listTilePanes(second)[0]?.id ?? null;
+  }
+  if (second.kind === "pane" && second.id === id) {
+    return listTilePanes(first).at(-1)?.id ?? null;
+  }
+  return siblingPaneOf(first, id) ?? siblingPaneOf(second, id);
+};
+
+/** The layout without its empty panes; null when every pane is empty. */
+export const withoutEmptyPanes = (panes: Panes): Panes | null => {
+  let left: Panes | null = panes;
+  for (const pane of listTilePanes(panes)) {
+    if (left !== null && pane.tabs.length === 0) {
+      left = removePane(left, pane.id);
+    }
+  }
+  return left;
+};
+
+/**
  * Sets the ratio of the split at `path` (child indices from the root). Any ratio strictly inside (0, 1) is kept
  * as given (dragging is the user's call); 0, 1 and anything outside are ignored; an even split drops the field.
  */

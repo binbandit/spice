@@ -1,11 +1,12 @@
-// Folding render batches for the Renders page: per-entrypoint timings, fallbacks paired by id, newest overruns first.
+// Folding render batches for the Renders page: per-boundary timings, fallbacks paired by id, newest overruns first.
 import { expect, test } from "bun:test";
 
 import type { RenderEvent } from "@orni/core";
 
 import { countOverruns, emptyRenders, withRenderEvents } from "@/panel/renders";
 
-const named = {
+const subject = {
+  boundary: "todos",
   budgetId: "workspace:todos",
   entrypoint: "todos",
   link: "workspace:todos",
@@ -14,7 +15,7 @@ const named = {
 
 const render = (actualMs: number, phase: "mount" | "update" = "update") =>
   ({
-    ...named,
+    ...subject,
     actualMs,
     baseMs: actualMs,
     budgetMs: 16,
@@ -24,25 +25,26 @@ const render = (actualMs: number, phase: "mount" | "update" = "update") =>
     startMs: 0,
   }) as const satisfies RenderEvent;
 
-test("renders fold into count, average and max per entrypoint", () => {
+test("renders fold into count, average and max per boundary", () => {
   const folded = withRenderEvents(emptyRenders, [
     render(4, "mount"),
     render(20),
     render(6),
   ]);
-  expect(folded.entrypoints.get("todos")).toEqual({
+  expect(folded.boundaries.get("todos")).toEqual({
+    boundary: "todos",
     budgetId: "workspace:todos",
     budgetMs: 16,
-    entrypoint: "todos",
     fallbacks: null,
     renders: { count: 3, lastMs: 6, maxMs: 20, over: 1, totalMs: 30 },
+    shown: true,
     slot: "workspace",
   });
   expect(folded.overruns).toEqual([
     {
       atMs: 0,
+      boundary: "todos",
       budgetMs: 16,
-      entrypoint: "todos",
       kind: "render",
       link: "workspace:todos",
       ms: 20,
@@ -52,16 +54,39 @@ test("renders fold into count, average and max per entrypoint", () => {
   ]);
 });
 
+test("a layout and the home view are boundaries of their own", () => {
+  const folded = withRenderEvents(emptyRenders, [
+    render(2),
+    {
+      ...render(3),
+      boundary: "layout:todos",
+      budgetId: "layout:workspace:todos",
+    },
+    {
+      ...render(1),
+      boundary: "home",
+      budgetId: "home",
+      entrypoint: null,
+      link: null,
+    },
+  ]);
+  expect([...folded.boundaries.keys()]).toEqual([
+    "todos",
+    "layout:todos",
+    "home",
+  ]);
+});
+
 test("a fallback is showing until its dismissal, which times it", () => {
   const shown = withRenderEvents(emptyRenders, [
-    { ...named, atMs: 10, id: 7, kind: "fallback-shown" },
+    { ...subject, atMs: 10, id: 7, kind: "fallback-shown" },
   ]);
   expect([...shown.showing.keys()]).toEqual([7]);
-  expect(shown.entrypoints.get("todos")?.fallbacks).toBeNull();
+  expect(shown.boundaries.get("todos")?.fallbacks).toBeNull();
 
   const dismissed = withRenderEvents(shown, [
     {
-      ...named,
+      ...subject,
       atMs: 260,
       budgetMs: 200,
       durationMs: 250,
@@ -71,20 +96,24 @@ test("a fallback is showing until its dismissal, which times it", () => {
     },
   ]);
   expect(dismissed.showing.size).toBe(0);
-  expect(dismissed.entrypoints.get("todos")?.fallbacks).toEqual({
+  expect(dismissed.boundaries.get("todos")?.fallbacks).toEqual({
     count: 1,
     lastMs: 250,
     maxMs: 250,
     over: 1,
     totalMs: 250,
   });
-  expect(dismissed.overruns[0]).toMatchObject({ kind: "fallback", ms: 250 });
+  expect(dismissed.overruns[0]).toMatchObject({
+    atMs: 10,
+    kind: "fallback",
+    ms: 250,
+  });
 });
 
 test("a dismissal counts even when its show came before watching", () => {
   const folded = withRenderEvents(emptyRenders, [
     {
-      ...named,
+      ...subject,
       atMs: 5,
       budgetMs: null,
       durationMs: 5,
@@ -94,10 +123,30 @@ test("a dismissal counts even when its show came before watching", () => {
     },
   ]);
   expect(folded.showing.size).toBe(0);
-  expect(folded.entrypoints.get("todos")?.fallbacks?.count).toBe(1);
+  expect(folded.boundaries.get("todos")?.fallbacks?.count).toBe(1);
 });
 
-test("overruns are newest first, capped, and counted across entrypoints", () => {
+test("a view that leaves is dimmed until it renders again; one never seen is not listed", () => {
+  const gone = withRenderEvents(emptyRenders, [
+    render(2),
+    { ...subject, atMs: 40, kind: "view-dismissed" },
+    { ...subject, atMs: 40, boundary: "settings", kind: "view-dismissed" },
+  ]);
+  expect(gone.boundaries.get("todos")?.shown).toBe(false);
+  expect(gone.boundaries.has("settings")).toBe(false);
+  const back = withRenderEvents(gone, [render(2)]);
+  expect(back.boundaries.get("todos")?.shown).toBe(true);
+});
+
+test("first-presented records how long the first view took after the app was created", () => {
+  const folded = withRenderEvents(emptyRenders, [
+    { ...subject, atMs: 180, kind: "first-presented", startMs: 30 },
+  ]);
+  expect(folded.firstPresentedMs).toBe(150);
+  expect(folded.boundaries.size).toBe(0);
+});
+
+test("overruns are newest first, capped, and counted across boundaries", () => {
   let folded = emptyRenders;
   for (let index = 0; index < 60; index += 1) {
     folded = withRenderEvents(folded, [render(17 + index)]);

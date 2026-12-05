@@ -4,11 +4,11 @@ import { usePanelClient, usePanelState } from "@/panel/context";
 import { count, countShown } from "@/panel/count";
 import { formatMs } from "@/panel/format";
 import { countOverruns, emptyRenders } from "@/panel/renders";
-import type { AppRenders, EntrypointRenders, Timing } from "@/panel/renders";
+import type { AppRenders, BoundaryRenders, Timing } from "@/panel/renders";
 
-const matches = (entry: EntrypointRenders, search: string) =>
+const matches = (entry: BoundaryRenders, search: string) =>
   search === "" ||
-  entry.entrypoint.toLowerCase().includes(search) ||
+  entry.boundary.toLowerCase().includes(search) ||
   entry.budgetId.toLowerCase().includes(search);
 
 const Faint = () => <span className="dd-faint">-</span>;
@@ -75,17 +75,22 @@ const TimingCells = ({
   );
 };
 
-const EntrypointRow = ({
+const BoundaryRow = ({
   entry,
+  budgetMs,
   showing,
 }: {
-  readonly entry: EntrypointRenders;
+  readonly entry: BoundaryRenders;
+  readonly budgetMs: number | null;
   readonly showing: boolean;
 }) => (
-  <tr>
+  <tr
+    data-gone={!entry.shown}
+    title={entry.shown ? undefined : "Not on screen: unmounted or hidden"}
+  >
     <td>
       <span className="dd-cell-name">
-        <span className="dd-name">{entry.entrypoint}</span>
+        <span className="dd-name">{entry.boundary}</span>
         {showing ? (
           <span className="dd-badge" data-tone="loading">
             loading
@@ -95,7 +100,7 @@ const EntrypointRow = ({
     </td>
     <td className="dd-muted">{entry.slot}</td>
     <td className="dd-num dd-muted" title={entry.budgetId}>
-      {entry.budgetMs === null ? <Faint /> : formatMs(entry.budgetMs)}
+      {budgetMs === null ? <Faint /> : formatMs(budgetMs)}
     </td>
     <TimingCells noun="render" timing={entry.renders} />
     <TimingCells noun="fallback" timing={entry.fallbacks} />
@@ -110,7 +115,7 @@ const Overruns = ({ renders }: { readonly renders: AppRenders }) =>
         <thead>
           <tr>
             <th className="dd-num">At</th>
-            <th className="dd-fit">Entrypoint</th>
+            <th className="dd-fit">View</th>
             <th className="dd-fit">What</th>
             <th className="dd-num">Took</th>
             <th className="dd-num">Budget</th>
@@ -124,7 +129,7 @@ const Overruns = ({ renders }: { readonly renders: AppRenders }) =>
                 {formatSeconds(overrun.atMs)}
               </td>
               <td>
-                <span className="dd-name">{overrun.entrypoint}</span>
+                <span className="dd-name">{overrun.boundary}</span>
               </td>
               <td className="dd-muted">{overrun.phase}</td>
               <td className="dd-num" data-over>
@@ -163,23 +168,30 @@ const AppRendersView = ({
   const renders = usePanelState(
     (state) => state.renders.get(app) ?? emptyRenders
   );
-  const entries = [...renders.entrypoints.values()].toSorted((left, right) =>
-    left.entrypoint.localeCompare(right.entrypoint)
+  // Until a timed event reports a view's budget, the app's own budget map says it.
+  const budgets = usePanelState(
+    (state) =>
+      state.snapshot.apps.find((candidate) => candidate.name === app)?.budgets
+  );
+  const budgetOf = (entry: BoundaryRenders) =>
+    entry.budgetMs ?? budgets?.[entry.budgetId] ?? null;
+  const entries = [...renders.boundaries.values()].toSorted((left, right) =>
+    left.boundary.localeCompare(right.boundary)
   );
   const query = search.trim().toLowerCase();
   const shown = entries.filter((entry) => matches(entry, query));
   const showing = new Set(
     Array.from(
       renders.showing.values(),
-      (shownFallback) => shownFallback.entrypoint
+      (shownFallback) => shownFallback.boundary
     )
   );
   const over = countOverruns(renders);
   let body = (
     <div className="dd-empty">
       <div>
-        <strong>No matching entrypoints</strong>
-        Search matches entrypoint ids and budget ids.
+        <strong>No matching views</strong>
+        Search matches view names and budget ids.
       </div>
     </div>
   );
@@ -201,7 +213,7 @@ const AppRendersView = ({
           <thead className="dd-grouped">
             <tr>
               <th className="dd-fit" rowSpan={2}>
-                Entrypoint
+                View
               </th>
               <th className="dd-fit" rowSpan={2}>
                 Slot
@@ -227,10 +239,11 @@ const AppRendersView = ({
           </thead>
           <tbody>
             {shown.map((entry) => (
-              <EntrypointRow
+              <BoundaryRow
+                budgetMs={budgetOf(entry)}
                 entry={entry}
-                key={entry.entrypoint}
-                showing={showing.has(entry.entrypoint)}
+                key={entry.boundary}
+                showing={showing.has(entry.boundary)}
               />
             ))}
           </tbody>
@@ -242,9 +255,14 @@ const AppRendersView = ({
   return (
     <div className="dd-detail">
       <div className="dd-toolbar">
-        <span>{countShown(shown.length, entries.length, "entrypoint")}</span>
+        <span>{countShown(shown.length, entries.length, "view")}</span>
         {over === 0 ? null : (
           <span className="dd-over-count">{over} over budget</span>
+        )}
+        {renders.firstPresentedMs === null ? null : (
+          <span title="From creating the app to its first workspace view's commit">
+            First view in {formatMs(renders.firstPresentedMs)}
+          </span>
         )}
         <span className="dd-spacer" />
         <button

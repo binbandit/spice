@@ -24,6 +24,7 @@ import {
   listTilePanes,
   removePane,
   removeTab,
+  siblingPaneOf,
   updatePane,
 } from "@/tiles/panes";
 import {
@@ -39,7 +40,7 @@ export interface WriteOptions {
   readonly history?: HistoryMode;
 }
 
-/** What a row write takes away: the tabs it closes (slot contents stay as they are). */
+/** What a row write takes away: the tabs it closes or hides (slot contents stay as they are). */
 const departureOf = (
   current: TileRow,
   change: (row: TileRow) => TileRow | null
@@ -369,27 +370,54 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
       closed.tabs.length === 0 &&
       listTilePanes(row.layout.panes).length > 1
     ) {
-      const panes = removePane(row.layout.panes, paneId);
-      return panes === null ? row : withPanes(row, panes);
+      return withoutPane(id, row, paneId, successor) ?? row;
     }
     const updated = withPanes(
       row,
       updatePane(row.layout.panes, paneId, () => closed)
     );
-    if (successor !== "row-recent" || row.focus !== paneId) {
-      return updated;
+    return successor === "row-recent" && row.focus === paneId
+      ? toRowRecent(id, updated)
+      : updated;
+  };
+
+  /** The row focused on its most recently focused pane and tab that it still has. */
+  const toRowRecent = (id: string, row: TileRow): TileRow => {
+    const recent = memory.rowRecent(id, row);
+    return recent === null
+      ? row
+      : withPanes(
+          row,
+          updatePane(row.layout.panes, recent.pane, (target) =>
+            activateTab(target, recent.index)
+          ),
+          recent.pane
+        );
+  };
+
+  /**
+   * The row without pane `paneId`, null when it was the last. Closing the focused pane focuses the pane beside it
+   * (`close: row-recent`: the one focused most recently).
+   */
+  const withoutPane = (
+    id: string,
+    row: TileRow,
+    paneId: string,
+    successor: ResolvedRouteConfig["close"] | number
+  ): TileRow | null => {
+    const panes = removePane(row.layout.panes, paneId);
+    if (panes === null) {
+      return null;
     }
-    const recent = memory.rowRecent(id, updated);
-    if (recent === null) {
-      return updated;
+    if (row.focus !== paneId) {
+      return withPanes(row, panes);
     }
-    return withPanes(
-      updated,
-      updatePane(updated.layout.panes, recent.pane, (target) =>
-        activateTab(target, recent.index)
-      ),
-      recent.pane
+    const without = withPanes(
+      row,
+      panes,
+      siblingPaneOf(row.layout.panes, paneId) ?? row.focus
     );
+    return successor === "row-recent" ? toRowRecent(id, without) : without;
   };
 
   const enforceMaxRows = (route: EntryRecord, spare: string): void => {
@@ -464,6 +492,7 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
     rowStore,
     shownTilesets,
     store,
+    withoutPane,
     withoutTab,
     write,
   };

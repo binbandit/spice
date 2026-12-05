@@ -18,7 +18,7 @@ export type GuardScope =
       readonly within: GuardScope | null;
     };
 
-/** What a navigation would take away: slot contents before and after, and the tabs it closes. */
+/** What a navigation would take away: slot contents before and after, and the tabs it closes or hides. */
 export interface Departure {
   readonly before: Readonly<Record<string, Committed>>;
   readonly after: Readonly<Record<string, Committed>>;

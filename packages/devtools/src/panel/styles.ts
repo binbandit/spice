@@ -264,6 +264,7 @@ ${darkTokens}
 .dd-grouped th[rowspan] { vertical-align: bottom; padding-bottom: 6px; }
 .dd-table .dd-group { text-align: center; height: 22px; color: var(--dd-fg); }
 .dd-table .dd-group-start { border-left: 1px solid var(--dd-border); }
+.dd-table tbody tr[data-gone="true"] td { opacity: 0.55; }
 .dd-table td[data-over="true"] { color: var(--dd-red); background: color-mix(in srgb, var(--dd-red) 10%, transparent); font-weight: 500; }
 .dd-status-cell { display: inline-flex; align-items: center; gap: 6px; }
 .dd-status-cell[data-status="computed"], .dd-status-cell[data-status="ready"] { color: var(--dd-green); }

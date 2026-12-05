@@ -6,7 +6,6 @@ import {
   movePane,
   nextPaneId,
   pinTab,
-  removePane,
   removeTab,
   resizeSplit,
   splitPane,
@@ -22,7 +21,7 @@ export const scopedTileActions = (
   core: TilesCore,
   resolve: () => string | null
 ): TileActions => {
-  const { configOf, remember, withoutTab, write } = core;
+  const { configOf, remember, withoutPane, withoutTab, write } = core;
   const on = (
     change: (id: string, row: TileRow) => TileRow | null,
     options?: WriteOptions
@@ -58,8 +57,7 @@ export const scopedTileActions = (
             pane.tabs.map((_tab, at) => at)
           );
         }
-        const panes = removePane(row.layout.panes, paneId);
-        return panes === null ? null : withPanes(row, panes);
+        return withoutPane(id, row, paneId, configOf(id)?.close ?? "neighbour");
       }),
     closeTab: (paneId, at, { remember: remembers = true, successor } = {}) =>
       on((id, row) => {

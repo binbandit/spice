@@ -13,7 +13,6 @@ import type { Link } from "@/links/link";
 import type { HistoryMode } from "@/links/outcomes";
 import { Attempts } from "@/runtime/attempts";
 import { AvailabilityGate } from "@/runtime/availability-gate";
-import { entryOf, preloadChunks } from "@/runtime/context";
 import type { NavOutcome, RuntimeContext } from "@/runtime/context";
 import { departureOf } from "@/runtime/departure";
 import { registerApp } from "@/runtime/devtools";
@@ -22,7 +21,7 @@ import { FollowKeyMissingError } from "@/runtime/follow-key-missing-error";
 import { LeaveGuards } from "@/runtime/guards";
 import { registerInternals } from "@/runtime/internals";
 import { LoaderCache } from "@/runtime/loaders";
-import { openLink, runPreloadHook } from "@/runtime/open";
+import { openLink, prepareLink } from "@/runtime/open";
 import { connectHistory, untouched } from "@/runtime/persistence";
 import type { HistoryPersistence } from "@/runtime/persistence";
 import { RekeyWithoutFollowError } from "@/runtime/rekey-without-follow-error";
@@ -418,20 +417,8 @@ export function createNavigationRuntime<Facts, Deps>(
       assertStack(catalog, slot);
       return popTop(slot);
     },
-    prepare: (link, { cause = "prepare" } = {}) => {
-      const entry = entryOf(catalog, link);
-      if (entry === null || !isOpenable(gate.of(link))) {
-        return noop;
-      }
-      preloadChunks(context, entry);
-      const release = loaders.start(link, cause)?.own() ?? noop;
-      const controller = new AbortController();
-      runPreloadHook(context, entry, link, cause, controller.signal);
-      return () => {
-        release();
-        controller.abort();
-      };
-    },
+    prepare: (link, { cause = "prepare" } = {}) =>
+      prepareLink(context, link, cause),
     // Pushes onto one slot run one after another, each starting when the previous settled.
     push: (link) => {
       assertStack(catalog, link.surface);

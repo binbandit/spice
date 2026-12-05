@@ -357,6 +357,7 @@ const registerTracingApp = () => {
 const render = {
   actualMs: 21,
   baseMs: 18,
+  boundary: "todos",
   budgetId: "workspace:todos",
   budgetMs: 16,
   entrypoint: "todos",
@@ -387,9 +388,11 @@ test("watching sends an app's renders once per task, dropping malformed events",
   ).toMatchObject({ budgets: { "workspace:todos": 16 }, tracesRenders: true });
   app.emit({ ...render, extra: "not sent" });
   app.emit({ ...render, actualMs: "slow" });
+  // The home view: no entrypoint and no link.
   const subject = {
-    budgetId: render.budgetId,
-    entrypoint: render.entrypoint,
+    boundary: "home",
+    budgetId: "home",
+    entrypoint: null,
     link: null,
     slot: render.slot,
   };

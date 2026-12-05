@@ -1,7 +1,8 @@
 import { isOpenable } from "@/availability";
 import type { EntryRecord } from "@/catalog/records";
-import { coveringSlots } from "@/catalog/surfaces";
+import { coveringSlots, followersOf } from "@/catalog/surfaces";
 import type { Disposition, PreloadCause } from "@/entrypoints/types";
+import { sameLink } from "@/links/link";
 import type { Link } from "@/links/link";
 import { isExternal, isHandled, isRedirect } from "@/links/outcomes";
 import type { HistoryMode, Redirect } from "@/links/outcomes";
@@ -16,6 +17,7 @@ import {
 } from "@/runtime/redirect-limit-error";
 import { UnknownRedirectTargetError } from "@/runtime/unknown-redirect-target-error";
 import { UnknownResolveOutcomeError } from "@/runtime/unknown-resolve-outcome-error";
+import { topOf } from "@/state/committed";
 import type { NavigationCommand } from "@/state/types";
 
 export interface OpenRequest {
@@ -170,6 +172,44 @@ export const runPreloadHook = (
   );
 };
 
+const noop = (): undefined => undefined;
+
+/** Starts what an open of `link` would (chunks, loader, preload hook) without opening it; returns the release. */
+export const prepareLink = (
+  context: RuntimeContext,
+  link: Link,
+  cause: PreloadCause
+): (() => void) => {
+  const entry = entryOf(context.catalog, link);
+  if (entry === null || !isOpenable(context.gate.of(link))) {
+    return noop;
+  }
+  preloadChunks(context, entry);
+  const release = context.loaders.start(link, cause)?.own() ?? noop;
+  const controller = new AbortController();
+  runPreloadHook(context, entry, link, cause, controller.signal);
+  return () => {
+    release();
+    controller.abort();
+  };
+};
+
+/** What `command` would bring back into following slots: each one's new link, where it changes to one. */
+const followedInto = (
+  context: RuntimeContext,
+  command: NavigationCommand
+): readonly Link[] => {
+  const now = context.store.getCanonicalSnapshot().surfaces;
+  const next = context.store.preview(command).surfaces;
+  return followersOf(context.catalog.surfaces).flatMap(([follower]) => {
+    const link = topOf(next[follower]?.committed ?? null);
+    const before = topOf(now[follower]?.committed ?? null);
+    return link === null || (before !== null && sameLink(before, link))
+      ? []
+      : [link];
+  });
+};
+
 const commandFor = (link: Link, request: OpenRequest): NavigationCommand =>
   request.command === "push"
     ? { history: request.history, kind: "push", link }
@@ -276,6 +316,10 @@ export const openLink = async (
       attempt.own(run.own());
     }
     runPreloadHook(context, entry, link, request.cause, attempt.signal);
+    // Follow memory will put these back when the open commits: they load beside it, not after.
+    for (const followed of followedInto(context, commandFor(link, request))) {
+      attempt.own(prepareLink(context, followed, "prepare"));
+    }
     const view = entry.view.load();
     const [outcome] = await Promise.all([
       run?.settled ??

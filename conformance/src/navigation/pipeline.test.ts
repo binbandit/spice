@@ -11,6 +11,7 @@ import type {
   NavContext,
   Redirect,
 } from "@/impl/navigation-types";
+import type { Deferred } from "@/support/async";
 import { deferred, flushMicrotasks } from "@/support/async";
 import { entrypoint, paramsSchema } from "@/support/catalog";
 import { navigation } from "@/support/navigation";
@@ -384,6 +385,50 @@ describe("prepare", () => {
     actions.prepare(hooked.declaration.link(), { cause: "intent" });
     await actions.open(hooked.declaration.link());
     expect(causes).toEqual(["intent", "open"]);
+  });
+
+  test("an open that brings back a following slot's link prepares that link before it commits", async () => {
+    const panelCauses: string[] = [];
+    const chatGate: { current: Deferred<undefined> | null } = { current: null };
+    const chat = entrypoint<{ readonly id: string }, undefined>(
+      "/features/chat/workspace",
+      { loader: () => chatGate.current?.promise, params: idParams }
+    );
+    const panel = entrypoint<{ readonly id: string }, string>(
+      "/features/panel/rhs",
+      {
+        loader: (link, context) => {
+          panelCauses.push(`${link.params.id} ${context.cause}`);
+          return "panel";
+        },
+        params: idParams,
+      }
+    );
+    const { actions, state } = runtimeOf([chat, panel], {
+      runtime: { follow: { rhs: (link) => locationText(link) } },
+      surfaces: declareSurfaces(
+        { rhs: "single" },
+        { follow: { rhs: "workspace" } }
+      ),
+    });
+    const panelLink = panel.declaration.link({ id: "p" });
+    const rhsText = () => locationText(state().surfaces.rhs?.committed as Link);
+    await actions.open(chat.declaration.link({ id: "a" }));
+    await actions.open(panelLink);
+    await actions.open(chat.declaration.link({ id: "b" }));
+    expect(state().surfaces.rhs?.committed).toBeNull();
+    actions.invalidate(panelLink);
+    panelCauses.length = 0;
+
+    chatGate.current = deferred();
+    const opening = actions.open(chat.declaration.link({ id: "a" }));
+    await flushMicrotasks();
+    expect(panelCauses).toEqual(["p prepare"]);
+    expect(state().surfaces.rhs?.committed).toBeNull();
+    chatGate.current.resolve(undefined);
+    await expect(opening).resolves.toBe("presented");
+    expect(rhsText()).toBe(locationText(panelLink));
+    expect(panelCauses).toEqual(["p prepare"]);
   });
 });
 

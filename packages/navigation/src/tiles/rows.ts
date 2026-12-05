@@ -35,14 +35,26 @@ const textsOf = (row: TileRow): Set<string | null> =>
     )
   );
 
-/** The tabs `previous` has and `next` lost. */
+/** The tabs a row change takes off screen: those `next` lost, and active ones it no longer shows. */
 export const departingTabs = (
   previous: TileRow,
   next: TileRow | null
 ): readonly Link[] => {
   const kept = next === null ? new Set<string | null>() : textsOf(next);
+  const shown = new Set(
+    next === null
+      ? []
+      : listTilePanes(next.layout.panes).map((pane) => {
+          const tab = activeTab(pane);
+          return tab === null ? null : locationText(tab);
+        })
+  );
+  // A tab leaves when it closes, or when it was its pane's active tab and the change hides it.
   return listTilePanes(previous.layout.panes).flatMap((pane) =>
-    pane.tabs.filter((tab) => !kept.has(locationText(tab)))
+    pane.tabs.filter((tab, at) => {
+      const text = locationText(tab);
+      return !kept.has(text) || (at === pane.active && !shown.has(text));
+    })
   );
 };
 

@@ -16,13 +16,17 @@ const isPhase = (
 ): value is "mount" | "update" | "nested-update" =>
   value === "mount" || value === "update" || value === "nested-update";
 
+const isTextOrNull = (value: unknown): value is string | null =>
+  value === null || typeof value === "string";
+
 const subjectOf = (value: Record<string, unknown>): RenderSubject | null => {
-  const { budgetId, entrypoint, link, slot } = value;
-  return typeof entrypoint === "string" &&
+  const { boundary, budgetId, entrypoint, link, slot } = value;
+  return typeof boundary === "string" &&
+    isTextOrNull(entrypoint) &&
     typeof budgetId === "string" &&
     typeof slot === "string" &&
-    (link === null || typeof link === "string")
-    ? { budgetId, entrypoint, link, slot }
+    isTextOrNull(link)
+    ? { boundary, budgetId, entrypoint, link, slot }
     : null;
 };
 
@@ -74,6 +78,17 @@ export const asRenderEvent = (value: unknown): RenderEvent | null => {
             kind: "fallback-dismissed",
             overBudget: value.overBudget === true,
           }
+        : null;
+    }
+    case "first-presented": {
+      const { startMs } = value;
+      return isFiniteNumber(startMs) && isFiniteNumber(atMs)
+        ? { ...subject, atMs, kind: "first-presented", startMs }
+        : null;
+    }
+    case "view-dismissed": {
+      return isFiniteNumber(atMs)
+        ? { ...subject, atMs, kind: "view-dismissed" }
         : null;
     }
     default: {

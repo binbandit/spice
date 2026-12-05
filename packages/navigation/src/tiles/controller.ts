@@ -21,6 +21,7 @@ import {
   replaceTabs,
   tabIndex,
   updatePane,
+  withoutEmptyPanes,
 } from "@/tiles/panes";
 import { routeOpen } from "@/tiles/route-open";
 import {
@@ -147,7 +148,12 @@ export const createTiles = (
           const panes = replaceTabs(row.layout.panes, (tab) =>
             sameLink(tab, link) ? null : tab
           );
-          return panes === row.layout.panes ? row : withPanes(row, panes);
+          if (panes === row.layout.panes) {
+            return row;
+          }
+          // Emptied panes close; a tileset left with no tab closes, and its route with it.
+          const kept = withoutEmptyPanes(panes);
+          return kept === null ? null : withPanes(row, kept);
         });
       }
     },
@@ -166,7 +172,12 @@ export const createTiles = (
       const id = freshId((candidate) => rowOf(candidate) !== null);
       const routeLink = routeLinkFor(route, tab, id);
       addRow(
-        { id, name: options.name ?? route.label, panes, route: routeLink },
+        {
+          id,
+          name: options.name ?? `Split ${String(index.get().length + 1)}`,
+          panes,
+          route: routeLink,
+        },
         options.focus ?? listTilePanes(panes)[0]?.id ?? "p1"
       );
       enforceMaxRows(route, id);
@@ -177,15 +188,21 @@ export const createTiles = (
     },
     createTilesetAt: (route, tab, options = {}) => {
       const id = routeIdOf(route);
-      if (id === null || rowOf(id) !== null || canBeTab(tab) === null) {
+      const routeEntry = entryOf(catalog, route);
+      // One tab makes one pane, which a route that needs more would close at once.
+      if (
+        id === null ||
+        rowOf(id) !== null ||
+        canBeTab(tab) === null ||
+        (routeEntry?.tilesetRoute?.minPanes ?? 1) > 1
+      ) {
         return false;
       }
       const paneId = options.paneId ?? "p1";
-      const routeEntry = entryOf(catalog, route);
       addRow(
         {
           id,
-          name: options.name ?? routeEntry?.label ?? id,
+          name: options.name ?? `Tileset ${String(index.get().length + 1)}`,
           panes: {
             active: 0,
             id: paneId,

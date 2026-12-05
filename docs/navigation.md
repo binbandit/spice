@@ -298,7 +298,7 @@ const Editor = ({ dirty }: { readonly dirty: boolean }) => {
 };
 ```
 
-Guards are asked in order, only when a navigation would remove their screen, and only while visible. Any `false` drops the navigation; a newer navigation aborts a pending confirmation (its `signal`).
+Guards are asked in order, only when a navigation would remove their screen, and only while visible. In a tileset that includes hiding the active tab (`activateTab` on another, `closeTab`); a tab that is already hidden is not asked when it closes. Any `false` drops the navigation; a newer navigation aborts a pending confirmation (its `signal`).
 
 ## Browser URLs
 
@@ -349,6 +349,8 @@ export const disconnect = connectBrowserHistory(app.runtime, {
 A screen with `tileset: true` can open as a tab. A **tileset route** (`tileset: "route"` or `{ role: "route", ... }`, with a `tilesetId` param) is the screen that hosts panes of tabs. `open(link, { pane: "new" | "focused" | paneId, disposition: "side" })` places tabs; the tile actions (`split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `reopenClosedTab`, `createTileset`, ...) edit layouts, and `<Orni.Tile link active>` renders one tab with keep-alive. Layouts persist through `navigation.tilesets` with `encodeTileSet`/`parseTileSet`, which, like history, never throw.
 
 Route options: `close` (`"neighbour"`, `"recent"`, `"row-recent"`: which tab activates after a close), `history` (`"location"`, `"tab"`, `{ tab: "shown" }`: whether tab focus creates history entries), `minPanes`, `maxRows`, `rows: "per-key"`, `reopen: { max }`, `reveal: "existing"`, `join`.
+
+`closeTabs(link)` closes every tab showing `link` in every tileset: emptied panes close, and a tileset left without tabs closes, taking its route out of the slot. Closing the focused pane focuses the pane beside it (with `close: "row-recent"`, the one focused before it). `createTileset` names a tileset `Split <n>` and `createTilesetAt` names it `Tileset <n>` unless given a `name`. `createTilesetAt` refuses a route with `minPanes` above 1, since one tab makes one pane.
 
 ### Per-key rows
 

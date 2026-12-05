@@ -8,6 +8,7 @@ import { type } from "arktype";
 import type {
   Link,
   Panes,
+  TileActions,
   TileRow,
   TilesetRouteConfig,
 } from "@/impl/navigation-types";
@@ -141,6 +142,9 @@ describe("tilesets", () => {
   });
 });
 
+const closePane = (scoped: TileActions) => scoped.closePane("p2");
+const closeItsLastTab = (scoped: TileActions) => scoped.closeTab("p2", 0);
+
 describe("tabs", () => {
   const threeTabs = pane("p1", [tab("a"), tab("b"), tab("c")]);
 
@@ -170,6 +174,40 @@ describe("tabs", () => {
       active: 0,
       tabs: [docText("a"), docText("c")],
     });
+  });
+
+  test("26. with close: row-recent, closing the focused pane focuses the pane visited most recently, not its sibling", async () => {
+    const threePanes: Panes = {
+      children: [
+        pane("p1", [tab("a")]),
+        {
+          children: [pane("p2", [tab("b")]), pane("p3", [tab("c")])],
+          direction: "row",
+          kind: "split",
+          ratio: 0.5,
+        },
+      ],
+      direction: "row",
+      kind: "split",
+      ratio: 0.5,
+    };
+    const focusAfterClosingP2 = async (
+      close: NonNullable<TilesetRouteConfig["close"]>,
+      closeP2: (scoped: TileActions) => void
+    ) => {
+      const { row, scoped } = await tilesetOf(threePanes, { close });
+      scoped.focusPane("p3");
+      scoped.focusPane("p1");
+      scoped.focusPane("p2");
+      await flushMicrotasks();
+      closeP2(scoped);
+      await flushMicrotasks();
+      return row()?.focus;
+    };
+    expect(await focusAfterClosingP2("row-recent", closePane)).toBe("p1");
+    expect(await focusAfterClosingP2("row-recent", closeItsLastTab)).toBe("p1");
+    expect(await focusAfterClosingP2("neighbour", closePane)).toBe("p3");
+    expect(await focusAfterClosingP2("recent", closePane)).toBe("p3");
   });
 
   test("openInPane adds a tab and activates it unless asked not to", async () => {
@@ -263,5 +301,127 @@ describe("route rules", () => {
       tabs: [docText("a"), docText("b")],
     });
     expect(actions.reopenClosedTab()).toBe(false);
+  });
+});
+
+const route = routeOf();
+const plain = entrypoint("/features/plain/workspace");
+const gridText = (tilesetId: string) =>
+  `workspace:view:grid?{"tilesetId":"${tilesetId}"}`;
+/** Each tileset as its id, name, focus and panes (`<pane>:<active>:<tab ids>`). */
+const summary = (harness: ReturnType<typeof runtimeOf>) =>
+  harness.runtime.tilesets.index.get().map((tilesetId) => {
+    const row = harness.runtime.tilesets.row(tilesetId).get();
+    const panes = listTilePanes(row?.layout.panes ?? pane("none", [])).map(
+      (node) =>
+        `${node.id}:${String(node.active)}:${node.tabs
+          .map((link) => (link.params as { readonly id: string }).id)
+          .join("")}`
+    );
+    return { focus: row?.focus, name: row?.layout.name, panes, tilesetId };
+  });
+const committed = (harness: ReturnType<typeof runtimeOf>) =>
+  locationText(harness.state().surfaces.workspace?.committed as Link);
+
+/** Two tilesets: the shown one split [a b | a c], the other [c a]. */
+const twoTilesets = async () => {
+  const harness = runtimeOf([doc, route]);
+  const first =
+    harness.actions.createTileset(tab("a"), {
+      children: [
+        pane("p1", [tab("a"), tab("b")], 1),
+        pane("p2", [tab("a"), tab("c")]),
+      ],
+      direction: "row",
+      kind: "split",
+      ratio: 0.5,
+    }) ?? "";
+  await flushMicrotasks();
+  const second =
+    harness.actions.createTileset(tab("a"), pane("p1", [tab("c"), tab("a")]), {
+      open: false,
+    }) ?? "";
+  await flushMicrotasks();
+  const panesOf = (tilesetId: string) =>
+    summary(harness).find((row) => row.tilesetId === tilesetId)?.panes;
+  return { first, harness, panesOf, second };
+};
+
+describe("tileset actions", () => {
+  test("createTilesetAt creates a tileset under the route link's id with the tab in one pane, and opens the route", async () => {
+    const harness = runtimeOf([doc, plain, route]);
+    expect(
+      harness.actions.createTilesetAt(
+        route.declaration.link({ tilesetId: "t-fixed" }),
+        tab("a"),
+        { paneId: "px" }
+      )
+    ).toBe(true);
+    expect(
+      harness.actions.createTilesetAt(
+        route.declaration.link({ tilesetId: "t-quiet" }),
+        tab("b"),
+        { name: "Quiet", open: false }
+      )
+    ).toBe(true);
+    await flushMicrotasks();
+    expect(summary(harness)).toEqual([
+      {
+        focus: "px",
+        name: "Tileset 1",
+        panes: ["px:0:a"],
+        tilesetId: "t-fixed",
+      },
+      { focus: "p1", name: "Quiet", panes: ["p1:0:b"], tilesetId: "t-quiet" },
+    ]);
+    expect(harness.runtime.tilesets.row("t-fixed").get()?.layout.route).toEqual(
+      route.declaration.link({ tilesetId: "t-fixed" })
+    );
+    expect(committed(harness)).toBe(gridText("t-fixed"));
+  });
+
+  test("createTilesetAt refuses a taken id, a tab that cannot be a tab, a link that is no route, and a route needing two panes", () => {
+    const harness = runtimeOf([doc, plain, route]);
+    const at = (tilesetId: string) => route.declaration.link({ tilesetId });
+    expect(harness.actions.createTilesetAt(at("t-one"), tab("a"))).toBe(true);
+    expect(harness.actions.createTilesetAt(at("t-one"), tab("b"))).toBe(false);
+    expect(
+      harness.actions.createTilesetAt(at("t-two"), plain.declaration.link())
+    ).toBe(false);
+    expect(harness.actions.createTilesetAt(tab("z"), tab("b"))).toBe(false);
+    const pairs = routeOf({ minPanes: 2 });
+    expect(
+      runtimeOf([doc, pairs]).actions.createTilesetAt(
+        pairs.declaration.link({ tilesetId: "t-pair" }),
+        tab("a")
+      )
+    ).toBe(false);
+  });
+
+  test("retargetTabs replaces every tab equal to one link with another, in the tilesets named or all of them", async () => {
+    const { first, harness, panesOf, second } = await twoTilesets();
+    harness.actions.retargetTabs(tab("a"), tab("x"), { tilesets: [first] });
+    await flushMicrotasks();
+    expect(panesOf(first)).toEqual(["p1:1:xb", "p2:0:xc"]);
+    expect(panesOf(second)).toEqual(["p1:0:ca"]);
+    harness.actions.retargetTabs(tab("a"), tab("y"));
+    harness.actions.retargetTabs(tab("c"), tab("b"));
+    await flushMicrotasks();
+    expect(panesOf(first)).toEqual(["p1:1:xb", "p2:0:xb"]);
+    expect(panesOf(second)).toEqual(["p1:0:by"]);
+  });
+
+  test("closeTabs closes every tab equal to a link; a tileset left without tabs closes, and its route with it", async () => {
+    const { first, harness, panesOf, second } = await twoTilesets();
+    harness.actions.closeTabs(tab("a"));
+    await flushMicrotasks();
+    expect(panesOf(first)).toEqual(["p1:0:b", "p2:0:c"]);
+    expect(panesOf(second)).toEqual(["p1:0:c"]);
+    expect(committed(harness)).toBe(gridText(first));
+    harness.actions.closeTabs(tab("b"));
+    harness.actions.closeTabs(tab("c"));
+    await flushMicrotasks();
+    expect(summary(harness)).toEqual([]);
+    expect(harness.state().surfaces.workspace?.committed).toBeNull();
   });
 });

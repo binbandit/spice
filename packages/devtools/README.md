@@ -2,7 +2,7 @@
 
 See what a running Orni app holds: every named store, resource, derived store, family, registry graph, rpc edge and navigation app, with live commits and values on demand. Two front ends share one protocol:
 
-- **Panel**: a React UI with Stores, Graph, Values, Edges and App pages, mounted in the page as an overlay or opened as its own tab.
+- **Panel**: a React UI with Stores, Graph, Values, Edges, Renders and App pages, mounted in the page as an overlay or opened as its own tab.
 - **Agent bridge**: a local server and CLI so coding agents can list stores, read values, navigate and stream commits from a running app.
 
 Everything is for development builds. Nothing here should ship to users.
@@ -96,7 +96,7 @@ Add `--page ID` when several pages are connected, and `--state-dir` when the bri
 
 ## Protocols
 
-**Panel protocol (v3)**, collector to panel: `hello`, `snapshot`, `snapshot-patch`, `store-commits`, `store-value` (encoded, budget-capped, `truncated` flag), `store-missing`, `measures`, `navigate-result`. Panel to collector: `connect`, `watch { watching, measuring }`, `refresh`, `read-store`, `navigate`. Types are in `src/protocol.ts`.
+**Panel protocol (v4)**, collector to panel: `hello`, `snapshot`, `snapshot-patch`, `store-commits`, `store-value` (encoded, budget-capped, `truncated` flag), `store-missing`, `measures`, `renders` (an app's render events, batched per task), `navigate-result`. Panel to collector: `connect`, `watch { watching, measuring }`, `refresh`, `read-store`, `navigate`. Types are in `src/protocol.ts`.
 
 Values are encoded to plain JSON: what JSON cannot express becomes a tagged node such as `{ "~orni": "map", entries }`, `date`, `set`, `instance`, `cycle`, `unreadable` or `truncated`. An object that owns a `~orni` key is itself wrapped, so values cannot forge tags.
 
@@ -119,19 +119,32 @@ Channels: `pages`, `snapshot`, `stores { glob? }`, `read-store { name }`, `navig
 
 ```ts
 { kind: "rpc-edge", name, role: "serve" | "bridge", methods: string[] }
-{ kind: "app", name, currentLocation(), entrypoints?(), openLocation?(location), watchLocation?(listener) }
+{ kind: "app", name, currentLocation(), entrypoints?(), openLocation?(location), watchLocation?(listener),
+  budgets?(), watchRenders?(listener) }
 ```
 
 - **Edges** appears once an edge registers. An app in one realm that serves and bridges the same edge shows it as one row with both sides.
 - **App** appears once an app registers. A navigation runtime's location shows as its slots, history position and cause; any other app's as a value tree. Clicking an entrypoint fills in its location text (`<slot>:<entrypoint id>`), and an open that navigation drops or cannot parse is reported as a failure.
+
+## Renders
+
+The **Renders** page appears once an app offers `watchRenders` (every `@orni/navigation` runtime does). It shows the app's render tracing, so pass `budgets` to the runtime (the third argument of `createNavigationRuntime`, or `createOrniApp`'s option) to see overruns:
+
+- One row per view boundary: an entrypoint's view, its layout (`layout:<id>`), a tile tab (`<id>#<location>`) or `home`. Renders and loading fallbacks each show a count, average and max. A max turns red once any of them went over budget, and a badge says how many did.
+- A view whose loading fallback is up says `loading`. A view that unmounted or was hidden is dimmed until it renders again.
+- **Latest over budget** lists the 50 newest overruns: when (on the app's clock), which view, the render phase or `fallback`, how long it took against its budget, and its location.
+- **First view in** shows how long the app took to commit its first workspace view, when a panel was already watching at boot.
+- The page is live while the panel watches and costs nothing otherwise: the collector taps `watchRenders` only while watching, and one tap serves every panel. Pausing stops it; **Clear** forgets what was collected.
+- React reports render timings in development and profiling builds only. Fallback timings come from navigation itself, so production builds still have them.
 
 ## Known limits
 
 - A plain store's "last commit" is only known for commits made while a panel was watching.
 - A stale derived store shows no version: reading it would recompute it.
 - Subscriber counts change without a commit, so a watching panel asks for a fresh snapshot every two seconds.
+- A target whose watch throws is left unwatched and named in a warning; the rest of the panel keeps working.
 - Devtools subtract their own commit listener from a store's subscribers, but not an app's `watchLocation`: when that holds a store's commits, the store shows one extra subscriber while a panel watches (one, however many panels are open).
 
 ## Development
 
-`bun run dev` in this package starts a playground (`dev/index.html`, with `?open` to open the overlay and `?theme=light|dark`) and a standalone panel (`dev/panel.html`), with the bridge running. The playground uses a real navigation runtime and a real rpc edge over the in-memory transport.
+`bun run dev` in this package starts a playground (`dev/index.html`, with `?open` to open the overlay and `?theme=light|dark`) and a standalone panel (`dev/panel.html`), with the bridge running. The playground uses a real navigation runtime and a real rpc edge over the in-memory transport. Its views feed the Renders page: "all todos" renders past its 4ms budget, and "reload todo" re-runs the todo loader behind a loading fallback (300ms budget, sometimes over).

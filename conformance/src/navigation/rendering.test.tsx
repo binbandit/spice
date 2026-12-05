@@ -266,6 +266,96 @@ describe("Root and views", () => {
     expect(screen.getByText("recovered")).toBeTruthy();
   });
 
+  test("33. a view chunk that fails to load shows error.tsx; retry loads the chunk again and renders the view", async () => {
+    const attempts: string[] = [];
+    const flaky = defineEntrypoint();
+    const { actions, app, errors } = appOf(
+      entrypointModules("/features/flaky/workspace", flaky as never, {
+        error: ErrorButton as never,
+        loadView: () => {
+          attempts.push("load");
+          return attempts.length === 1
+            ? Promise.reject(new Error("chunk missing"))
+            : Promise.resolve({ default: TargetView });
+        },
+      })
+    );
+    await renderInAct(
+      <Orni.Root app={app}>
+        <Orni.Workspace />
+      </Orni.Root>
+    );
+    const restore = muteConsoleError();
+    let outcome: unknown = null;
+    try {
+      await openInAct(async () => {
+        outcome = await actions.open(flaky.link());
+      });
+    } finally {
+      restore();
+    }
+    expect(outcome).toBe("presented");
+    expect(screen.getByText("view: chunk missing")).toBeTruthy();
+    expect(errors).toMatchObject([
+      { entrypointId: "view:flaky", phase: "chunk_load" },
+    ]);
+    await openInAct(async () => {
+      fireEvent.click(screen.getByText("view: chunk missing"));
+      await flushMicrotasks();
+    });
+    expect(screen.getByText("target view")).toBeTruthy();
+    expect(attempts).toEqual(["load", "load"]);
+  });
+
+  test("33. a loader rejected while rendering shows error.tsx as a preload failure; retry runs the loader again", async () => {
+    const causes: string[] = [];
+    const failing = { now: true };
+    const doc = defineEntrypoint<{ readonly id: string }, string>({
+      loader: (_link, context) => {
+        causes.push(context.cause);
+        return failing.now
+          ? Promise.reject(new Error("load failed"))
+          : Promise.resolve("loaded");
+      },
+      params: idParams,
+      tileset: true,
+    });
+    const { app, errors } = appOf(
+      entrypointModules("/features/doc/workspace", doc as never, {
+        error: ErrorButton as never,
+        view: ParamsView as never,
+      })
+    );
+    // A tile reads its link's loader while rendering; no open waits for it first.
+    const restore = muteConsoleError();
+    try {
+      await renderInAct(
+        <Orni.Root app={app}>
+          <Orni.Tile active link={doc.link({ id: "a" })} />
+        </Orni.Root>
+      );
+      await actOn(flushMicrotasks);
+    } finally {
+      restore();
+    }
+    expect(screen.getByText("view: load failed")).toBeTruthy();
+    expect(errors).toMatchObject([
+      {
+        entrypointId: "view:doc",
+        phase: "preload",
+        source: "loader",
+        surface: "workspace",
+      },
+    ]);
+    failing.now = false;
+    await openInAct(async () => {
+      fireEvent.click(screen.getByText("view: load failed"));
+      await flushMicrotasks();
+    });
+    expect(screen.getByText("view a: loaded")).toBeTruthy();
+    expect(causes).toEqual(["open", "open"]);
+  });
+
   test("without error.tsx the default fallback says the view failed to load", async () => {
     const broken = defineEntrypoint();
     const { actions, app } = appOf(
@@ -477,6 +567,56 @@ describe("Link", () => {
     expect(harness.causes).toEqual([]);
     await actOn(() => fireEvent.pointerMove(anchor, { pointerType: "mouse" }));
     expect(harness.causes).toEqual(["intent"]);
+  });
+
+  test("37. leaving, blurring or unmounting a Link cancels its prepare: the preload hook's signal aborts", async () => {
+    const prepared: { readonly cause: string; readonly signal: AbortSignal }[] =
+      [];
+    const target = defineEntrypoint({
+      preload: (_link, { cause, signal }) => {
+        prepared.push({ cause, signal });
+      },
+    });
+    const { app } = appOf(
+      entrypointModules("/features/target/workspace", target as never, {
+        view: TargetView,
+      })
+    );
+    const Page = ({ linked }: { readonly linked: boolean }) => (
+      <Orni.Root app={app}>
+        {linked ? (
+          <navigation.Link to={target.link()}>go</navigation.Link>
+        ) : null}
+      </Orni.Root>
+    );
+    const { rerender } = await renderInAct(<Page linked />);
+    const anchor = screen.getByText("go");
+    const aborted = () => prepared.map(({ signal }) => signal.aborted);
+    const hover = async () => {
+      await actOn(() =>
+        fireEvent.pointerEnter(anchor, { pointerType: "mouse" })
+      );
+      await actOn(() =>
+        fireEvent.pointerMove(anchor, { pointerType: "mouse" })
+      );
+    };
+
+    await hover();
+    expect(aborted()).toEqual([false]);
+    await actOn(() => fireEvent.pointerLeave(anchor, { pointerType: "mouse" }));
+    expect(aborted()).toEqual([true]);
+    await actOn(() => fireEvent.focus(anchor));
+    expect(aborted()).toEqual([true, false]);
+    await actOn(() => fireEvent.blur(anchor));
+    expect(aborted()).toEqual([true, true]);
+    await hover();
+    await actOn(() => rerender(<Page linked={false} />));
+    expect(aborted()).toEqual([true, true, true]);
+    expect(prepared.map(({ cause }) => cause)).toEqual([
+      "intent",
+      "intent",
+      "intent",
+    ]);
   });
 });
 

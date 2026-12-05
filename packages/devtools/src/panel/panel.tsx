@@ -35,13 +35,10 @@ const filterOf = {
   app: null,
   edges: "edges",
   graph: "stores",
-  renders: "entrypoints",
+  renders: "views",
   stores: "stores",
   values: "stores",
-} as const satisfies Record<
-  PanelPage,
-  "stores" | "edges" | "entrypoints" | null
->;
+} as const satisfies Record<PanelPage, "stores" | "edges" | "views" | null>;
 
 /** Over-budget renders and fallbacks across every app, for the Renders tab. */
 const totalOverruns = (state: PanelState): number => {
@@ -142,8 +139,8 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
   const [page, setPage] = useState<PanelPage>("stores");
   const [searches, setSearches] = useState({
     edges: "",
-    entrypoints: "",
     stores: "",
+    views: "",
   });
   const search = searches.stores;
   const [selected, setSelected] = useState<string | null>(null);
@@ -172,7 +169,7 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
   } else if (shownPage === "edges") {
     body = <EdgesPage search={searches.edges} />;
   } else if (shownPage === "renders") {
-    body = <RendersPage search={searches.entrypoints} />;
+    body = <RendersPage search={searches.views} />;
   } else if (shownPage === "app") {
     body = <AppPage />;
   }

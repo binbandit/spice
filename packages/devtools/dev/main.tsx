@@ -174,7 +174,7 @@ createStore({ message: "Copied" }, { name: "toast" });
 
 // A real navigation runtime and a real rpc edge, which register themselves with the hook. The views give the
 // Renders page something to time: the todos view is deliberately slow, and the todo and settings views load
-// behind fallbacks (the todo one past its budget).
+// behind fallbacks ("reload todo" re-runs its loader, sometimes past its budget).
 const pause = (ms: number) => {
   const { promise, resolve } = Promise.withResolvers<undefined>();
   setTimeout(resolve, ms);
@@ -184,7 +184,7 @@ const pause = (ms: number) => {
 const todosScreen = defineEntrypoint();
 const todoScreen = defineEntrypoint({
   loader: async (link: { readonly params: { readonly id: number } }) => {
-    await pause(150);
+    await pause(200 + Math.random() * 300);
     return link.params.id;
   },
   params: rpcObject({ id: rpcNumber() }),
@@ -246,16 +246,21 @@ const catalog = buildCatalogFromModules([
     path: "/features/settings/overlay/loading.tsx",
   },
 ]);
-const navigation = createNavigationRuntime(catalog, {
-  budgets: {
-    "overlay:settings": 8,
-    "workspace:todo": 300,
-    "workspace:todos": 4,
+const navigation = createNavigationRuntime(
+  catalog,
+  {
+    facts: createStore({}, { name: "facts" }),
+    name: "playground",
+    onEntrypointError: (error) => console.error(error),
   },
-  facts: createStore({}, { name: "facts" }),
-  name: "playground",
-  onEntrypointError: (error) => console.error(error),
-});
+  {
+    budgets: {
+      "overlay:settings": 8,
+      "workspace:todo": 300,
+      "workspace:todos": 4,
+    },
+  }
+);
 void navigation.actions.open(todosScreen.link());
 
 const sync = declareRpcEdge("todos.sync", {
@@ -370,6 +375,13 @@ const openScreen = (link: Link) => {
   void navigation.actions.open(link);
 };
 
+// Re-runs the todo loaders: a committed todo view suspends on the new run and shows its loading fallback.
+const reloadTodos = () => {
+  for (const id of [1, 2, 3]) {
+    navigation.actions.invalidate(todoScreen.link({ id }));
+  }
+};
+
 const Screens = () => (
   <section style={{ borderTop: "1px solid #8884", marginTop: 24 }}>
     <div style={{ display: "flex", gap: 8, marginTop: 16 }}>
@@ -390,6 +402,9 @@ const Screens = () => (
       </button>
       <button onClick={() => navigation.actions.back()} type="button">
         back
+      </button>
+      <button onClick={reloadTodos} type="button">
+        reload todo
       </button>
     </div>
     <Orni.Workspace />
