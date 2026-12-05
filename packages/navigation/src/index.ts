@@ -123,6 +123,8 @@ export type {
   TilesetActions,
   TilesetReader,
 } from "@/tiles/types";
+export { OrniAppIdNotStampedError } from "@/app-id-not-stamped-error";
+export { appId, telemetryEnabled } from "@/app-identity";
 export { createOrniApp } from "@/app";
 export type { OrniApp, OrniAppOptions } from "@/app";
 export { EntrypointBoundary } from "@/react/entrypoint-boundary";

@@ -9,7 +9,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
-import { PACKAGE_SCOPE } from "@/brand";
+import { CONFIG_FILE, PACKAGE_SCOPE } from "@/brand";
 
 /** Where @orni/* dependencies come from: a published version range, or the packed release of a checkout. */
 export type OrniSource =
@@ -158,5 +158,10 @@ export const createApp = async ({
     ...(source.kind === "local" ? { overrides: local } : {}),
   };
   await writeFile(manifestPath, `${JSON.stringify(next, null, 2)}\n`);
+  // The app id stamps builds (the telemetry service name); it starts as the package name.
+  await writeFile(
+    path.join(target, CONFIG_FILE),
+    `export default { app: { id: ${JSON.stringify(name)} } };\n`
+  );
   return { name };
 };

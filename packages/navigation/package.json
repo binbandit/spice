@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./browser": "./src/browser/history.ts",
+    "./build": "./src/build/index.ts",
     "./vite": "./src/vite/plugin.ts"
   },
   "dependencies": {

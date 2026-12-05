@@ -38,6 +38,8 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [react(), orni()] });
 ```
 
+The plugin also stamps the app's identity from `orni.config.mjs` (`export default { app: { id: "notes" } }`, plus `telemetry: false` to opt out) into the build. Read it with `appId()` and `telemetryEnabled()` from `@orni/navigation`. Other bundlers get the same defines from `await orniDefines(import.meta.dirname)` (`@orni/navigation/build`).
+
 `import { modules } from "virtual:orni/catalog"` is that list (declare the module once in `src/env.d.ts`, as the starter does). Without Vite, build the same list yourself (`{ path, module }`, with `view.tsx` and `layout.tsx` as lazy `() => import(...)` loaders) and pass it to `createOrniApp` or `buildCatalogFromModules`.
 
 ## Declaring a screen

@@ -131,6 +131,10 @@ declare module "virtual:orni/catalog" {
 
 Without Vite, pass the same records yourself, for example from `import.meta.glob` or a hand-written list of `{ path, module }`.
 
+## App identity
+
+An app names itself in `orni.config.mjs` at its root: `export default { app: { id: "notes" }, telemetry: true }` (telemetry defaults to true). The `orni()` plugin stamps that into the build as defines. Other bundlers spread `await orniDefines(import.meta.dirname)` from `@orni/navigation/build` into their `define`. At runtime, `telemetryEnabled()` reads the flag and `appId()` the id, which render tracing uses as its service name. A `telemetry: false` app is stamped without an id, so check `telemetryEnabled()` first. `appId()` throws `OrniAppIdNotStampedError` in a build that carries no id.
+
 ## Devtools
 
 With a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), every runtime registers an `app` target named by `options.name` (default `app`):
@@ -153,4 +157,3 @@ With a hook installed (`globalThis.__ORNI_DEVTOOLS_HOOK__`), every runtime regis
 ## Not implemented yet
 
 - Render budgets and tracing (`Profiler` around views, the `tracing` option).
-- App-id stamping in the Vite plugin.

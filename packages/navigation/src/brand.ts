@@ -12,3 +12,25 @@ export const HOME_ACTIVITY = `${BRAND}:home`;
 
 /** Validation messages name the framework. */
 export const PRODUCT = "Orni";
+
+/** The app config file `orniDefines` and the Vite plugin read: `<brand>.config.mjs`. */
+export const CONFIG_FILE = `${BRAND}.config.mjs`;
+
+/** The build-time defines an app is stamped with: its id, and whether it sends telemetry. */
+export const APP_ID_DEFINE = `__${BRAND.toUpperCase()}_APP_ID__`;
+export const TELEMETRY_DEFINE = `__${BRAND.toUpperCase()}_TELEMETRY__`;
+
+// A bundler replaces these identifiers where they are written, so they are spelled out here, once; they must
+// stay equal to APP_ID_DEFINE and TELEMETRY_DEFINE.
+declare const __ORNI_APP_ID__: unknown;
+declare const __ORNI_TELEMETRY__: unknown;
+
+// `typeof` is the one read of an undeclared identifier that does not throw, so an unstamped build reads undefined.
+
+/** The stamped app id, or undefined in a build that was not stamped. */
+export const stampedAppId = (): string | undefined =>
+  typeof __ORNI_APP_ID__ === "string" ? __ORNI_APP_ID__ : undefined;
+
+/** The stamped telemetry flag, or undefined in a build that was not stamped. */
+export const stampedTelemetry = (): boolean | undefined =>
+  typeof __ORNI_TELEMETRY__ === "boolean" ? __ORNI_TELEMETRY__ : undefined;

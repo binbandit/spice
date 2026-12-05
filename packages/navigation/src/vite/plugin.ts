@@ -1,4 +1,7 @@
+import path from "node:path";
+
 import { BRAND } from "@/brand";
+import { orniDefines } from "@/build/config";
 
 /** The module an app imports its catalog records from. */
 export const CATALOG_MODULE = `virtual:${BRAND}/catalog`;
@@ -11,12 +14,18 @@ const LAZY_FILES = ["view.tsx", "layout.tsx"];
 export interface OrniPluginOptions {
   /** The folder discovery searches, from the Vite root (default `/src`). */
   readonly root?: string;
+  /** The folder holding the app config (default the Vite root). */
+  readonly configDir?: string;
 }
 
 /** The part of Vite's plugin interface this plugin uses; Vite takes it as is, so the package needs no Vite. */
 export interface OrniPlugin {
   readonly name: string;
   readonly enforce: "pre";
+  /** Stamps the app's identity from its config into `define`. */
+  readonly config: (config: {
+    readonly root?: string;
+  }) => Promise<{ readonly define: Readonly<Record<string, string>> }>;
   readonly resolveId: (id: string) => string | null;
   readonly load: (id: string) => string | null;
 }
@@ -40,11 +49,17 @@ const trimmed = (root: string): string => {
 
 /**
  * Catalog discovery for Vite: the `modules` export of the `CATALOG_MODULE` module holds the records of every
- * entrypoint and transcript card under `root`, ready for `createOrniApp(modules, ...)`.
+ * entrypoint and transcript card under `root`, ready for `createOrniApp(modules, ...)`. It also stamps the app's
+ * id and telemetry flag from the app config, like `orniDefines` does for other bundlers.
  */
 export const orni = (options: OrniPluginOptions = {}): OrniPlugin => {
   const root = trimmed(options.root ?? "/src");
   return {
+    config: async (config) => ({
+      define: await orniDefines(
+        path.resolve(options.configDir ?? config.root ?? process.cwd())
+      ),
+    }),
     enforce: "pre",
     load: (id) => (id === RESOLVED ? catalogModuleSource(root) : null),
     name: BRAND,
