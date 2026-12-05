@@ -11,7 +11,7 @@ export const isPlainObject = (
   return prototype === Object.prototype || prototype === null;
 };
 
-/** Has the readable store surface; stores from anywhere qualify, not just Orni-built ones. */
+/** Has the readable store surface; stores from anywhere qualify, not just Spice-built ones. */
 export const isReadableStore = (
   value: unknown
 ): value is ReadableStore<unknown> =>

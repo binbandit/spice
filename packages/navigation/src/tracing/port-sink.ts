@@ -1,4 +1,4 @@
-import type { RenderEvent } from "@orni/core";
+import type { RenderEvent } from "@usespice/core";
 
 import { RENDER_TRACE_MESSAGE } from "@/brand";
 import type { FlushableSink } from "@/tracing/flushable";
@@ -13,7 +13,7 @@ export interface RenderTraceMessage {
   readonly events: readonly RenderEvent[];
 }
 
-/** Posts render events to `target` as `{ type: "orni.render-trace", events }`, one message per task's worth. */
+/** Posts render events to `target` as `{ type: "spice.render-trace", events }`, one message per task's worth. */
 export const portSink = (target: MessageTarget): FlushableSink => {
   let batch: RenderEvent[] = [];
   let queued = false;

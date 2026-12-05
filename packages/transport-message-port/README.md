@@ -1,16 +1,16 @@
-# @orni/transport-message-port
+# @usespice/transport-message-port
 
-Orni edges over a `MessagePort` and everything shaped like one: web workers and a worker's `self`, ports transferred to iframes, Node and Bun `worker_threads` (`Worker`, `parentPort`, `MessageChannel`), and Electron's `MessagePortMain` and utility-process `process.parentPort`. Built on `@orni/transport-frames`; messages are structured clones, so `Uint8Array`, `Date` and `Map` cross intact.
+Spice edges over a `MessagePort` and everything shaped like one: web workers and a worker's `self`, ports transferred to iframes, Node and Bun `worker_threads` (`Worker`, `parentPort`, `MessageChannel`), and Electron's `MessagePortMain` and utility-process `process.parentPort`. Built on `@usespice/transport-frames`; messages are structured clones, so `Uint8Array`, `Date` and `Map` cross intact.
 
 ```ts
 // worker.ts
-import { createPortServer } from "@orni/transport-message-port";
+import { createPortServer } from "@usespice/transport-message-port";
 const server = createPortServer<"page">();
 serveEdge(notes, { transport: server.transport, trust, handlers });
 server.connect(self, "page");
 
 // page.ts
-import { connectPort } from "@orni/transport-message-port";
+import { connectPort } from "@usespice/transport-message-port";
 const notesClient = bridgeEdge(
   notes,
   connectPort(new Worker(new URL("./worker.ts", import.meta.url)))
@@ -21,7 +21,7 @@ const notesClient = bridgeEdge(
 | --- | --- |
 | `connectPort(port, { batching? })` | The client: a `FrameClient` (`ClientTransport` + `failPending`, `close`). |
 | `createPortServer({ batching? })` | `{ transport, connect(port, sender) }`; one server for many ports, each port its own sender. `connect` returns a disconnect function. |
-| `portLink(port)` | The `FrameLink` for composing with `@orni/transport-frames` directly. |
+| `portLink(port)` | The `FrameLink` for composing with `@usespice/transport-frames` directly. |
 | `EventTargetPort`, `EmitterPort`, `Port` | The port shapes accepted. Emitter ports work whether listeners get `{ data }` (Electron) or the value itself (Node's `Worker`). |
 
 `addEventListener` ports are `start()`ed on connect. When the other side dies (a crashed worker, a closed window), call `failPending` or `close` on the client; a new port means a new client.

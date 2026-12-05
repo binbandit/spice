@@ -1,4 +1,4 @@
-import { StoresProvider, useStoreValue } from "@orni/react";
+import { StoresProvider, useStoreValue } from "@usespice/react";
 import {
   Activity,
   addTransitionType,
@@ -13,7 +13,7 @@ import {
 } from "react";
 import type { ComponentType, ReactNode, ViewTransitionClass } from "react";
 
-import type { OrniApp } from "@/app";
+import type { SpiceApp } from "@/app";
 import {
   HOME_ACTIVITY,
   SURFACE_ATTRIBUTE,
@@ -106,7 +106,7 @@ const Root = ({
   children,
   home,
 }: {
-  readonly app: OrniApp;
+  readonly app: SpiceApp;
   readonly home?: ComponentType;
   readonly children?: ReactNode;
 }) => {
@@ -213,8 +213,8 @@ const SlotView = ({
   readonly name: string;
   readonly transition?: SlotTransition;
 }) => {
-  const { app } = useRoot("<Orni.Slot>");
-  const { canonical } = useFrame("<Orni.Slot>");
+  const { app } = useRoot("<Spice.Slot>");
+  const { canonical } = useFrame("<Spice.Slot>");
   const { surfaces } = app.catalog;
   if (!hasSlot(surfaces, name)) {
     throw new SlotNotDeclaredError(name);
@@ -274,8 +274,8 @@ const Workspace = ({
 }: {
   readonly transition?: SlotTransition;
 }) => {
-  const { home: Home } = useRoot("<Orni.Workspace>");
-  const { canonical } = useFrame("<Orni.Workspace>");
+  const { home: Home } = useRoot("<Spice.Workspace>");
+  const { canonical } = useFrame("<Spice.Workspace>");
   const slot = (
     <SlotView
       name="workspace"
@@ -318,7 +318,7 @@ const Tile = ({
   readonly link: Link;
   readonly active: boolean;
 }) => {
-  const { internals } = useRoot("<Orni.Tile>");
+  const { internals } = useRoot("<Spice.Tile>");
   const slot = useContext(SlotContext);
   const within = useContext(ScopeContext);
   const { keep } = internals;
@@ -342,4 +342,4 @@ const Tile = ({
   );
 };
 
-export const Orni = { Overlay, Root, Slot, Tile, Workspace };
+export const Spice = { Overlay, Root, Slot, Tile, Workspace };

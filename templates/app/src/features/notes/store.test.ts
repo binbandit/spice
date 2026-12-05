@@ -14,7 +14,7 @@ test("the list loads its notes", async () => {
   const handle = setup();
   await handle.list.load();
   expect(titlesOf(handle.list.snapshots.get())).toEqual([
-    "Welcome to Orni",
+    "Welcome to Spice",
     "Ideas",
   ]);
 });

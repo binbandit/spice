@@ -1,4 +1,4 @@
-import { connectBrowserHistory } from "@orni/navigation/browser";
+import { connectBrowserHistory } from "@usespice/navigation/browser";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 

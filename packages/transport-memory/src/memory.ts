@@ -1,4 +1,4 @@
-import type { ClientTransport, Envelope, ServerTransport } from "@orni/rpc";
+import type { ClientTransport, Envelope, ServerTransport } from "@usespice/rpc";
 
 export interface MemoryTransportOptions {
   /**

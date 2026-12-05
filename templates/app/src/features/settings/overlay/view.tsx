@@ -1,5 +1,5 @@
-import { useAppNavigation } from "@orni/navigation";
-import { useStoreHandle, useStoreValue } from "@orni/react";
+import { useAppNavigation } from "@usespice/navigation";
+import { useStoreHandle, useStoreValue } from "@usespice/react";
 import { useEffect, useRef } from "react";
 
 import { settings, themes } from "@/features/settings/store";

@@ -17,8 +17,8 @@ import { navigation } from "@/support/navigation";
 import { actOn, renderInAct } from "@/support/render";
 
 const {
-  Orni,
-  createOrniApp,
+  Spice,
+  createSpiceApp,
   declareSurfaces,
   defineEntrypoint,
   listTilePanes,
@@ -60,7 +60,7 @@ const tab = (id: string) => doc.link({ id });
 const idOf = (key: string) =>
   ["a", "b", "c", "g"].find((id) => locationText(tab(id)) === key) ?? key;
 
-/** The route's view: every tab of its row as an `Orni.Tile`, active when it is its pane's active tab. */
+/** The route's view: every tab of its row as an `Spice.Tile`, active when it is its pane's active tab. */
 const Grid = ({
   params,
 }: ViewProps<{ readonly tilesetId: string }, undefined>) => {
@@ -74,7 +74,7 @@ const Grid = ({
       <p data-testid="mounted">{mounted.map(idOf).join(",")}</p>
       {panes.flatMap((pane) =>
         pane.tabs.map((link, index) => (
-          <Orni.Tile
+          <Spice.Tile
             active={index === pane.active}
             key={locationText(link)}
             link={link}
@@ -96,7 +96,7 @@ const mounted = () => screen.getByTestId("mounted").textContent;
 /** An app whose workspace keeps one hidden tile for a second, showing a tileset of the tabs `ids` (active `active`). */
 const keptTiles = async (ids: readonly string[], active = 0) => {
   const clock = timerClock();
-  const app = createOrniApp(
+  const app = createSpiceApp(
     [
       ...entrypointModules("/features/doc/workspace", doc as never, {
         view: TabView as never,
@@ -120,9 +120,9 @@ const keptTiles = async (ids: readonly string[], active = 0) => {
     }
   );
   await renderInAct(
-    <Orni.Root app={app}>
-      <Orni.Workspace />
-    </Orni.Root>
+    <Spice.Root app={app}>
+      <Spice.Workspace />
+    </Spice.Root>
   );
   // Discovery binds `doc`, so its links exist only once the app is created.
   const tabs = ids.map(tab);

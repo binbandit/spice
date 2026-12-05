@@ -1,4 +1,4 @@
-import type { Unsubscribe } from "@orni/core";
+import type { Unsubscribe } from "@usespice/core";
 
 import { followersOf, slotNames } from "@/catalog/surfaces";
 import type { Surfaces } from "@/catalog/surfaces";

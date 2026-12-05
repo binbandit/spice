@@ -1,4 +1,4 @@
-import type { RenderEvent, RenderSubject, Unsubscribe } from "@orni/core";
+import type { RenderEvent, RenderSubject, Unsubscribe } from "@usespice/core";
 
 import { OVER_BUDGET_MEASURE } from "@/brand";
 import type { RenderBudgets, RenderSink } from "@/tracing/types";

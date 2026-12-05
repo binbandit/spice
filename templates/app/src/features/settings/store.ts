@@ -1,10 +1,10 @@
 // App preferences, kept in local storage. A plain store: no backend involved.
-import { createStore, declareStore } from "@orni/core";
+import { createStore, declareStore } from "@usespice/core";
 
 export const themes = ["system", "light", "dark"] as const;
 export type Theme = (typeof themes)[number];
 
-const THEME_KEY = "orni-app.theme";
+const THEME_KEY = "spice-app.theme";
 
 const isTheme = (value: unknown): value is Theme =>
   themes.some((theme) => theme === value);

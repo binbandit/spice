@@ -22,7 +22,7 @@ export interface StoreDeclaration<
  * Apps register what they hand `createStores` once, and every `declareStore` sees it:
  *
  * ```ts
- * declare module "@orni/core" {
+ * declare module "@usespice/core" {
  *   interface Register {
  *     ports: AppPorts;
  *   }

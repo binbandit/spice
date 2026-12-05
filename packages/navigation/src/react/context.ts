@@ -1,7 +1,7 @@
 import { createContext, useContext } from "react";
 import type { ComponentType } from "react";
 
-import type { OrniApp } from "@/app";
+import type { SpiceApp } from "@/app";
 import { RootMissingError } from "@/react/root-missing-error";
 import type { GuardScope } from "@/runtime/guards";
 import type { RuntimeInternals } from "@/runtime/internals";
@@ -15,7 +15,7 @@ export interface Frame {
 }
 
 export interface RootValue {
-  readonly app: OrniApp;
+  readonly app: SpiceApp;
   readonly internals: RuntimeInternals;
   readonly home: ComponentType | null;
 }

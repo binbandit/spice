@@ -1,4 +1,4 @@
-// Test setup: a DOM for component tests, and the screen catalog the orni() Vite plugin provides in the app.
+// Test setup: a DOM for component tests, and the screen catalog the spice() Vite plugin provides in the app.
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { plugin } from "bun";
 
@@ -9,9 +9,9 @@ const isLazy = (file: string) =>
 
 // Same record as the Vite plugin: declarations, loading and error views eager; views and layouts lazy.
 plugin({
-  name: "orni-catalog",
+  name: "spice-catalog",
   setup: (build) => {
-    build.module("virtual:orni/catalog", () => {
+    build.module("virtual:spice/catalog", () => {
       const root = `${import.meta.dir}/..`;
       const files = [
         ...new Bun.Glob(

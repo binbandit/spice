@@ -1,6 +1,6 @@
 # Deep links
 
-`@orni/deep-links` handles links that cross a trust boundary: an OS "open URL" event, a command-line argument, a browser handing off to your desktop app. The grammar is strict on purpose: `scheme://authority/v<N>/<route>?key=value`. Parsing is total and deterministic, every parsed link has exactly one canonical URL, and nothing depends on React or the DOM, so the same declaration runs in a main process.
+`@usespice/deep-links` handles links that cross a trust boundary: an OS "open URL" event, a command-line argument, a browser handing off to your desktop app. The grammar is strict on purpose: `scheme://authority/v<N>/<route>?key=value`. Parsing is total and deterministic, every parsed link has exactly one canonical URL, and nothing depends on React or the DOM, so the same declaration runs in a main process.
 
 ## Declaring a surface
 
@@ -12,7 +12,7 @@ import {
   locationRoute,
   routeOptional,
   routeString,
-} from "@orni/deep-links";
+} from "@usespice/deep-links";
 
 export const links = declareDeepLinkSurface({
   authority: "app",
@@ -38,12 +38,12 @@ if (result.ok) {
 - Route paths are versioned kebab-case (`/v1/open`). Bump the version instead of changing a route's meaning.
 - Params are declared with `routeString({ pattern | oneOf, maxDecodedLength, lineBreaks })` and `routeOptional(...)` (Standard Schema v1). Undeclared, duplicate, empty and invalid params are refused.
 - Parsing refuses, among others: fragments, backslashes, malformed percent-encoding, dot segments, userinfo, ports, a wrong authority, unknown paths, control characters and lone surrogates.
-- `locationRoute()` adds a route with one `location` param, so `buildLocationUrl(locationText)` can deep link to any screen: pair it with `parseLocation` from `@orni/navigation`.
+- `locationRoute()` adds a route with one `location` param, so `buildLocationUrl(locationText)` can deep link to any screen: pair it with `parseLocation` from `@usespice/navigation`.
 
 ## Intake (main process)
 
 ```ts
-import { createDeepLinkIntake } from "@orni/deep-links";
+import { createDeepLinkIntake } from "@usespice/deep-links";
 
 import { links } from "@/deep-links";
 

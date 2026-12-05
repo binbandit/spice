@@ -1,21 +1,21 @@
-# @orni/transport-tauri
+# @usespice/transport-tauri
 
-The webview side of Orni edges served by a Tauri app's Rust core (`crates/orni-edge-tauri`). Built on `@orni/transport-frames`.
+The webview side of Spice edges served by a Tauri app's Rust core (`crates/spice-edge-tauri`). Built on `@usespice/transport-frames`.
 
 ```ts
-import { bridgeEdge } from "@orni/rpc";
-import { connectTauri } from "@orni/transport-tauri";
+import { bridgeEdge } from "@usespice/rpc";
+import { connectTauri } from "@usespice/transport-tauri";
 
 const transport = await connectTauri();
 const notesClient = bridgeEdge(notes, transport);
 ```
 
-- The webview creates one Tauri `Channel` and hands it to the core (`plugin:orni|connect`). Calls go out through `plugin:orni|post`, the calls of one task per invoke. Replies and events come back on the channel, in order: Tauri's JS channel reorders by index, so a `watch` reply always lands before the pushes after it.
+- The webview creates one Tauri `Channel` and hands it to the core (`plugin:spice|connect`). Calls go out through `plugin:spice|post`, the calls of one task per invoke. Replies and events come back on the channel, in order: Tauri's JS channel reorders by index, so a `watch` reply always lands before the pushes after it.
 - The core batches whatever is queued into one channel message. Each message costs one `evaluateJavaScript` (and a fetch round trip above 8 KiB), so batching is what makes high event rates possible.
 - Values cross as **JSON**: undefined fields are dropped and `NaN` becomes `null`. Use `media://`-style URI schemes, not frames, for large binary data.
-- Options: `batching` (`"microtask"` default, or `"none"`), `plugin` (default `"orni"`), and `ipc` (`{ invoke, Channel }`, for tests).
+- Options: `batching` (`"microtask"` default, or `"none"`), `plugin` (default `"spice"`), and `ipc` (`{ invoke, Channel }`, for tests).
 
-The Rust side needs the plugin registered and `orni:default` in the webview's capability (see `crates/orni-edge-tauri`).
+The Rust side needs the plugin registered and `spice:default` in the webview's capability (see `crates/spice-edge-tauri`).
 
 ## Measured (transport spike, release build, M4 Max, WKWebView)
 

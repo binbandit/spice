@@ -1,4 +1,4 @@
-import type { Clock, StoreRegistry } from "@orni/core";
+import type { Clock, StoreRegistry } from "@usespice/core";
 
 import { RENDER_TRACE_SESSION } from "@/brand";
 import { buildCatalogFromModules } from "@/catalog/catalog";
@@ -11,7 +11,7 @@ import { createNavigationRuntime } from "@/runtime/runtime";
 import type { NavigationRuntime, RuntimeOptions } from "@/runtime/runtime";
 import type { RenderBudgets, RenderSink } from "@/tracing/types";
 
-export interface OrniAppOptions<Facts, Deps, S extends Surfaces = Surfaces> {
+export interface SpiceAppOptions<Facts, Deps, S extends Surfaces = Surfaces> {
   readonly surfaces?: S;
   readonly links?: LinkPolicy;
   readonly navigation: RuntimeOptions<Facts, Deps>;
@@ -20,7 +20,7 @@ export interface OrniAppOptions<Facts, Deps, S extends Surfaces = Surfaces> {
   readonly transcriptCardSchema?: ReadonlyMap<string, ReadonlySet<string>>;
   /**
    * Where views report renders, loading waits and the first presentation (`otlpSink`, `portSink` from
-   * `@orni/navigation/tracing`). Without it, a render trace session on `globalThis` gets its own sink.
+   * `@usespice/navigation/tracing`). Without it, a render trace session on `globalThis` gets its own sink.
    */
   readonly tracing?: RenderSink;
   /** Milliseconds per budget id (`<slot>:<feature>[/<segments>]`, `home`); events past theirs say `overBudget`. */
@@ -28,7 +28,7 @@ export interface OrniAppOptions<Facts, Deps, S extends Surfaces = Surfaces> {
 }
 
 /** An app over slots `S`; register it (`interface Register { app: typeof app }`) to type the React hooks. */
-export interface OrniApp<S extends Surfaces = Surfaces> {
+export interface SpiceApp<S extends Surfaces = Surfaces> {
   readonly catalog: Catalog<S>;
   readonly runtime: NavigationRuntime<S>;
   readonly stores?: StoreRegistry;
@@ -61,21 +61,21 @@ const sessionTracingOf = (
 };
 
 /**
- * An app from its module records (`import.meta.glob` maps, or the `orni()` Vite plugin's): the catalog, the
- * navigation runtime over it, and what `<Orni.Root>` provides (stores, link policy).
+ * An app from its module records (`import.meta.glob` maps, or the `spice()` Vite plugin's): the catalog, the
+ * navigation runtime over it, and what `<Spice.Root>` provides (stores, link policy).
  */
-export function createOrniApp<
+export function createSpiceApp<
   Facts,
   Deps,
   const S extends Surfaces = DefaultSurfaces,
 >(
   modules: readonly CatalogModule[],
-  options: OrniAppOptions<Facts, Deps, S>
-): OrniApp<S>;
-export function createOrniApp<Facts, Deps>(
+  options: SpiceAppOptions<Facts, Deps, S>
+): SpiceApp<S>;
+export function createSpiceApp<Facts, Deps>(
   modules: readonly CatalogModule[],
-  options: OrniAppOptions<Facts, Deps>
-): OrniApp {
+  options: SpiceAppOptions<Facts, Deps>
+): SpiceApp {
   const catalog = buildCatalogFromModules(modules, {
     ...(options.surfaces === undefined ? {} : { surfaces: options.surfaces }),
     ...(options.transcriptCardSchema === undefined

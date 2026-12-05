@@ -1,9 +1,9 @@
-import { isReadableStore } from "@orni/core";
+import { isReadableStore } from "@usespice/core";
 import type {
   ReadableStore,
   StoreDeclaration,
   StoreRegistry,
-} from "@orni/core";
+} from "@usespice/core";
 
 import { isObject, isResourceLike } from "@/binding/guards";
 import type { ResourceLike } from "@/binding/guards";

@@ -1,4 +1,4 @@
-import type { CommitKind, ReadableStore, Unsubscribe } from "@orni/core";
+import type { CommitKind, ReadableStore, Unsubscribe } from "@usespice/core";
 
 import { fanOutFor } from "@/binding/fan-out";
 import type { Receiver } from "@/binding/fan-out";

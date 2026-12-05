@@ -48,7 +48,7 @@ const SLOW_FRAME_EVERY_MS = 60_000;
 
 /**
  * A named loop over animation frames: it parks while the document is hidden (or the window blurred), so parked
- * time never counts as elapsed, and puts a slow run on the performance timeline as `orni.slow-frame:<name>`.
+ * time never counts as elapsed, and puts a slow run on the performance timeline as `spice.slow-frame:<name>`.
  */
 export const createFramePolicy = (options: FramePolicyOptions): FramePolicy => {
   const { name } = options;

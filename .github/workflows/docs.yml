@@ -1,7 +1,7 @@
 name: Docs
 
 # Builds the docs site (site/) as a static export and deploys it to GitHub Pages at
-# https://binbandit.github.io/orni/. The site reads docs/, the READMEs and the logo at build time.
+# https://binbandit.github.io/spice/. The site reads docs/, the READMEs and the logo at build time.
 on:
   push:
     branches: [main]

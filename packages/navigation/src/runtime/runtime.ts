@@ -1,5 +1,5 @@
-import { createStore, realClock } from "@orni/core";
-import type { Clock, ReadableStore } from "@orni/core";
+import { createStore, realClock } from "@usespice/core";
+import type { Clock, ReadableStore } from "@usespice/core";
 
 import { isOpenable } from "@/availability";
 import type { Catalog } from "@/catalog/catalog";
@@ -70,7 +70,7 @@ export interface RuntimeOptions<Facts, Deps> {
   };
 }
 
-/** What the runtime runs on, beside its options: the app (`createOrniApp`) passes these through. */
+/** What the runtime runs on, beside its options: the app (`createSpiceApp`) passes these through. */
 export interface RuntimeExtras {
   readonly clock?: Clock;
   /** Where views report how long they render and how long their loading fallbacks show. */

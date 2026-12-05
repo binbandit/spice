@@ -4,7 +4,7 @@ import { portSink } from "@/tracing/port-sink";
 import type { RenderSink } from "@/tracing/types";
 
 /**
- * What a host sets as `globalThis[Symbol.for("orni.render-trace.session")]` before the app loads, to collect its
+ * What a host sets as `globalThis[Symbol.for("spice.render-trace.session")]` before the app loads, to collect its
  * render traces without the app opting in: a port to post events to, a collector to send spans to, or both.
  */
 export interface RenderTraceSession {

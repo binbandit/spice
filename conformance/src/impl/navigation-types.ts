@@ -539,7 +539,7 @@ export interface LinkPolicy {
 }
 /**
  * What an app's render tracing reports, normalized across the implementations' sinks (`traceRenders`). A boundary is
- * the entrypoint id of a view, `layout:<id>` of a layout, `<boundary>#<tile identity>` inside `<Orni.Tile>`, or
+ * the entrypoint id of a view, `layout:<id>` of a layout, `<boundary>#<tile identity>` inside `<Spice.Tile>`, or
  * `home` for the home view.
  */
 export type RenderTraceEvent =
@@ -554,10 +554,10 @@ export type RenderTraceEvent =
   | { readonly kind: "view-dismissed"; readonly boundary: string }
   /** Once, when the first workspace or home boundary commits. */
   | { readonly kind: "first-presented" };
-/** An implementation's render-tracing sink, made by `traceRenders`; only ever handed back to `createOrniApp`. */
+/** An implementation's render-tracing sink, made by `traceRenders`; only ever handed back to `createSpiceApp`. */
 export type RenderTracing = object;
 
-export interface OrniAppOptions<Facts, Deps> {
+export interface SpiceAppOptions<Facts, Deps> {
   readonly surfaces?: Surfaces;
   readonly links?: LinkPolicy;
   readonly navigation: RuntimeOptions<Facts, Deps>;
@@ -565,7 +565,7 @@ export interface OrniAppOptions<Facts, Deps> {
   readonly clock?: Clock;
   readonly tracing?: RenderTracing;
 }
-export interface OrniApp {
+export interface SpiceApp {
   readonly catalog: Catalog;
   readonly runtime: NavigationRuntime;
   readonly stores?: StoreRegistry;
@@ -581,9 +581,9 @@ export interface SlotTransition {
   readonly exit?: string;
   readonly update?: string;
 }
-export interface OrniComponents {
+export interface SpiceComponents {
   Root(props: {
-    readonly app: OrniApp;
+    readonly app: SpiceApp;
     readonly home?: ComponentType;
     readonly children?: ReactNode;
   }): ReactNode;
@@ -677,7 +677,7 @@ export interface NavigationApi {
    * because its props are the implementation's (the transcript entry it renders). Optional until ours provides it.
    */
   loadTranscriptCard?(card: TranscriptCardEntry): Promise<unknown>;
-  /** A tracing sink for `createOrniApp(..., { tracing })` that reports to `listener`. Optional until ours provides it. */
+  /** A tracing sink for `createSpiceApp(..., { tracing })` that reports to `listener`. Optional until ours provides it. */
   readonly traceRenders?: (
     listener: (event: RenderTraceEvent) => void
   ) => RenderTracing;
@@ -698,11 +698,11 @@ export interface NavigationApi {
   focusedTileTab(row: TileRow | null): Link | null;
 
   // Method syntax: `options.tracing` is a sink the implementation made (`traceRenders`).
-  createOrniApp<Facts, Deps>(
+  createSpiceApp<Facts, Deps>(
     modules: readonly CatalogModule[],
-    options: OrniAppOptions<Facts, Deps>
-  ): OrniApp;
-  readonly Orni: OrniComponents;
+    options: SpiceAppOptions<Facts, Deps>
+  ): SpiceApp;
+  readonly Spice: SpiceComponents;
   readonly Link: (props: LinkProps) => ReactNode;
   readonly EntrypointBoundary: ComponentType<{
     readonly resetKey: unknown;

@@ -1,6 +1,6 @@
 # Building this app
 
-This is an Orni app: React 19 screens over stores that live outside React, talking to a backend through typed edges. If you can, install the Orni skill (`skills/orni` in the Orni repo) and read `docs/agents/building-an-app.md` there; this file is the short version for this app.
+This is a Spice app: React 19 screens over stores that live outside React, talking to a backend through typed edges. If you can, install the Spice skill (`skills/spice` in the Spice repo) and read `docs/agents/building-an-app.md` there; this file is the short version for this app.
 
 ## Commands
 
@@ -10,7 +10,7 @@ This is an Orni app: React 19 screens over stores that live outside React, talki
 | `bun run check` | Type-check, lint and test. Run it before you say you are done. |
 | `bun test` | Tests only (`bun test src/features/notes` for one feature). |
 | `bun run fix` | Format and fix lint. |
-| `bunx orni-devtools stores` | List the running app's stores (needs `bun run dev` and an open page). |
+| `bunx spice-devtools stores` | List the running app's stores (needs `bun run dev` and an open page). |
 
 ## Layout
 
@@ -20,10 +20,10 @@ src/
   app/                     wiring only: ports, the store list, the app, the shell around screens
     ports.ts               edge clients and browser APIs handed to stores
     stores.ts              every store declaration (add new ones here)
-    app.ts                 createStores + createOrniApp
+    app.ts                 createStores + createSpiceApp
     urls.ts                the browser URL of each screen that has one (/notes/<id>)
     boot.tsx               renders the app and connects browser history
-    root.tsx, shell.tsx    Orni.Root, the sidebar frame, theme
+    root.tsx, shell.tsx    Spice.Root, the sidebar frame, theme
   edges/                   RPC contracts: the only thing UI and backend share
   backend/                 the backend worker and its services (serves edges)
   features/<feature>/
@@ -59,7 +59,7 @@ src/
 After a change, run `bun run check`, then `bun run dev` and use the feature in a browser, in light and dark (Settings). With the page open:
 
 ```sh
-bunx orni-devtools stores 'notes*'     # does the store exist, is it observed only while shown?
-bunx orni-devtools read notes.list      # what does it hold?
-bunx orni-devtools watch 'notes*'       # which commits happen when you click?
+bunx spice-devtools stores 'notes*'     # does the store exist, is it observed only while shown?
+bunx spice-devtools read notes.list      # what does it hold?
+bunx spice-devtools watch 'notes*'       # which commits happen when you click?
 ```

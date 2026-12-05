@@ -1,4 +1,4 @@
-import type { ClientTransport } from "@orni/rpc";
+import type { ClientTransport } from "@usespice/rpc";
 
 import { framesOf } from "@/frame";
 import type { CallFrame } from "@/frame";

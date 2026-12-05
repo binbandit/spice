@@ -15,6 +15,6 @@ test("the app shows the notes from the backend in the sidebar", async () => {
     render(<Root app={app} />);
     await Promise.resolve();
   });
-  expect(await screen.findByText("Welcome to Orni")).toBeDefined();
+  expect(await screen.findByText("Welcome to Spice")).toBeDefined();
   expect(screen.getByText("No note open")).toBeDefined();
 });

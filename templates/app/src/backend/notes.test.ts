@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 
-import { EdgeCallFailure } from "@orni/rpc";
+import { EdgeCallFailure } from "@usespice/rpc";
 
 import { NOTE_NOT_FOUND } from "@/edges/notes";
 import { memoryBackend } from "@/test/memory-app";

@@ -1,6 +1,7 @@
 // Type flow into components: a declaration, a resource and a family member read with the types `create` built.
 import { expect, expectTypeOf, spyOn, test } from "bun:test";
 
+import { act, render, screen } from "@testing-library/react";
 import {
   createResourceStore,
   createStore,
@@ -8,9 +9,8 @@ import {
   declareStore,
   memberOf,
   storeFamily,
-} from "@orni/core";
-import type { Settled, Store, StoreFamily } from "@orni/core";
-import { act, render, screen } from "@testing-library/react";
+} from "@usespice/core";
+import type { Settled, Store, StoreFamily } from "@usespice/core";
 import { Suspense } from "react";
 
 import { useMemberValue } from "@/binding/member-binding";

@@ -1,9 +1,9 @@
 // Presented slots are typed from the app's own surfaces: single slots a link or nothing, stacks a list.
 import { expect, expectTypeOf, test } from "bun:test";
 
-import { createStore } from "@orni/core";
+import { createStore } from "@usespice/core";
 
-import { createOrniApp } from "@/app";
+import { createSpiceApp } from "@/app";
 import { declareSurfaces } from "@/catalog/surfaces";
 import { defineEntrypoint } from "@/entrypoints/declaration";
 import type { LinkOf, ParamsOf, PreloadedOf } from "@/entrypoints/types";
@@ -14,7 +14,7 @@ const view = () => Promise.resolve({ default: () => null });
 
 test("an app's presented state types and fills each slot by its kind", async () => {
   const tool = defineEntrypoint();
-  const app = createOrniApp(
+  const app = createSpiceApp(
     [
       {
         module: { default: tool },

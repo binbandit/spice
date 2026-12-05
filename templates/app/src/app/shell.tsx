@@ -1,5 +1,5 @@
 // The frame around every screen: the sidebar and the theme.
-import { useExternalCoupling, useStoreValue } from "@orni/react";
+import { useExternalCoupling, useStoreValue } from "@usespice/react";
 import type { ReactNode } from "react";
 
 import { NewNoteButton } from "@/features/notes/new-note-button";

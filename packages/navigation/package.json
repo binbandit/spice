@@ -1,5 +1,5 @@
 {
-  "name": "@orni/navigation",
+  "name": "@usespice/navigation",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,10 +11,10 @@
     "./tracing": "./src/tracing/index.ts"
   },
   "dependencies": {
-    "@orni/core": "workspace:*",
-    "@orni/react": "workspace:*",
-    "@orni/scheduling": "workspace:*",
-    "@standard-schema/spec": "^1.1.0"
+    "@standard-schema/spec": "^1.1.0",
+    "@usespice/core": "workspace:*",
+    "@usespice/react": "workspace:*",
+    "@usespice/scheduling": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.2.0"

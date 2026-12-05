@@ -3,10 +3,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { APP_ID_DEFINE, CONFIG_FILE, TELEMETRY_DEFINE } from "@/brand";
-import { OrniConfigError } from "@/build/config-error";
+import { SpiceConfigError } from "@/build/config-error";
 
 /** What `<brand>.config.mjs` default-exports. */
-export interface OrniConfig {
+export interface SpiceConfig {
   readonly app: { readonly id: string };
   /** Whether the app sends telemetry (render traces with its id as the service name). Default true. */
   readonly telemetry?: boolean;
@@ -19,21 +19,21 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null;
 
 /** Reads a config module's default export, refusing anything but an app id slug and an optional boolean. */
-const configOf = (file: string, exported: unknown): OrniConfig => {
+const configOf = (file: string, exported: unknown): SpiceConfig => {
   const config = isRecord(exported) && "default" in exported ? exported.default : undefined;
   if (!isRecord(config) || !isRecord(config.app)) {
-    throw new OrniConfigError(file, "must default-export { app: { id } }");
+    throw new SpiceConfigError(file, "must default-export { app: { id } }");
   }
   const { id } = config.app;
   if (typeof id !== "string" || !APP_ID.test(id)) {
-    throw new OrniConfigError(
+    throw new SpiceConfigError(
       file,
       `app.id ${JSON.stringify(id)} must start with a lowercase letter or digit and hold only those, ".", "_" and "-"`
     );
   }
   const { telemetry } = config;
   if (telemetry !== undefined && typeof telemetry !== "boolean") {
-    throw new OrniConfigError(file, "telemetry must be true or false");
+    throw new SpiceConfigError(file, "telemetry must be true or false");
   }
   return telemetry === undefined ? { app: { id } } : { app: { id }, telemetry };
 };
@@ -48,7 +48,7 @@ const exists = async (file: string): Promise<boolean> => {
 };
 
 /** The app config in `dir`, or null when the app has none. */
-export const loadOrniConfig = async (dir: string): Promise<OrniConfig | null> => {
+export const loadSpiceConfig = async (dir: string): Promise<SpiceConfig | null> => {
   const file = path.join(dir, CONFIG_FILE);
   if (!(await exists(file))) {
     return null;
@@ -61,10 +61,10 @@ export const loadOrniConfig = async (dir: string): Promise<OrniConfig | null> =>
  * The defines that stamp a build with the app's identity, for a bundler's `define` (the Vite plugin adds them
  * itself): the telemetry flag always, and the id only when telemetry is on. Empty when `dir` has no config.
  */
-export const orniDefines = async (
+export const spiceDefines = async (
   dir: string
 ): Promise<Readonly<Record<string, string>>> => {
-  const config = await loadOrniConfig(dir);
+  const config = await loadSpiceConfig(dir);
   if (config === null) {
     return {};
   }

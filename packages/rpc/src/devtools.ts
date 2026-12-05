@@ -21,7 +21,7 @@ const isHook = (value: unknown): value is Hook =>
   "register" in value &&
   typeof value.register === "function";
 
-// rpc stays independent of @orni/core, so it reads the hook itself: the same global, the same version check.
+// rpc stays independent of @usespice/core, so it reads the hook itself: the same global, the same version check.
 const installedHook = (): Hook | null => {
   const candidate: unknown = Object.getOwnPropertyDescriptor(
     globalThis,

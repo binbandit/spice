@@ -1,5 +1,5 @@
 {
-  "name": "@orni/transport-frames",
+  "name": "@usespice/transport-frames",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -9,6 +9,6 @@
     "./fixtures/*": "./fixtures/*"
   },
   "dependencies": {
-    "@orni/rpc": "workspace:*"
+    "@usespice/rpc": "workspace:*"
   }
 }

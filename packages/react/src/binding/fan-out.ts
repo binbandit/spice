@@ -1,10 +1,10 @@
-import { isHoldableStore } from "@orni/core";
+import { isHoldableStore } from "@usespice/core";
 import type {
   Commit,
   CommitKind,
   ReadableStore,
   Unsubscribe,
-} from "@orni/core";
+} from "@usespice/core";
 import { startTransition } from "react";
 
 export interface Receiver {

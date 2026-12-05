@@ -1,7 +1,7 @@
 // The note screen: workspace:view:notes?{"id":"…"}.
-import { defineEntrypoint } from "@orni/navigation";
-import type { NavContext } from "@orni/navigation";
-import { rpcObject, rpcString } from "@orni/rpc";
+import { defineEntrypoint } from "@usespice/navigation";
+import type { NavContext } from "@usespice/navigation";
+import { rpcObject, rpcString } from "@usespice/rpc";
 
 import type { AppDeps } from "@/app/deps";
 import { notes } from "@/features/notes/store";

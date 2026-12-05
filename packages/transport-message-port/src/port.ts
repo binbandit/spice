@@ -1,11 +1,14 @@
-import type { ServerTransport, Unsubscribe } from "@orni/rpc";
-import { createFrameClient, createFrameServer } from "@orni/transport-frames";
+import type { ServerTransport, Unsubscribe } from "@usespice/rpc";
+import {
+  createFrameClient,
+  createFrameServer,
+} from "@usespice/transport-frames";
 import type {
   FrameClient,
   FrameClientOptions,
   FrameLink,
   FrameServerOptions,
-} from "@orni/transport-frames";
+} from "@usespice/transport-frames";
 
 interface PortMessage {
   readonly data: unknown;

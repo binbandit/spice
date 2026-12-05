@@ -1,4 +1,4 @@
-# @orni/core
+# @usespice/core
 
 Versioned observable stores with demand-driven loading, for apps that keep their state outside React. No React, no DOM.
 
@@ -25,7 +25,7 @@ Versioned observable stores with demand-driven loading, for apps that keep their
 | `declareStore({ name, dependencies, create })`, `createStores(declarations, ports, { measures? })` | The store graph; `StoreGraphError` names duplicates, missing dependencies and cycles. |
 | `Register`, `RegisteredPorts`, `StoreContext`, `DepsOf` | App-wide ports by module augmentation; what `create` receives. |
 | `realClock`, `Clock` | The time seam resources use. |
-| `DevtoolsHook`, `Measures` | `globalThis.__ORNI_DEVTOOLS_HOOK__` registration and the publish/rpc timing sink. Absent hook, zero cost. |
+| `DevtoolsHook`, `Measures` | `globalThis.__SPICE_DEVTOOLS_HOOK__` registration and the publish/rpc timing sink. Absent hook, zero cost. |
 
 ## Example
 
@@ -36,10 +36,10 @@ import {
   createStore,
   createStores,
   declareStore,
-} from "@orni/core";
+} from "@usespice/core";
 
 // Once per app: the ports every `create` receives.
-declare module "@orni/core" {
+declare module "@usespice/core" {
   interface Register {
     ports: {
       readonly engine: {
@@ -93,4 +93,4 @@ resource.snapshots.get(); // { status: "unavailable", reason: "signed-out" }
 ## Notes
 
 - Layout follows the spec's 4.2 with one class per file (the repo's lint rule): `store/family/` holds the member, membership and table modules, and error classes have their own files.
-- Store boundaries (where an unobserved cleanup waits) are named policies from `@orni/scheduling`, which also holds the task, retry, deadline, debounce, idle, ttl and serial policies.
+- Store boundaries (where an unobserved cleanup waits) are named policies from `@usespice/scheduling`, which also holds the task, retry, deadline, debounce, idle, ttl and serial policies.

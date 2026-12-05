@@ -1,14 +1,14 @@
 {
-  "name": "@orni/conformance",
+  "name": "@usespice/conformance",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "dependencies": {
-    "@orni/core": "workspace:*",
-    "@orni/deep-links": "workspace:*",
-    "@orni/navigation": "workspace:*",
-    "@orni/react": "workspace:*",
-    "@orni/rpc": "workspace:*",
-    "@orni/scheduling": "workspace:*"
+    "@usespice/core": "workspace:*",
+    "@usespice/deep-links": "workspace:*",
+    "@usespice/navigation": "workspace:*",
+    "@usespice/react": "workspace:*",
+    "@usespice/rpc": "workspace:*",
+    "@usespice/scheduling": "workspace:*"
   }
 }

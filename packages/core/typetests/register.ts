@@ -1,13 +1,13 @@
 // Type-checked, never run: an app registers its ports once, and every unannotated `create` sees them. This lives
 // in its own program because the augmentation is global to whatever compiles it.
-import { createStore, createStores, declareStore } from "@orni/core";
-import type { RegisteredPorts, StoreContext } from "@orni/core";
+import { createStore, createStores, declareStore } from "@usespice/core";
+import type { RegisteredPorts, StoreContext } from "@usespice/core";
 
 interface AppPorts {
   readonly clock: { readonly now: () => number };
 }
 
-declare module "@orni/core" {
+declare module "@usespice/core" {
   interface Register {
     ports: AppPorts;
   }

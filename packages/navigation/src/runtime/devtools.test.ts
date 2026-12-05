@@ -1,8 +1,8 @@
 // A runtime shows in devtools as an app: its location, its catalog, and a way to open a location.
 import { afterEach, expect, test } from "bun:test";
 
-import { createStore, DEVTOOLS_HOOK_GLOBAL } from "@orni/core";
-import type { AppTarget, DevtoolsTarget } from "@orni/core";
+import { createStore, DEVTOOLS_HOOK_GLOBAL } from "@usespice/core";
+import type { AppTarget, DevtoolsTarget } from "@usespice/core";
 
 import { buildCatalogFromModules } from "@/catalog/catalog";
 import { defineEntrypoint } from "@/entrypoints/declaration";

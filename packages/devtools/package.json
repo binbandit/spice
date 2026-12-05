@@ -1,9 +1,9 @@
 {
-  "name": "@orni/devtools",
+  "name": "@usespice/devtools",
   "version": "0.0.0",
   "private": true,
   "bin": {
-    "orni-devtools": "./src/bridge/cli.ts"
+    "spice-devtools": "./src/bridge/cli.ts"
   },
   "type": "module",
   "sideEffects": [
@@ -21,13 +21,13 @@
     "dev": "vite dev"
   },
   "dependencies": {
-    "@orni/core": "workspace:*",
-    "@orni/react": "workspace:*"
+    "@usespice/core": "workspace:*",
+    "@usespice/react": "workspace:*"
   },
   "devDependencies": {
-    "@orni/navigation": "workspace:*",
-    "@orni/rpc": "workspace:*",
-    "@orni/transport-memory": "workspace:*",
+    "@usespice/navigation": "workspace:*",
+    "@usespice/rpc": "workspace:*",
+    "@usespice/transport-memory": "workspace:*",
     "@vitejs/plugin-react": "^6.3.1",
     "vite": "^8.4.1"
   },

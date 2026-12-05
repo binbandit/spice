@@ -1,6 +1,6 @@
 // Render events an app reports, checked by shape and copied field by field: targets are only shape-checked when
 // they register, so this keeps anything the protocol does not name off the channel.
-import type { RenderEvent, RenderSubject } from "@orni/core";
+import type { RenderEvent, RenderSubject } from "@usespice/core";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;

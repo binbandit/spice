@@ -1,5 +1,5 @@
 // Every brand string this package writes derives from `BRAND`, so renaming the library is a one-line change.
-export const BRAND = "orni";
+export const BRAND = "spice";
 
 /** View-transition types read `<brand>:open`, `<brand>:back`, `<brand>:workspace-only`... */
 export const VIEW_TRANSITION_PREFIX = BRAND;
@@ -11,9 +11,9 @@ export const SURFACE_ATTRIBUTE = `data-${BRAND}-surface`;
 export const HOME_ACTIVITY = `${BRAND}:home`;
 
 /** Validation messages name the framework. */
-export const PRODUCT = "Orni";
+export const PRODUCT = "Spice";
 
-/** The app config file `orniDefines` and the Vite plugin read: `<brand>.config.mjs`. */
+/** The app config file `spiceDefines` and the Vite plugin read: `<brand>.config.mjs`. */
 export const CONFIG_FILE = `${BRAND}.config.mjs`;
 
 /** The build-time defines an app is stamped with: its id, and whether it sends telemetry. */
@@ -22,20 +22,20 @@ export const TELEMETRY_DEFINE = `__${BRAND.toUpperCase()}_TELEMETRY__`;
 
 // A bundler replaces these identifiers where they are written, so they are spelled out here, once; they must
 // stay equal to APP_ID_DEFINE and TELEMETRY_DEFINE.
-declare const __ORNI_APP_ID__: unknown;
-declare const __ORNI_TELEMETRY__: unknown;
+declare const __SPICE_APP_ID__: unknown;
+declare const __SPICE_TELEMETRY__: unknown;
 
 // `typeof` is the one read of an undeclared identifier that does not throw, so an unstamped build reads undefined.
 
 /** The stamped app id, or undefined in a build that was not stamped. */
 export const stampedAppId = (): string | undefined =>
-  typeof __ORNI_APP_ID__ === "string" ? __ORNI_APP_ID__ : undefined;
+  typeof __SPICE_APP_ID__ === "string" ? __SPICE_APP_ID__ : undefined;
 
 /** The stamped telemetry flag, or undefined in a build that was not stamped. */
 export const stampedTelemetry = (): boolean | undefined =>
-  typeof __ORNI_TELEMETRY__ === "boolean" ? __ORNI_TELEMETRY__ : undefined;
+  typeof __SPICE_TELEMETRY__ === "boolean" ? __SPICE_TELEMETRY__ : undefined;
 
-/** The `Symbol.for` key of `RENDER_TRACE_SESSION`, for a host script that does not import Orni. */
+/** The `Symbol.for` key of `RENDER_TRACE_SESSION`, for a host script that does not import Spice. */
 export const RENDER_TRACE_SESSION_KEY = `${BRAND}.render-trace.session`;
 
 /** What a host puts on `globalThis`, before the app loads, to have it trace renders (a `RenderTraceSession`). */

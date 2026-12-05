@@ -1,6 +1,6 @@
-// The panel side of the protocol: connects to a collector and keeps what it reported in one Orni store.
-import { createStore } from "@orni/core";
-import type { MeasureEntry, ReadableStore } from "@orni/core";
+// The panel side of the protocol: connects to a collector and keeps what it reported in one Spice store.
+import { createStore } from "@usespice/core";
+import type { MeasureEntry, ReadableStore } from "@usespice/core";
 
 import type { DevtoolsChannel } from "@/channel/channel";
 import type { EncodedValue } from "@/collector/encode";

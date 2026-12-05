@@ -1,6 +1,6 @@
-import { createStore } from "@orni/core";
-import type { Store } from "@orni/core";
-import type { Clock, Disposable } from "@orni/scheduling";
+import { createStore } from "@usespice/core";
+import type { Store } from "@usespice/core";
+import type { Clock, Disposable } from "@usespice/scheduling";
 
 import type { KeepPolicy } from "@/catalog/surfaces";
 

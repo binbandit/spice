@@ -1,4 +1,4 @@
-import type { ViewPropsOf } from "@orni/navigation";
+import type { ViewPropsOf } from "@usespice/navigation";
 
 import { NoteEditor } from "@/features/notes/note-editor";
 import type noteEntry from "@/features/notes/workspace/entrypoint";

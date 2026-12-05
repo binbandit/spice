@@ -6,9 +6,9 @@ import {
   declareStore,
   memberOf,
   storeFamily,
-} from "@orni/core";
-import type { MemberContext } from "@orni/core";
-import { createTtlPolicy } from "@orni/scheduling";
+} from "@usespice/core";
+import type { MemberContext } from "@usespice/core";
+import { createTtlPolicy } from "@usespice/scheduling";
 
 /** How long a note nobody shows stays cached. */
 const UNSHOWN_NOTE_TTL_MS = 30_000;

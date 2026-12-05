@@ -1,4 +1,4 @@
-import type { ErrorViewProps } from "@orni/navigation";
+import type { ErrorViewProps } from "@usespice/navigation";
 
 const NoteError = ({ retry }: ErrorViewProps) => (
   <div className="flex h-full flex-col items-center justify-center gap-3">

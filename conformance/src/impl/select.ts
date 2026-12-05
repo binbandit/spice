@@ -17,18 +17,20 @@ const implementations = {
 const isImplementationName = (name: string): name is Implementation["name"] =>
   Object.hasOwn(implementations, name);
 
-/** The implementation under test, from `ORNI_IMPL=original|ours` (default `ours`). */
+/** The implementation under test, from `SPICE_IMPL=original|ours` (default `ours`). */
 export const loadImplementation = (): Promise<Implementation> => {
   // The variable was renamed; a stale DUNE_IMPL would otherwise silently test the default implementation.
   if (
     process.env.DUNE_IMPL !== undefined &&
-    process.env.ORNI_IMPL === undefined
+    process.env.SPICE_IMPL === undefined
   ) {
-    throw new Error("DUNE_IMPL is no longer read; set ORNI_IMPL=original|ours");
+    throw new Error(
+      "DUNE_IMPL is no longer read; set SPICE_IMPL=original|ours"
+    );
   }
-  const name = process.env.ORNI_IMPL ?? "ours";
+  const name = process.env.SPICE_IMPL ?? "ours";
   if (!isImplementationName(name)) {
-    throw new Error(`ORNI_IMPL must be "original" or "ours", got "${name}"`);
+    throw new Error(`SPICE_IMPL must be "original" or "ours", got "${name}"`);
   }
   return implementations[name]();
 };

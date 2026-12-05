@@ -1,7 +1,7 @@
 // The preload hook: its real failures are reported, its abort by a newer navigation is not (review B5).
 import { expect, test } from "bun:test";
 
-import { createStore } from "@orni/core";
+import { createStore } from "@usespice/core";
 
 import { buildCatalogFromModules } from "@/catalog/catalog";
 import { defineEntrypoint } from "@/entrypoints/declaration";

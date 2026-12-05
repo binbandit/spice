@@ -2,7 +2,7 @@ import { afterEach, expect, expectTypeOf, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import { MessageChannel as NodeChannel, Worker } from "node:worker_threads";
 
-import { bridgeEdge } from "@orni/rpc";
+import { bridgeEdge } from "@usespice/rpc";
 
 import { connectPort, createPortServer } from "@/port";
 import type { EmitterPort, Port } from "@/port";

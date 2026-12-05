@@ -1,4 +1,4 @@
-import type { RenderEvent } from "@orni/core";
+import type { RenderEvent } from "@usespice/core";
 
 import { TRACE_ATTRIBUTE_PREFIX } from "@/brand";
 import { ProtoWriter } from "@/tracing/proto-writer";

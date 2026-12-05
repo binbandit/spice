@@ -38,8 +38,8 @@ export type {
   StoresOptions,
   StoreSpec,
 } from "@/registry/types";
-export { realClock } from "@orni/scheduling";
-export type { Clock } from "@orni/scheduling";
+export { realClock } from "@usespice/scheduling";
+export type { Clock } from "@usespice/scheduling";
 export { createDerivedStore } from "@/store/derived";
 export { DerivedCycleError } from "@/store/derived-cycle-error";
 export { DerivedWriteError } from "@/store/derived-write-error";

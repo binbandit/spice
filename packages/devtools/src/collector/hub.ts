@@ -1,6 +1,6 @@
-import type { DevtoolsTarget, Unsubscribe } from "@orni/core";
+import type { DevtoolsTarget, Unsubscribe } from "@usespice/core";
 
-// The hook `@orni/core` looks for, plus the hub behind it that remembers live targets until a collector attaches.
+// The hook `@usespice/core` looks for, plus the hub behind it that remembers live targets until a collector attaches.
 import { hookGlobal, hubSymbolKey } from "@/brand";
 import { asDevtoolsTarget } from "@/collector/targets";
 import type { HookMode } from "@/protocol";
@@ -150,7 +150,7 @@ const install = (mode: HookMode): DevtoolsHub => {
 };
 
 /**
- * Installs the hook before the app creates its stores (import `@orni/devtools/install` first). Idempotent.
+ * Installs the hook before the app creates its stores (import `@usespice/devtools/install` first). Idempotent.
  */
 export const installDevtoolsHook = (): DevtoolsHub =>
   hubOf(existingHook()) ?? install("early");

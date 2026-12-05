@@ -1,6 +1,6 @@
-// What the hook can receive, typed by `@orni/core` but checked by shape: some packages register without depending
+// What the hook can receive, typed by `@usespice/core` but checked by shape: some packages register without depending
 // on core (rpc reads the hook global itself), and an unknown kind or a malformed target is ignored.
-import type { AppTarget, DevtoolsTarget, RpcEdgeTarget } from "@orni/core";
+import type { AppTarget, DevtoolsTarget, RpcEdgeTarget } from "@usespice/core";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;

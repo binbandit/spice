@@ -5,13 +5,13 @@
       "json": {
         "k": "call",
         "id": 1,
-        "ch": "orni-rpc:notes:m:rows",
+        "ch": "spice-rpc:notes:m:rows",
         "p": { "sessionId": "s1", "start": 0 }
       }
     },
     {
       "name": "call whose undefined payload a JSON link dropped",
-      "json": { "k": "call", "id": 2, "ch": "orni-rpc:notes:m:count" },
+      "json": { "k": "call", "id": 2, "ch": "spice-rpc:notes:m:count" },
       "payload": "absent"
     },
     {
@@ -19,7 +19,7 @@
       "json": {
         "k": "call",
         "id": 9007199254740991,
-        "ch": "orni-rpc:notes:probe",
+        "ch": "spice-rpc:notes:probe",
         "p": "rows"
       }
     },
@@ -53,14 +53,14 @@
         "k": "reply",
         "id": 3,
         "ok": false,
-        "v": "no handler for orni-rpc:notes:m:nope"
+        "v": "no handler for spice-rpc:notes:m:nope"
       }
     },
     {
       "name": "event",
       "json": {
         "k": "event",
-        "ch": "orni-rpc:notes:e:page",
+        "ch": "spice-rpc:notes:e:page",
         "p": { "count": 1, "sessionId": "s1" }
       }
     },
@@ -68,7 +68,7 @@
       "name": "event with a null payload and text that JSON must escape",
       "json": {
         "k": "event",
-        "ch": "orni-rpc:notes:e:title",
+        "ch": "spice-rpc:notes:e:title",
         "p": { "title": "naïve ☃   \"quoted\"", "none": null }
       }
     },
@@ -76,11 +76,11 @@
       "name": "unknown fields are ignored",
       "json": {
         "k": "event",
-        "ch": "orni-rpc:notes:e:page",
+        "ch": "spice-rpc:notes:e:page",
         "p": 1,
         "extra": true
       },
-      "canonical": { "k": "event", "ch": "orni-rpc:notes:e:page", "p": 1 }
+      "canonical": { "k": "event", "ch": "spice-rpc:notes:e:page", "p": 1 }
     }
   ],
   "invalid": [
@@ -121,7 +121,7 @@
         { "k": "reply", "id": 1, "ok": true, "v": { "ok": true, "value": 3 } },
         {
           "k": "event",
-          "ch": "orni-rpc:notes:e:page",
+          "ch": "spice-rpc:notes:e:page",
           "p": { "count": 2, "sessionId": "s1" }
         }
       ],
@@ -130,9 +130,9 @@
     {
       "name": "a malformed entry is dropped, the rest kept",
       "json": [
-        { "k": "call", "id": 1, "ch": "orni-rpc:notes:m:count", "p": {} },
+        { "k": "call", "id": 1, "ch": "spice-rpc:notes:m:count", "p": {} },
         { "k": "bogus" },
-        { "k": "call", "id": 2, "ch": "orni-rpc:notes:m:count", "p": {} }
+        { "k": "call", "id": 2, "ch": "spice-rpc:notes:m:count", "p": {} }
       ],
       "frames": 2
     },

@@ -1,6 +1,6 @@
-# Building an app on Orni
+# Building an app on Spice
 
-The conventions for an Orni app, written so a coding agent can build and extend one without reading Orni's source. Start a new app with `bun create orni-app my-app`; everything below matches that starter.
+The conventions for a Spice app, written so a coding agent can build and extend one without reading Spice's source. Start a new app with `bun create spice-app my-app`; everything below matches that starter.
 
 ## The shape of an app
 
@@ -10,10 +10,10 @@ src/
   app/
     ports.ts                   edge clients + browser APIs, built once
     stores.ts                  the list of every store declaration
-    app.ts                     createStores + createOrniApp
+    app.ts                     createStores + createSpiceApp
     urls.ts                    screen <-> browser URL (toUrl / fromUrl)
     boot.tsx                   renders the app, connects browser history
-    root.tsx                   <Orni.Root> and the slots
+    root.tsx                   <Spice.Root> and the slots
     shell.tsx                  the frame around screens (sidebar, theme)
     deps.ts                    the `deps` type loaders and preloads receive
   edges/<name>.ts              RPC contracts (declareRpcEdge): shared by UI and backend
@@ -54,7 +54,12 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
 
    ```ts file=src/edges/tags.ts
    // src/edges/tags.ts
-   import { declareRpcEdge, rpcMethod, rpcString, rpcType } from "@orni/rpc";
+   import {
+     declareRpcEdge,
+     rpcMethod,
+     rpcString,
+     rpcType,
+   } from "@usespice/rpc";
 
    export interface Tag {
      readonly id: string;
@@ -74,8 +79,8 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
 
    ```ts file=src/backend/tags.ts
    // src/backend/tags.ts
-   import { serveEdge } from "@orni/rpc";
-   import type { EdgeServer, EventsOf, ServerTransport } from "@orni/rpc";
+   import { serveEdge } from "@usespice/rpc";
+   import type { EdgeServer, EventsOf, ServerTransport } from "@usespice/rpc";
 
    import { tagsEdge } from "@/edges/tags";
    import type { Tag } from "@/edges/tags";
@@ -113,9 +118,9 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
 
    ```ts file=src/app/ports.ts
    // src/app/ports.ts
-   import type { EdgeClient } from "@orni/rpc";
-   import { bridgeEdge } from "@orni/rpc";
-   import { connectPort } from "@orni/transport-message-port";
+   import type { EdgeClient } from "@usespice/rpc";
+   import { bridgeEdge } from "@usespice/rpc";
+   import { connectPort } from "@usespice/transport-message-port";
 
    import { notesEdge } from "@/edges/notes";
    import { tagsEdge } from "@/edges/tags";
@@ -126,7 +131,7 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
      readonly tags: EdgeClient<typeof tagsEdge>; // new
    }
 
-   declare module "@orni/core" {
+   declare module "@usespice/core" {
      interface Register {
        ports: AppPorts;
      }
@@ -159,7 +164,7 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
      contentEquals,
      createResourceStore,
      declareStore,
-   } from "@orni/core";
+   } from "@usespice/core";
 
    export const tags = declareStore({
      name: "tags",
@@ -189,7 +194,7 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
 
    ```tsx file=src/features/tags/tag-list.tsx
    // src/features/tags/tag-list.tsx
-   import { useStoreHandle, useStoreValue } from "@orni/react";
+   import { useStoreHandle, useStoreValue } from "@usespice/react";
 
    import { tags } from "@/features/tags/store";
 
@@ -224,16 +229,16 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
 | A value computed from other stores | `createDerivedStore({ name, read: (get) => ... })`. |
 | A per-id server watch | The family's `onObserved({ key })` starts it and returns the stop. |
 
-Families keep members forever unless `keep` collects them; for per-id data use a TTL (`createTtlPolicy` from `@orni/scheduling`) as the starter does.
+Families keep members forever unless `keep` collects them; for per-id data use a TTL (`createTtlPolicy` from `@usespice/scheduling`) as the starter does.
 
 ## Add a screen
 
 1. Create `src/features/<feature>/workspace/entrypoint.ts`:
 
    ```ts
-   import { defineEntrypoint } from "@orni/navigation";
-   import type { NavContext } from "@orni/navigation";
-   import { rpcObject, rpcString } from "@orni/rpc";
+   import { defineEntrypoint } from "@usespice/navigation";
+   import type { NavContext } from "@usespice/navigation";
+   import { rpcObject, rpcString } from "@usespice/rpc";
 
    import type { AppDeps } from "@/app/deps";
    import { tags } from "@/features/tags/store";
@@ -250,11 +255,11 @@ Families keep members forever unless `keep` collects them; for per-id data use a
 3. Optionally add `loading.tsx` (Suspense fallback), `error.tsx` (gets `{ error, retry }`), `layout.tsx` (wraps this screen and its nested ones; gets `{ activeChild, children }`).
 4. Link to it: `<Link to={entry.link({ id })}>` or `useAppNavigation().open(entry.link({ id }))`. Import the entrypoint's default export as `entry`. If the screen should have a browser URL (it is in the workspace and worth bookmarking), add it to `toUrl` and `fromUrl` in `src/app/urls.ts`. To know what a slot shows, read it from `useAppNavigation()` (`workspace` is a `Link | null`) and narrow with `entry.is(workspace)`.
 
-The id is `view:<feature>` in the workspace, `overlay:<feature>` in the overlay, `<slot>:<feature>` elsewhere; nested folders append `/<child>`. One `index: true` entrypoint per slot may be the idle screen (the starter uses `Orni.Root home` instead). Use `loader` only to decide whether or where a screen shows (`redirect(...)`); data belongs in stores. Use `availability` for screens that depend on facts (signed in, a plan, a flag), and `useLeaveGuard` for unsaved work.
+The id is `view:<feature>` in the workspace, `overlay:<feature>` in the overlay, `<slot>:<feature>` elsewhere; nested folders append `/<child>`. One `index: true` entrypoint per slot may be the idle screen (the starter uses `Spice.Root home` instead). Use `loader` only to decide whether or where a screen shows (`redirect(...)`); data belongs in stores. Use `availability` for screens that depend on facts (signed in, a plan, a flag), and `useLeaveGuard` for unsaved work.
 
 ## Test
 
-- **Backend and stores** over `@orni/transport-memory`, with the real handlers and the real stores (`src/test/memory-app.ts` in the starter). Load resources explicitly, subscribe where a test depends on demand, and assert snapshots.
+- **Backend and stores** over `@usespice/transport-memory`, with the real handlers and the real stores (`src/test/memory-app.ts` in the starter). Load resources explicitly, subscribe where a test depends on demand, and assert snapshots.
 - **Components** with Testing Library under happy-dom, rendering inside an awaited `act` (React only retries a suspended boundary inside one).
 - **The app** renders in tests too: `createApp({ ports })` with memory ports and `render(<Root app={app} />)`.
 - Run `bun run check` (types, lint, tests) before you say you are done.
@@ -266,11 +271,11 @@ See [Testing](../testing.md) for more.
 `bun run dev` starts the devtools overlay (Alt+Shift+D) and an agent bridge. With a page open:
 
 ```sh
-bunx orni-devtools pages                      # which pages are connected
-bunx orni-devtools stores 'tags*'             # name, kind, version, last commit, status, subscribers
-bunx orni-devtools read tags.list             # the current value as JSON
-bunx orni-devtools watch 'tags*'              # stream commits while you click around (Ctrl+C to stop)
-bunx orni-devtools navigate app 'workspace:view:tags?{"id":"t1"}'
+bunx spice-devtools pages                      # which pages are connected
+bunx spice-devtools stores 'tags*'             # name, kind, version, last commit, status, subscribers
+bunx spice-devtools read tags.list             # the current value as JSON
+bunx spice-devtools watch 'tags*'              # stream commits while you click around (Ctrl+C to stop)
+bunx spice-devtools navigate app 'workspace:view:tags?{"id":"t1"}'
 ```
 
 Use it to check what tests cannot: that a store exists under the name you expect, that it has subscribers only while its screen is shown (demand), that values match the UI, and that input produces `default` commits while backend data arrives as `transition`.
@@ -286,4 +291,4 @@ Then look at the feature in a real browser, light and dark, at real size. A feat
 - **Families without `keep`** never release members.
 - **Loaders that ignore `signal`.** A superseded open waits for its loader; honor the signal.
 - **Params that are not plain data** (class instances, `Date`, functions) give a link with no text; keep params JSON-shaped.
-- **Forgetting `@orni/devtools/install` comes first.** Stores created before it are invisible to devtools.
+- **Forgetting `@usespice/devtools/install` comes first.** Stores created before it are invisible to devtools.

@@ -1,7 +1,7 @@
 // What the Renders page shows for one app: timings folded per view boundary (a view, a layout, a tile tab or home),
 // the fallbacks still up, and the latest budget overruns. Folding happens as batches arrive, so the page never
 // re-reads raw events.
-import type { RenderEvent, RenderSubject } from "@orni/core";
+import type { RenderEvent, RenderSubject } from "@usespice/core";
 
 type FallbackShown = Extract<RenderEvent, { readonly kind: "fallback-shown" }>;
 

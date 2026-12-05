@@ -1,9 +1,9 @@
 // Preload for `bun run test:conformance`: the rpc suite over the Tauri transport and a fake core.
-import { missDetail } from "@orni/transport-frames";
+import { missDetail } from "@usespice/transport-frames";
 import {
   conformanceWire,
   runConformanceOver,
-} from "@orni/transport-frames/testing";
+} from "@usespice/transport-frames/testing";
 
 import { connectTauri } from "@/tauri";
 import { fakeCore } from "@/testing/fake-core";

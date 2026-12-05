@@ -1,4 +1,4 @@
-// contentEquals: the structural equality Orni exports for selectors and derived stores (spec 3.1).
+// contentEquals: the structural equality Spice exports for selectors and derived stores (spec 3.1).
 import { describe, expect, test } from "bun:test";
 
 import { impl } from "@/support/harness";

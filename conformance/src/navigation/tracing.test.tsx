@@ -21,7 +21,7 @@ import { navigation } from "@/support/navigation";
 import { actOn, renderInAct } from "@/support/render";
 import { required } from "@/support/required";
 
-const { Orni, createOrniApp, defineEntrypoint } = navigation;
+const { Spice, createSpiceApp, defineEntrypoint } = navigation;
 const traceRenders = required(
   navigation.traceRenders,
   "navigation.traceRenders"
@@ -50,7 +50,7 @@ const navigationOptions = () => ({
 const tracedApp = (modules: readonly CatalogModule[]) => {
   const events: RenderTraceEvent[] = [];
   const tracing = traceRenders((event) => events.push(event));
-  const app = createOrniApp(modules, {
+  const app = createSpiceApp(modules, {
     navigation: navigationOptions(),
     tracing,
   });
@@ -87,10 +87,10 @@ const slotModules = [
 
 const renderSlots = (harness: ReturnType<typeof tracedApp>) =>
   renderInAct(
-    <Orni.Root app={harness.app}>
-      <Orni.Overlay />
-      <Orni.Workspace />
-    </Orni.Root>
+    <Spice.Root app={harness.app}>
+      <Spice.Overlay />
+      <Spice.Workspace />
+    </Spice.Root>
   );
 
 describe("profiled boundaries", () => {
@@ -137,9 +137,9 @@ describe("profiled boundaries", () => {
   test("the home view reports as home, presents first, and is dismissed when the workspace opens", async () => {
     const harness = tracedApp(slotModules);
     await renderInAct(
-      <Orni.Root app={harness.app} home={Home}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={harness.app} home={Home}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     expect(harness.take()).toEqual([
       { boundary: "home", kind: "render" },
@@ -152,7 +152,7 @@ describe("profiled boundaries", () => {
     ]);
   });
 
-  test("a view inside Orni.Tile reports under <id>#<tile identity>, one per tile; hiding the tile dismisses it", async () => {
+  test("a view inside Spice.Tile reports under <id>#<tile identity>, one per tile; hiding the tile dismisses it", async () => {
     const tile = defineEntrypoint<{ readonly id: string }>({
       params: paramsSchema(type({ id: "string" })),
       tileset: true,
@@ -166,7 +166,7 @@ describe("profiled boundaries", () => {
     const Tiles = ({ hidden }: { readonly hidden?: string }) => (
       <>
         {links.map((link) => (
-          <Orni.Tile
+          <Spice.Tile
             active={link.params.id !== hidden}
             key={link.params.id}
             link={link}
@@ -175,9 +175,9 @@ describe("profiled boundaries", () => {
       </>
     );
     const { rerender } = await renderInAct(
-      <Orni.Root app={harness.app}>
+      <Spice.Root app={harness.app}>
         <Tiles />
-      </Orni.Root>
+      </Spice.Root>
     );
     const rendered = boundariesOf(harness.take(), "render");
     expect(rendered).toHaveLength(2);
@@ -187,9 +187,9 @@ describe("profiled boundaries", () => {
     }
     await actOn(() =>
       rerender(
-        <Orni.Root app={harness.app}>
+        <Spice.Root app={harness.app}>
           <Tiles hidden="a" />
-        </Orni.Root>
+        </Spice.Root>
       )
     );
     expect(harness.take()).toEqual([
@@ -215,9 +215,9 @@ describe("loading fallbacks", () => {
   test("a loading view is stamped shown with its boundary and entrypoint, and dismissed when the view commits", async () => {
     const { chunk, harness } = indexWith({ loading: Loading });
     await renderInAct(
-      <Orni.Root app={harness.app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={harness.app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     expect(harness.take()).toEqual([
       {
@@ -242,9 +242,9 @@ describe("loading fallbacks", () => {
   test("without a loading view nothing is stamped while the view loads", async () => {
     const { chunk, harness } = indexWith({});
     await renderInAct(
-      <Orni.Root app={harness.app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={harness.app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     expect(harness.take()).toEqual([]);
     await actOn(() => chunk.resolve({ default: DocView }));
@@ -256,7 +256,7 @@ describe("loading fallbacks", () => {
 });
 
 const untracedApp = () =>
-  createOrniApp(slotModules, { navigation: navigationOptions() });
+  createSpiceApp(slotModules, { navigation: navigationOptions() });
 
 describe("app tracing", () => {
   const sessionKey = Symbol.for(

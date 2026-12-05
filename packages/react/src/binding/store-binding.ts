@@ -1,5 +1,5 @@
-import type { ReadableStore } from "@orni/core";
-import { isStoreDeclaration } from "@orni/core";
+import type { ReadableStore } from "@usespice/core";
+import { isStoreDeclaration } from "@usespice/core";
 import {
   use,
   useContext,

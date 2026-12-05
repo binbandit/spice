@@ -102,7 +102,7 @@ const startOrWarn = async (
   }
 };
 
-export const orniDevtools = (options: DevtoolsPluginOptions = {}): Plugin => {
+export const spiceDevtools = (options: DevtoolsPluginOptions = {}): Plugin => {
   let started: Promise<Started | null> = Promise.resolve(null);
   return {
     apply: "serve",

@@ -1,13 +1,13 @@
 // The notes service. It runs in the backend worker (worker.ts) and, in tests, over the memory transport.
-import { serveEdge } from "@orni/rpc";
-import type { EdgeServer, EventsOf, ServerTransport } from "@orni/rpc";
+import { serveEdge } from "@usespice/rpc";
+import type { EdgeServer, EventsOf, ServerTransport } from "@usespice/rpc";
 
 import { NOTE_NOT_FOUND, notesEdge } from "@/edges/notes";
 import type { Note, NoteSummary } from "@/edges/notes";
 
 const welcome: Note = {
   id: "welcome",
-  title: "Welcome to Orni",
+  title: "Welcome to Spice",
   body: "This note lives in a web worker. The list on the left is a resource store, this editor reads a family member, and every change travels over the notes edge.\n\nOpen the devtools with Alt+Shift+D to watch the commits.",
   updatedAt: Date.UTC(2026, 11, 3, 9, 0),
 };

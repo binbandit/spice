@@ -29,7 +29,7 @@ const markdownFiles = async () => {
   const docs = await readdir(path.join(root, "docs"), { recursive: true });
   return [
     "README.md",
-    "skills/orni/SKILL.md",
+    "skills/spice/SKILL.md",
     ...docs
       .filter((file) => file.endsWith(".md"))
       .map((file) => path.join("docs", file)),
@@ -124,7 +124,7 @@ const checkOne = async (
       files: [
         `${name}.${snippet.language}`,
         "../src/env.d.ts",
-        ...(snippet.code.includes('declare module "@orni/core"')
+        ...(snippet.code.includes('declare module "@usespice/core"')
           ? []
           : ["../src/app/ports.ts"]),
       ],

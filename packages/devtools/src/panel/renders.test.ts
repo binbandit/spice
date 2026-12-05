@@ -1,7 +1,7 @@
 // Folding render batches for the Renders page: per-boundary timings, fallbacks paired by id, newest overruns first.
 import { expect, test } from "bun:test";
 
-import type { RenderEvent } from "@orni/core";
+import type { RenderEvent } from "@usespice/core";
 
 import { countOverruns, emptyRenders, withRenderEvents } from "@/panel/renders";
 

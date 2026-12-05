@@ -2,7 +2,7 @@ import {
   useCommittedCallback,
   useStoreValue,
   useVisibleCoupling,
-} from "@orni/react";
+} from "@usespice/react";
 import { use, useContext, useMemo } from "react";
 import type { ComponentType } from "react";
 
@@ -18,7 +18,7 @@ import type { NavigationActions, NavigationRuntime } from "@/runtime/runtime";
 import type { PresentedState } from "@/state/presented";
 import type { TilesetReader } from "@/tiles/types";
 
-/** The runtime of the app `<Orni.Root>` shows, typed by the registered app's slots. */
+/** The runtime of the app `<Spice.Root>` shows, typed by the registered app's slots. */
 export function useNavigationRuntime(): NavigationRuntime<RegisteredSurfaces>;
 export function useNavigationRuntime(): NavigationRuntime {
   return useRoot("useNavigationRuntime").app.runtime;

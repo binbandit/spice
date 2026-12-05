@@ -5,13 +5,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { CONFIG_FILE } from "@/brand";
-import { orniDefines } from "@/build/config";
-import { OrniConfigError } from "@/build/config-error";
-import { orni } from "@/vite/plugin";
+import { spiceDefines } from "@/build/config";
+import { SpiceConfigError } from "@/build/config-error";
+import { spice } from "@/vite/plugin";
 
 const dirs: string[] = [];
 const appWith = async (config: string | null) => {
-  const dir = await mkdtemp(path.join(tmpdir(), "orni-config-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "spice-config-"));
   dirs.push(dir);
   if (config !== null) {
     await writeFile(path.join(dir, CONFIG_FILE), config);
@@ -27,26 +27,26 @@ afterEach(async () => {
 
 test("an app's id and telemetry flag become defines", async () => {
   const dir = await appWith('export default { app: { id: "notes" } };');
-  expect(await orniDefines(dir)).toEqual({
-    __ORNI_APP_ID__: '"notes"',
-    __ORNI_TELEMETRY__: "true",
+  expect(await spiceDefines(dir)).toEqual({
+    __SPICE_APP_ID__: '"notes"',
+    __SPICE_TELEMETRY__: "true",
   });
 });
 
 test("telemetry: false stamps the flag and no id", async () => {
   const dir = await appWith('export default { app: { id: "notes" }, telemetry: false };');
-  expect(await orniDefines(dir)).toEqual({ __ORNI_TELEMETRY__: "false" });
+  expect(await spiceDefines(dir)).toEqual({ __SPICE_TELEMETRY__: "false" });
 });
 
 test("no config stamps nothing; a bad one names its file", async () => {
-  expect(await orniDefines(await appWith(null))).toEqual({});
+  expect(await spiceDefines(await appWith(null))).toEqual({});
   const bad = await appWith('export default { app: { id: "Notes App" } };');
-  expect(orniDefines(bad)).rejects.toBeInstanceOf(OrniConfigError);
+  expect(spiceDefines(bad)).rejects.toBeInstanceOf(SpiceConfigError);
 });
 
 test("the Vite plugin stamps the defines from its root's config", async () => {
   const dir = await appWith('export default { app: { id: "notes" } };');
-  expect(await orni().config({ root: dir })).toEqual({
-    define: { __ORNI_APP_ID__: '"notes"', __ORNI_TELEMETRY__: "true" },
+  expect(await spice().config({ root: dir })).toEqual({
+    define: { __SPICE_APP_ID__: '"notes"', __SPICE_TELEMETRY__: "true" },
   });
 });

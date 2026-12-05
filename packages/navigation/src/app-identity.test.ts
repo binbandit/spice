@@ -1,7 +1,7 @@
 // Reading the stamped identity: bundlers replace the define identifiers, which tests stand in for with globals.
 import { afterEach, expect, test } from "bun:test";
 
-import { OrniAppIdNotStampedError } from "@/app-id-not-stamped-error";
+import { SpiceAppIdNotStampedError } from "@/app-id-not-stamped-error";
 import { appId, telemetryEnabled } from "@/app-identity";
 import { APP_ID_DEFINE, TELEMETRY_DEFINE } from "@/brand";
 
@@ -12,7 +12,7 @@ afterEach(() => {
 
 test("an unstamped build has telemetry off and no id", () => {
   expect(telemetryEnabled()).toBe(false);
-  expect(() => appId()).toThrow(OrniAppIdNotStampedError);
+  expect(() => appId()).toThrow(SpiceAppIdNotStampedError);
 });
 
 test("a stamped build reads its id and flag", () => {

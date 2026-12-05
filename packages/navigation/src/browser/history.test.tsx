@@ -1,17 +1,17 @@
 // Browser history in happy-dom: URLs follow the runtime, the browser's back drives it, links render real hrefs.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 
-import { createStore } from "@orni/core";
 import { act, fireEvent, render, screen } from "@testing-library/react";
+import { createStore } from "@usespice/core";
 import { type } from "arktype";
 
-import { createOrniApp } from "@/app";
+import { createSpiceApp } from "@/app";
 import { connectBrowserHistory } from "@/browser/history";
 import { defineEntrypoint } from "@/entrypoints/declaration";
 import type { Link as LinkValue } from "@/links/link";
 import { useLeaveGuard } from "@/react/hooks";
 import { Link } from "@/react/link";
-import { Orni } from "@/react/root";
+import { Spice } from "@/react/root";
 
 const settle = (): Promise<undefined> => {
   const { promise, resolve } = Promise.withResolvers<undefined>();
@@ -36,7 +36,7 @@ const ChatView = ({ params }: { readonly params: { readonly id: string } }) => (
 );
 
 const appOf = () =>
-  createOrniApp(
+  createSpiceApp(
     [
       {
         module: { default: chat },
@@ -143,10 +143,10 @@ test("links render the URL and open through the app", async () => {
   connect(app);
   await act(async () => {
     render(
-      <Orni.Root app={app}>
+      <Spice.Root app={app}>
         <Link to={chat.link({ id: "z" })}>go</Link>
-        <Orni.Workspace />
-      </Orni.Root>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     await settle();
   });
@@ -165,9 +165,9 @@ test("a browser back that a leave guard vetoes puts the browser back where it wa
   connect(app);
   await act(async () => {
     render(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     await settle();
   });

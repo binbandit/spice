@@ -6,7 +6,7 @@ import {
   rpcOptional,
   rpcString,
   rpcType,
-} from "@orni/rpc";
+} from "@usespice/rpc";
 
 export interface NoteSummary {
   readonly id: string;

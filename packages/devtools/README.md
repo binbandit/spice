@@ -1,6 +1,6 @@
-# @orni/devtools
+# @usespice/devtools
 
-See what a running Orni app holds: every named store, resource, derived store, family, registry graph, rpc edge and navigation app, with live commits and values on demand. Two front ends share one protocol:
+See what a running Spice app holds: every named store, resource, derived store, family, registry graph, rpc edge and navigation app, with live commits and values on demand. Two front ends share one protocol:
 
 - **Panel**: a React UI with Stores, Graph, Values, Edges, Renders and App pages, mounted in the page as an overlay or opened as its own tab.
 - **Agent bridge**: a local server and CLI so coding agents can list stores, read values, navigate and stream commits from a running app.
@@ -9,7 +9,7 @@ Everything is for development builds. Nothing here should ship to users.
 
 ## How it works
 
-`@orni/core` registers targets with `globalThis.__ORNI_DEVTOOLS_HOOK__` when one is installed, and does nothing otherwise. This package installs that hook, and a **collector** turns what registered into the panel protocol over a **channel** (in memory, BroadcastChannel, postMessage or WebSocket).
+`@usespice/core` registers targets with `globalThis.__SPICE_DEVTOOLS_HOOK__` when one is installed, and does nothing otherwise. This package installs that hook, and a **collector** turns what registered into the panel protocol over a **channel** (in memory, BroadcastChannel, postMessage or WebSocket).
 
 The collector costs nothing until a panel watches: no listeners, batching or serialization. Watching attaches non-demanding commit listeners (`holdCommits`), so devtools never keep a store observed, never put a derived store into eager mode, and never recompute a stale derived store to show it. Commits are batched per task.
 
@@ -18,7 +18,7 @@ The collector costs nothing until a panel watches: no listeners, batching or ser
 Install the hook before the app creates any store, so devtools see everything. Make it the first import of your entry:
 
 ```ts
-import "@orni/devtools/install";
+import "@usespice/devtools/install";
 ```
 
 Without it, the collector installs the hook when it starts, and the panel warns that earlier stores are missing.
@@ -26,8 +26,8 @@ Without it, the collector installs the hook when it starts, and the panel warns 
 ### Overlay (in the page)
 
 ```ts
-import "@orni/devtools/install";
-import { mountDevtoolsOverlay } from "@orni/devtools/panel";
+import "@usespice/devtools/install";
+import { mountDevtoolsOverlay } from "@usespice/devtools/panel";
 
 if (import.meta.env.DEV) {
   const { collector } = mountDevtoolsOverlay();
@@ -43,7 +43,7 @@ Both mounts take `theme: "document" | "system" | "light" | "dark"`. The default,
 In the app:
 
 ```ts
-import { broadcastChannel, startCollector } from "@orni/devtools";
+import { broadcastChannel, startCollector } from "@usespice/devtools";
 
 startCollector({ channel: broadcastChannel("process") });
 ```
@@ -53,7 +53,7 @@ Then serve a same-origin page for the panel:
 ```html
 <div id="panel" style="height: 100vh"></div>
 <script type="module">
-  import { mountDevtoolsPanel } from "@orni/devtools/panel";
+  import { mountDevtoolsPanel } from "@usespice/devtools/panel";
   mountDevtoolsPanel(document.getElementById("panel"));
 </script>
 ```
@@ -66,56 +66,56 @@ The Vite plugin runs a bridge next to the dev server and tells the page where it
 
 ```ts
 // vite.config.ts
-import { orniDevtools } from "@orni/devtools/vite";
+import { spiceDevtools } from "@usespice/devtools/vite";
 
-export default defineConfig({ plugins: [react(), orniDevtools()] });
+export default defineConfig({ plugins: [react(), spiceDevtools()] });
 ```
 
 ```ts
 // app entry
-import { connectBridge } from "@orni/devtools";
+import { connectBridge } from "@usespice/devtools";
 
 connectBridge(); // null when no bridge was configured
 ```
 
-The agent bridge (`./bridge`, the `orni-devtools` CLI and the Vite plugin's bridge) needs Bun at runtime, on `PATH` (Vite itself can run on Node). The panel and collector do not. Without Vite, run `orni-devtools serve` and pass the printed endpoint to `connectBridge({ endpoint: { url, token } })`.
+The agent bridge (`./bridge`, the `spice-devtools` CLI and the Vite plugin's bridge) needs Bun at runtime, on `PATH` (Vite itself can run on Node). The panel and collector do not. Without Vite, run `spice-devtools serve` and pass the printed endpoint to `connectBridge({ endpoint: { url, token } })`.
 
 Agents then use the CLI from the project root:
 
 ```sh
-orni-devtools pages
-orni-devtools stores 'todo*'
-orni-devtools read todos
-orni-devtools navigate playground overlay:overlay:settings
-orni-devtools watch 'cart*' 'todos'   # NDJSON commit events until interrupted
+spice-devtools pages
+spice-devtools stores 'todo*'
+spice-devtools read todos
+spice-devtools navigate playground overlay:overlay:settings
+spice-devtools watch 'cart*' 'todos'   # NDJSON commit events until interrupted
 ```
 
 Add `--page ID` when several pages are connected, and `--state-dir` when the bridge was started elsewhere. A page leaves the bridge when it unloads or goes into the back/forward cache, and rejoins if it is shown again, so only live pages are listed.
 
-**Security.** Pages connect to `ws://127.0.0.1:<port>/page?token=…` from a localhost origin (or one `allowOrigin` accepts). Agents connect to a unix socket (mode 600) and must send the token first. The discovery file `node_modules/.cache/orni-devtools/agent.json` (mode 600) holds the socket path and token; it is removed when the bridge stops. Each bridge generates a new token.
+**Security.** Pages connect to `ws://127.0.0.1:<port>/page?token=…` from a localhost origin (or one `allowOrigin` accepts). Agents connect to a unix socket (mode 600) and must send the token first. The discovery file `node_modules/.cache/spice-devtools/agent.json` (mode 600) holds the socket path and token; it is removed when the bridge stops. Each bridge generates a new token.
 
 ## Protocols
 
 **Panel protocol (v4)**, collector to panel: `hello`, `snapshot`, `snapshot-patch`, `store-commits`, `store-value` (encoded, budget-capped, `truncated` flag), `store-missing`, `measures`, `renders` (an app's render events, batched per task), `navigate-result`. Panel to collector: `connect`, `watch { watching, measuring }`, `refresh`, `read-store`, `navigate`. Types are in `src/protocol.ts`.
 
-Values are encoded to plain JSON: what JSON cannot express becomes a tagged node such as `{ "~orni": "map", entries }`, `date`, `set`, `instance`, `cycle`, `unreadable` or `truncated`. An object that owns a `~orni` key is itself wrapped, so values cannot forge tags.
+Values are encoded to plain JSON: what JSON cannot express becomes a tagged node such as `{ "~spice": "map", entries }`, `date`, `set`, `instance`, `cycle`, `unreadable` or `truncated`. An object that owns a `~spice` key is itself wrapped, so values cannot forge tags.
 
 **Agent protocol (v2)** is NDJSON over the unix socket:
 
 ```text
-agent  -> {"hello":"orni-devtools-agent","protocol":2,"token":"…","stores":["cart*"]}
-bridge -> {"hello":"orni-devtools","protocol":2,"pages":[…]}
+agent  -> {"hello":"spice-devtools-agent","protocol":2,"token":"…","stores":["cart*"]}
+bridge -> {"hello":"spice-devtools","protocol":2,"pages":[…]}
 agent  -> {"id":1,"channel":"read-store","payload":{"name":"cart"}}
 bridge -> {"id":1,"ok":true,"result":{…}}
 bridge -> {"event":"store-commits","page":"page-1","commits":[…]}
-bridge -> {"event":"orni-devtools:gap","dropped":12}
+bridge -> {"event":"spice-devtools:gap","dropped":12}
 ```
 
 Channels: `pages`, `snapshot`, `stores { glob? }`, `read-store { name }`, `navigate { app, location }`, `subscribe { stores }`. The bridge watches pages only while an agent is connected. A slow agent loses events instead of growing the bridge's memory, and then gets a gap event saying how many it lost.
 
 ## Edges and apps
 
-`@orni/rpc` and `@orni/navigation` register these with the hook themselves (the types are `RpcEdgeTarget` and `AppTarget` in `@orni/core`). The collector checks every target's shape, because rpc registers without depending on core:
+`@usespice/rpc` and `@usespice/navigation` register these with the hook themselves (the types are `RpcEdgeTarget` and `AppTarget` in `@usespice/core`). The collector checks every target's shape, because rpc registers without depending on core:
 
 ```ts
 { kind: "rpc-edge", name, role: "serve" | "bridge", methods: string[] }
@@ -128,7 +128,7 @@ Channels: `pages`, `snapshot`, `stores { glob? }`, `read-store { name }`, `navig
 
 ## Renders
 
-The **Renders** page appears once an app offers `watchRenders` (every `@orni/navigation` runtime does). It shows the app's render tracing, so pass `budgets` to the runtime (the third argument of `createNavigationRuntime`, or `createOrniApp`'s option) to see overruns:
+The **Renders** page appears once an app offers `watchRenders` (every `@usespice/navigation` runtime does). It shows the app's render tracing, so pass `budgets` to the runtime (the third argument of `createNavigationRuntime`, or `createSpiceApp`'s option) to see overruns:
 
 - One row per view boundary: an entrypoint's view, its layout (`layout:<id>`), a tile tab (`<id>#<location>`) or `home`. Renders and loading fallbacks each show a count, average and max. A max turns red once any of them went over budget, and a badge says how many did.
 - A view whose loading fallback is up says `loading`. A view that unmounted or was hidden is dimmed until it renders again.

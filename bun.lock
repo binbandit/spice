@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "orni",
+      "name": "spice",
       "devDependencies": {
         "@arethetypeswrong/core": "^0.18.5",
         "@happy-dom/global-registrator": "^21.0.4",
@@ -24,52 +24,52 @@
       },
     },
     "conformance": {
-      "name": "@orni/conformance",
+      "name": "@usespice/conformance",
       "version": "0.0.0",
       "dependencies": {
-        "@orni/core": "workspace:*",
-        "@orni/deep-links": "workspace:*",
-        "@orni/navigation": "workspace:*",
-        "@orni/react": "workspace:*",
-        "@orni/rpc": "workspace:*",
-        "@orni/scheduling": "workspace:*",
+        "@usespice/core": "workspace:*",
+        "@usespice/deep-links": "workspace:*",
+        "@usespice/navigation": "workspace:*",
+        "@usespice/react": "workspace:*",
+        "@usespice/rpc": "workspace:*",
+        "@usespice/scheduling": "workspace:*",
       },
     },
     "packages/core": {
-      "name": "@orni/core",
+      "name": "@usespice/core",
       "version": "0.0.0",
       "dependencies": {
-        "@orni/scheduling": "workspace:*",
+        "@usespice/scheduling": "workspace:*",
       },
     },
-    "packages/create-orni-app": {
-      "name": "create-orni-app",
+    "packages/create-spice-app": {
+      "name": "create-spice-app",
       "version": "0.0.0",
       "bin": {
-        "create-orni-app": "./src/cli.ts",
+        "create-spice-app": "./src/cli.ts",
       },
     },
     "packages/deep-links": {
-      "name": "@orni/deep-links",
+      "name": "@usespice/deep-links",
       "version": "0.0.0",
       "dependencies": {
         "@standard-schema/spec": "^1.1.0",
       },
     },
     "packages/devtools": {
-      "name": "@orni/devtools",
+      "name": "@usespice/devtools",
       "version": "0.0.0",
       "bin": {
-        "orni-devtools": "./src/bridge/cli.ts",
+        "spice-devtools": "./src/bridge/cli.ts",
       },
       "dependencies": {
-        "@orni/core": "workspace:*",
-        "@orni/react": "workspace:*",
+        "@usespice/core": "workspace:*",
+        "@usespice/react": "workspace:*",
       },
       "devDependencies": {
-        "@orni/navigation": "workspace:*",
-        "@orni/rpc": "workspace:*",
-        "@orni/transport-memory": "workspace:*",
+        "@usespice/navigation": "workspace:*",
+        "@usespice/rpc": "workspace:*",
+        "@usespice/transport-memory": "workspace:*",
         "@vitejs/plugin-react": "^6.3.1",
         "vite": "^8.4.1",
       },
@@ -83,70 +83,70 @@
       ],
     },
     "packages/navigation": {
-      "name": "@orni/navigation",
+      "name": "@usespice/navigation",
       "version": "0.0.0",
       "dependencies": {
-        "@orni/core": "workspace:*",
-        "@orni/react": "workspace:*",
-        "@orni/scheduling": "workspace:*",
         "@standard-schema/spec": "^1.1.0",
+        "@usespice/core": "workspace:*",
+        "@usespice/react": "workspace:*",
+        "@usespice/scheduling": "workspace:*",
       },
       "peerDependencies": {
         "react": "^19.2.0",
       },
     },
     "packages/react": {
-      "name": "@orni/react",
+      "name": "@usespice/react",
       "version": "0.0.0",
       "dependencies": {
-        "@orni/core": "workspace:*",
+        "@usespice/core": "workspace:*",
       },
       "peerDependencies": {
         "react": "^19.2.0",
       },
     },
     "packages/rpc": {
-      "name": "@orni/rpc",
+      "name": "@usespice/rpc",
       "version": "0.0.0",
       "dependencies": {
         "@standard-schema/spec": "^1.1.0",
       },
     },
     "packages/scheduling": {
-      "name": "@orni/scheduling",
+      "name": "@usespice/scheduling",
       "version": "0.0.0",
     },
     "packages/transport-frames": {
-      "name": "@orni/transport-frames",
+      "name": "@usespice/transport-frames",
       "version": "0.0.0",
       "dependencies": {
-        "@orni/rpc": "workspace:*",
+        "@usespice/rpc": "workspace:*",
       },
     },
     "packages/transport-memory": {
-      "name": "@orni/transport-memory",
+      "name": "@usespice/transport-memory",
       "version": "0.0.0",
       "dependencies": {
-        "@orni/rpc": "workspace:*",
+        "@usespice/rpc": "workspace:*",
       },
       "devDependencies": {
-        "@orni/transport-frames": "workspace:*",
+        "@usespice/transport-frames": "workspace:*",
       },
     },
     "packages/transport-message-port": {
-      "name": "@orni/transport-message-port",
+      "name": "@usespice/transport-message-port",
       "version": "0.0.0",
       "dependencies": {
-        "@orni/rpc": "workspace:*",
-        "@orni/transport-frames": "workspace:*",
+        "@usespice/rpc": "workspace:*",
+        "@usespice/transport-frames": "workspace:*",
       },
     },
     "packages/transport-tauri": {
-      "name": "@orni/transport-tauri",
+      "name": "@usespice/transport-tauri",
       "version": "0.0.0",
       "dependencies": {
-        "@orni/rpc": "workspace:*",
-        "@orni/transport-frames": "workspace:*",
+        "@usespice/rpc": "workspace:*",
+        "@usespice/transport-frames": "workspace:*",
       },
       "devDependencies": {
         "@tauri-apps/api": "^2.13.0",
@@ -192,30 +192,6 @@
     "@nodelib/fs.stat": ["@nodelib/fs.stat@2.0.5", "", {}, "sha512-RkhPPp2zrqDAQA/2jNhnztcPAlv64XdhIp7a7454A5ovI7Bukxgt7MX7udwAu3zg1DcpPU0rz3VV1SeaqvY4+A=="],
 
     "@nodelib/fs.walk": ["@nodelib/fs.walk@1.2.8", "", { "dependencies": { "@nodelib/fs.scandir": "2.1.5", "fastq": "^1.6.0" } }, "sha512-oGB+UxlgWcgQkgwo8GcEGwemoTFt3FIO9ababBmaGwXIoBKZ+GTy0pP185beGg7Llih/NSHSV2XAs1lnznocSg=="],
-
-    "@orni/conformance": ["@orni/conformance@workspace:conformance"],
-
-    "@orni/core": ["@orni/core@workspace:packages/core"],
-
-    "@orni/deep-links": ["@orni/deep-links@workspace:packages/deep-links"],
-
-    "@orni/devtools": ["@orni/devtools@workspace:packages/devtools"],
-
-    "@orni/navigation": ["@orni/navigation@workspace:packages/navigation"],
-
-    "@orni/react": ["@orni/react@workspace:packages/react"],
-
-    "@orni/rpc": ["@orni/rpc@workspace:packages/rpc"],
-
-    "@orni/scheduling": ["@orni/scheduling@workspace:packages/scheduling"],
-
-    "@orni/transport-frames": ["@orni/transport-frames@workspace:packages/transport-frames"],
-
-    "@orni/transport-memory": ["@orni/transport-memory@workspace:packages/transport-memory"],
-
-    "@orni/transport-message-port": ["@orni/transport-message-port@workspace:packages/transport-message-port"],
-
-    "@orni/transport-tauri": ["@orni/transport-tauri@workspace:packages/transport-tauri"],
 
     "@oxc-project/types": ["@oxc-project/types@0.160.0", "", {}, "sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA=="],
 
@@ -399,6 +375,30 @@
 
     "@typescript/typescript-win32-x64": ["@typescript/typescript-win32-x64@7.0.2", "", { "os": "win32", "cpu": "x64" }, "sha512-0BQ3HkAHHlKLSp1qRvf3SUhGpGsDuhB/jgFw75guyqbxJqEaS0Cw/VFO8i2nHglJUzQCRtMMR/IBAKE3ETMC4g=="],
 
+    "@usespice/conformance": ["@usespice/conformance@workspace:conformance"],
+
+    "@usespice/core": ["@usespice/core@workspace:packages/core"],
+
+    "@usespice/deep-links": ["@usespice/deep-links@workspace:packages/deep-links"],
+
+    "@usespice/devtools": ["@usespice/devtools@workspace:packages/devtools"],
+
+    "@usespice/navigation": ["@usespice/navigation@workspace:packages/navigation"],
+
+    "@usespice/react": ["@usespice/react@workspace:packages/react"],
+
+    "@usespice/rpc": ["@usespice/rpc@workspace:packages/rpc"],
+
+    "@usespice/scheduling": ["@usespice/scheduling@workspace:packages/scheduling"],
+
+    "@usespice/transport-frames": ["@usespice/transport-frames@workspace:packages/transport-frames"],
+
+    "@usespice/transport-memory": ["@usespice/transport-memory@workspace:packages/transport-memory"],
+
+    "@usespice/transport-message-port": ["@usespice/transport-message-port@workspace:packages/transport-message-port"],
+
+    "@usespice/transport-tauri": ["@usespice/transport-tauri@workspace:packages/transport-tauri"],
+
     "@vitejs/plugin-react": ["@vitejs/plugin-react@6.3.1", "", { "dependencies": { "@rolldown/pluginutils": "^1.1.1" }, "peerDependencies": { "@rolldown/plugin-babel": "^0.1.7 || ^0.2.0 || ^0.3.0", "babel-plugin-react-compiler": "^1.0.0", "oxc-transform-react": ">=0.152.0 <0.157.0", "vite": "^8.0.0" }, "optionalPeers": ["@rolldown/plugin-babel", "babel-plugin-react-compiler", "oxc-transform-react"] }, "sha512-kYc/mQZ8hnpFXNJXdrbm6kUbLya+V+Q5o3V2j06tR+4lVSyY9Pgx0eBw+eYTVseNUiMY2hr/3PM/EHVOYNKuHw=="],
 
     "@yuku-toolchain/darwin-arm64": ["@yuku-toolchain/darwin-arm64@0.30.0", "", { "os": "darwin", "cpu": "arm64" }, "sha512-JTS4zLO21uiVRmGIsCyZsD/w63CvCtnVTCvgdThnN/ZZzO0JjLGbpUMkx7yyJY0W2tJi9n/wl0ZPkP26qcoyZg=="],
@@ -447,7 +447,7 @@
 
     "confbox": ["confbox@0.1.8", "", {}, "sha512-RMtmw0iFkeR4YV+fUOSucriAQNb9g8zFR52MWCtl+cCZOFRNL6zeB395vPzFhEjjn4fMxXudmELnl/KF/WrK6w=="],
 
-    "create-orni-app": ["create-orni-app@workspace:packages/create-orni-app"],
+    "create-spice-app": ["create-spice-app@workspace:packages/create-spice-app"],
 
     "csstype": ["csstype@3.2.4", "", {}, "sha512-PoKaoPzQapnEoqUSnHx1u6W6ku8CVEgKsnpmmzU3m1nwkidpPBQ8V/Zq2+bWNrsOKoKLwTGdbx6xF7BXP1zLVQ=="],
 

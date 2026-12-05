@@ -1,5 +1,5 @@
 {
-  "name": "@orni/react",
+  "name": "@usespice/react",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@orni/core": "workspace:*"
+    "@usespice/core": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.2.0"

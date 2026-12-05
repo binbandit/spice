@@ -21,12 +21,12 @@ test("non-JSON values become tagged nodes", () => {
   expect(encodeValue(value)).toEqual({
     truncated: false,
     value: {
-      big: { "~orni": "bigint", text: "10" },
-      date: { "~orni": "date", iso: "2026-12-03T00:00:00.000Z" },
-      fn: { "~orni": "function", name: "greet" },
-      nan: { "~orni": "number", text: "NaN" },
-      point: { "~orni": "instance", class: "Point", fields: { x: 1 } },
-      undef: { "~orni": "undefined" },
+      big: { "~spice": "bigint", text: "10" },
+      date: { "~spice": "date", iso: "2026-12-03T00:00:00.000Z" },
+      fn: { "~spice": "function", name: "greet" },
+      nan: { "~spice": "number", text: "NaN" },
+      point: { "~spice": "instance", class: "Point", fields: { x: 1 } },
+      undef: { "~spice": "undefined" },
     },
   });
 });
@@ -40,11 +40,11 @@ test("cycles, throwing getters and forged tags are reported in place", () => {
     },
   };
   expect(
-    encodeValue({ getter, loop, forged: { "~orni": "date" } }).value
+    encodeValue({ getter, loop, forged: { "~spice": "date" } }).value
   ).toEqual({
-    forged: { "~orni": "object", fields: { "~orni": "date" } },
-    getter: { broken: { "~orni": "unreadable", error: "Error: nope" } },
-    loop: { name: "loop", self: { "~orni": "cycle", path: "$.loop" } },
+    forged: { "~spice": "object", fields: { "~spice": "date" } },
+    getter: { broken: { "~spice": "unreadable", error: "Error: nope" } },
+    loop: { name: "loop", self: { "~spice": "cycle", path: "$.loop" } },
   });
 });
 
@@ -55,9 +55,9 @@ test("the budget cuts lists and objects, and says how much is missing", () => {
   );
   expect(truncated).toBe(true);
   expect(value).toEqual({
-    "~orni": "object",
+    "~spice": "object",
     fields: {
-      list: [0, 1, 2, 3, 4, 5, { "~orni": "truncated", omitted: 94 }],
+      list: [0, 1, 2, 3, 4, 5, { "~spice": "truncated", omitted: 94 }],
     },
     omitted: 1,
   });
@@ -66,7 +66,7 @@ test("the budget cuts lists and objects, and says how much is missing", () => {
 test("a string longer than what is left keeps its head and its length", () => {
   const { value } = encodeValue("y".repeat(1000), { budget: 100 });
   expect(value).toEqual({
-    "~orni": "truncated",
+    "~spice": "truncated",
     head: "y".repeat(84),
     length: 1000,
   });

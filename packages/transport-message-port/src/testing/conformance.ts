@@ -1,11 +1,11 @@
 import { MessageChannel } from "node:worker_threads";
 
 // Preload for `bun run test:conformance`: the rpc suite over a real MessageChannel.
-import { missDetail } from "@orni/transport-frames";
+import { missDetail } from "@usespice/transport-frames";
 import {
   conformanceWire,
   runConformanceOver,
-} from "@orni/transport-frames/testing";
+} from "@usespice/transport-frames/testing";
 
 import { connectPort, createPortServer } from "@/port";
 

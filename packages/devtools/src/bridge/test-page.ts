@@ -1,6 +1,6 @@
 // A page for bridge tests, run as its own process: `bun test-page.ts <url> <token>`. It creates `cart` and `count`,
 // prints `ready` once the bridge asked it to connect, and applies `set <store> <number>` lines from stdin.
-import { createStore } from "@orni/core";
+import { createStore } from "@usespice/core";
 
 import { connectBridge } from "@/bridge/page";
 import { installDevtoolsHook } from "@/collector/hub";

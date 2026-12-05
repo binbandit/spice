@@ -9,7 +9,7 @@ export interface CallFrame {
 /**
  * The answer to call `id`. With `ok: true`, `v` is the handler's envelope. With `ok: false` the call never
  * reached a handler (nobody serves the channel, or the transport handler threw) and `v` is an error string;
- * clients reject with it, which is what makes `@orni/rpc` ask the probe channel what went wrong.
+ * clients reject with it, which is what makes `@usespice/rpc` ask the probe channel what went wrong.
  */
 export interface ReplyFrame {
   readonly k: "reply";

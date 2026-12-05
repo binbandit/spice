@@ -19,14 +19,14 @@ type ChunkNavigation =
   | "locationText"
   | "parseLocation"
   | "CatalogValidationError";
-// The original names its namespace component and app factory after Dune; our contract says Orni.
+// The original names its namespace component and app factory after Dune; our contract says Spice.
 interface OriginalNamed {
-  readonly Dune: NavigationApi["Orni"];
-  readonly createDuneApp: NavigationApi["createOrniApp"];
+  readonly Dune: NavigationApi["Spice"];
+  readonly createDuneApp: NavigationApi["createSpiceApp"];
 }
 type Namespace = ReactApi &
   Pick<CoreApi, "contentEquals"> &
-  Omit<NavigationApi, ChunkNavigation | "Orni" | "createOrniApp"> &
+  Omit<NavigationApi, ChunkNavigation | "Spice" | "createSpiceApp"> &
   OriginalNamed;
 type OracleChunk = Pick<
   CoreApi,
@@ -234,7 +234,7 @@ export const loadOriginal = async (): Promise<Implementation> => {
     name: "original",
     navigation: {
       CatalogValidationError: chunk.CatalogValidationError,
-      Orni: namespace.Dune,
+      Spice: namespace.Dune,
       EntrypointBoundary: namespace.EntrypointBoundary,
       HISTORY_CODEC_VERSION: namespace.HISTORY_CODEC_VERSION,
       HomeAndIndexError: namespace.HomeAndIndexError,
@@ -245,7 +245,7 @@ export const loadOriginal = async (): Promise<Implementation> => {
       TILESET_CODEC_VERSION: namespace.TILESET_CODEC_VERSION,
       available: namespace.available,
       buildCatalogFromModules: namespace.buildCatalogFromModules,
-      createOrniApp: namespace.createDuneApp,
+      createSpiceApp: namespace.createDuneApp,
       // The original keeps the card's lazy view.tsx on the catalog entry: `view.load()` resolves with the module.
       loadTranscriptCard: async (card) => {
         const { view } = card as unknown as {

@@ -1,4 +1,4 @@
-import type { Clock } from "@orni/core";
+import type { Clock } from "@usespice/core";
 
 import type { Link } from "@/links/link";
 import type { ReportEntrypointError } from "@/runtime/errors";

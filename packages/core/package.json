@@ -1,5 +1,5 @@
 {
-  "name": "@orni/core",
+  "name": "@usespice/core",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -7,6 +7,6 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@orni/scheduling": "workspace:*"
+    "@usespice/scheduling": "workspace:*"
   }
 }

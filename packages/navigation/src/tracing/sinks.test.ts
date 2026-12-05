@@ -1,7 +1,7 @@
 // The sinks render events go to: OTLP protobuf spans over fetch, port messages, and a session's composition.
 import { afterEach, expect, test } from "bun:test";
 
-import type { RenderEvent } from "@orni/core";
+import type { RenderEvent } from "@usespice/core";
 
 import { APP_ID_DEFINE, RENDER_TRACE_MESSAGE, TELEMETRY_DEFINE } from "@/brand";
 import { encodeOtlpTraces } from "@/tracing/otlp";
@@ -105,7 +105,7 @@ const valueOf = (bytes: Uint8Array): string | boolean | number => {
 const attributeOf = (bytes: Uint8Array) =>
   [text(one(bytes, 1)), valueOf(one(bytes, 2))] as const;
 
-test("renders encode as OTLP spans under the service, with orni attributes", () => {
+test("renders encode as OTLP spans under the service, with spice attributes", () => {
   const body = encodeOtlpTraces([shown, rendered], "notes");
   expect(body).not.toBeNull();
   const resourceSpans = one(body ?? new Uint8Array(), 1);
@@ -114,7 +114,7 @@ test("renders encode as OTLP spans under the service, with orni attributes", () 
     ["service.name", "notes"],
   ]);
   const scopeSpans = one(resourceSpans, 2);
-  expect(text(one(one(scopeSpans, 1), 1))).toBe("orni");
+  expect(text(one(one(scopeSpans, 1), 1))).toBe("spice");
   const spans = all(scopeSpans, 2);
   expect(spans).toHaveLength(1);
   const [span = new Uint8Array()] = spans;
@@ -127,15 +127,15 @@ test("renders encode as OTLP spans under the service, with orni attributes", () 
   );
   expect((end ?? 0n) - (start ?? 0n)).toBe(4_000_000n);
   expect(Object.fromEntries(all(span, 9).map(attributeOf))).toEqual({
-    "orni.base_ms": 3,
-    "orni.boundary": "view:chat",
-    "orni.budget_id": "workspace:chat",
-    "orni.budget_ms": 2,
-    "orni.entrypoint": "view:chat",
-    "orni.link": 'workspace:view:chat?{"id":"a"}',
-    "orni.over_budget": true,
-    "orni.phase": "mount",
-    "orni.slot": "workspace",
+    "spice.base_ms": 3,
+    "spice.boundary": "view:chat",
+    "spice.budget_id": "workspace:chat",
+    "spice.budget_ms": 2,
+    "spice.entrypoint": "view:chat",
+    "spice.link": 'workspace:view:chat?{"id":"a"}',
+    "spice.over_budget": true,
+    "spice.phase": "mount",
+    "spice.slot": "workspace",
   });
   expect(encodeOtlpTraces([shown], "notes")).toBeNull();
 });

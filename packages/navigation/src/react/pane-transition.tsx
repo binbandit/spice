@@ -1,4 +1,4 @@
-import { useRenderCommitted } from "@orni/react";
+import { useRenderCommitted } from "@usespice/react";
 import {
   addTransitionType,
   startTransition,

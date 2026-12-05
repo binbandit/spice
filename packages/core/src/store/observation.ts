@@ -1,4 +1,4 @@
-import type { BoundaryPolicy } from "@orni/scheduling";
+import type { BoundaryPolicy } from "@usespice/scheduling";
 
 import { unobservedBoundary } from "@/store/boundaries";
 import type { ObservedCleanup, Unsubscribe } from "@/store/types";

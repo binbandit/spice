@@ -3,9 +3,9 @@ import { Worker } from "node:worker_threads";
 // Does per-microtask batching pay off over a MessagePort? Client here, server in a worker thread.
 // Run: bun run bench (from this package). Prints one JSON line per mode.
 /* oxlint-disable no-await-in-loop, no-console */
-import { bridgeEdge } from "@orni/rpc";
-import type { Batching } from "@orni/transport-frames";
-import { connectPort } from "@orni/transport-message-port";
+import { bridgeEdge } from "@usespice/rpc";
+import type { Batching } from "@usespice/transport-frames";
+import { connectPort } from "@usespice/transport-message-port";
 
 import { feed } from "../src/testing/feed-edge";
 

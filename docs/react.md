@@ -1,6 +1,6 @@
 # React
 
-`@orni/react` binds stores to React 19. It is built on `useState` and effects rather than `useSyncExternalStore`, so a `transition` commit reaches React inside `startTransition` and stays interruptible.
+`@usespice/react` binds stores to React 19. It is built on `useState` and effects rather than `useSyncExternalStore`, so a `transition` commit reaches React inside `startTransition` and stays interruptible.
 
 What every binding guarantees:
 
@@ -13,8 +13,8 @@ What every binding guarantees:
 ## Providing stores
 
 ```tsx
-import { createStores } from "@orni/core";
-import { StoresProvider } from "@orni/react";
+import { createStores } from "@usespice/core";
+import { StoresProvider } from "@usespice/react";
 import { Suspense } from "react";
 
 import { createPorts } from "@/app/ports";
@@ -32,7 +32,7 @@ export const Root = () => (
 );
 ```
 
-With navigation, pass `stores` to `createOrniApp` instead: `Orni.Root` renders the provider (see [Navigation](navigation.md)).
+With navigation, pass `stores` to `createSpiceApp` instead: `Spice.Root` renders the provider (see [Navigation](navigation.md)).
 
 ## Hooks
 
@@ -51,8 +51,8 @@ The coupling hooks key on the effect's identity, which assumes the React Compile
 ## Reading
 
 ```tsx
-import { contentEquals } from "@orni/core";
-import { useMemberValue, useStoreHandle, useStoreValue } from "@orni/react";
+import { contentEquals } from "@usespice/core";
+import { useMemberValue, useStoreHandle, useStoreValue } from "@usespice/react";
 
 import { notes } from "@/features/notes/store";
 import { settings } from "@/features/settings/store";
@@ -95,7 +95,7 @@ Pass `contentEquals` (or your own `equals`) when a selector builds a new array o
 Components call commands from the handle; stores decide the commit kind.
 
 ```tsx
-import { useStoreHandle } from "@orni/react";
+import { useStoreHandle } from "@usespice/react";
 
 import { settings } from "@/features/settings/store";
 

@@ -1,7 +1,7 @@
 // Test wiring: the real notes service over the in-memory transport, and the app's real stores on top.
-import { createStores } from "@orni/core";
-import { bridgeEdge } from "@orni/rpc";
-import { createMemoryTransport } from "@orni/transport-memory";
+import { createStores } from "@usespice/core";
+import { bridgeEdge } from "@usespice/rpc";
+import { createMemoryTransport } from "@usespice/transport-memory";
 
 import { declarations } from "@/app/stores";
 import { serveNotes } from "@/backend/notes";

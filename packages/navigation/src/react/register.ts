@@ -4,7 +4,7 @@ import type { DefaultSurfaces, Surfaces } from "@/catalog/surfaces";
  * Apps register their app once, and the React hooks type each slot from its `declareSurfaces` declaration:
  *
  * ```ts
- * declare module "@orni/navigation" {
+ * declare module "@usespice/navigation" {
  *   interface Register {
  *     app: typeof app;
  *   }

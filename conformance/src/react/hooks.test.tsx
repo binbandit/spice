@@ -1,4 +1,4 @@
-// The synchronization hooks Orni exports: committed callbacks and effect couplings (spec 2.7 module table, 3.4).
+// The synchronization hooks Spice exports: committed callbacks and effect couplings (spec 2.7 module table, 3.4).
 // Their hidden-Activity behavior is React 19.3's: layout and passive effects unmount, insertion effects stay.
 
 import { describe, expect, test } from "bun:test";

@@ -15,7 +15,7 @@ export type CheckResult<T> =
 
 type Rejection = Extract<CheckResult<never>, { readonly ok: false }>;
 
-/** An rpc field validator: a Standard Schema (vendor `orni`) plus a path-aware `check` the server composes. */
+/** An rpc field validator: a Standard Schema (vendor `spice`) plus a path-aware `check` the server composes. */
 export interface Validator<T> extends StandardSchemaV1<unknown, T> {
   /** What it accepts, as issue text: `string`, `"list" | "board"`, `record of number`. */
   readonly expects: string;

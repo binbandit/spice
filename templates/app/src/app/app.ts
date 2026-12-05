@@ -1,8 +1,8 @@
 // Builds the app: stores from ports, then navigation over the screens in src/features.
-import { createStore, createStores } from "@orni/core";
-import type { Measures } from "@orni/core";
-import { createOrniApp } from "@orni/navigation";
-import { modules } from "virtual:orni/catalog";
+import { createStore, createStores } from "@usespice/core";
+import type { Measures } from "@usespice/core";
+import { createSpiceApp } from "@usespice/navigation";
+import { modules } from "virtual:spice/catalog";
 
 import type { AppDeps } from "@/app/deps";
 import { createPorts } from "@/app/ports";
@@ -25,7 +25,7 @@ export const createApp = ({
     measures === undefined ? {} : { measures }
   );
   const deps: AppDeps = { stores };
-  return createOrniApp(modules, {
+  return createSpiceApp(modules, {
     stores,
     navigation: {
       // Availability policies read facts; this app has none yet (add signed-in state, plans, flags here).
@@ -41,7 +41,7 @@ export const createApp = ({
 export type App = ReturnType<typeof createApp>;
 
 // Types useAppNavigation() from this app's slots (each declared slot: one Link or null, or a stack of links).
-declare module "@orni/navigation" {
+declare module "@usespice/navigation" {
   interface Register {
     app: App;
   }

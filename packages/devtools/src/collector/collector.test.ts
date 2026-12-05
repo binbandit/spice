@@ -8,7 +8,7 @@ import {
   declareStore,
   memberOf,
   storeFamily,
-} from "@orni/core";
+} from "@usespice/core";
 
 import { hookGlobal } from "@/brand";
 import { memoryChannelPair } from "@/channel/memory";
@@ -222,8 +222,8 @@ test("read-store encodes the value, cuts it at the budget, and reports a missing
     truncated: false,
     type: "store-value",
     value: {
-      "~orni": "map",
-      entries: [["k", { "~orni": "set", values: [1] }]],
+      "~spice": "map",
+      entries: [["k", { "~spice": "set", values: [1] }]],
     },
     version: 0,
   });

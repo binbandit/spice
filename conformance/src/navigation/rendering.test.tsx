@@ -1,4 +1,4 @@
-// Rendering navigation: Orni.Root and slots, view props, loading and error views, retained overlays, tiles, leave
+// Rendering navigation: Spice.Root and slots, view props, loading and error views, retained overlays, tiles, leave
 // guards and Link (spec 4.7.3 tests 22, 23, 31-34, 37; research/01b-dune-navigation.md 2.10-2.12).
 
 import { describe, expect, test } from "bun:test";
@@ -24,8 +24,8 @@ import { navigation } from "@/support/navigation";
 import { actOn, renderInAct } from "@/support/render";
 
 const {
-  Orni,
-  createOrniApp,
+  Spice,
+  createSpiceApp,
   defineEntrypoint,
   useAppNavigation,
   useLeaveGuard,
@@ -33,13 +33,13 @@ const {
 
 const idParams = paramsSchema(type({ id: "string" }));
 
-/** A Orni app over the given module records, recording entrypoint errors. */
+/** A Spice app over the given module records, recording entrypoint errors. */
 const appOf = (
   modules: readonly CatalogModule[],
   options: { readonly surfaces?: Surfaces; readonly links?: LinkPolicy } = {}
 ) => {
   const errors: unknown[] = [];
-  const app = createOrniApp(modules, {
+  const app = createSpiceApp(modules, {
     ...options,
     navigation: {
       facts: impl.core.createStore({}, { name: "facts" }),
@@ -159,10 +159,10 @@ const linkApp = (links?: LinkPolicy) => {
 
 const renderLinkApp = async (harness: ReturnType<typeof linkApp>) => {
   await renderInAct(
-    <Orni.Root app={harness.app}>
-      <Orni.Overlay />
-      <Orni.Workspace />
-    </Orni.Root>
+    <Spice.Root app={harness.app}>
+      <Spice.Overlay />
+      <Spice.Workspace />
+    </Spice.Root>
   );
   await openInAct(() => harness.actions.open(harness.home.link()));
   return screen.getByText("go");
@@ -178,9 +178,9 @@ describe("Root and views", () => {
     try {
       await renderInAct(
         <ErrorBoundary>
-          <Orni.Root app={app} home={Home}>
-            <Orni.Workspace />
-          </Orni.Root>
+          <Spice.Root app={app} home={Home}>
+            <Spice.Workspace />
+          </Spice.Root>
         </ErrorBoundary>
       );
     } finally {
@@ -204,9 +204,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     await openInAct(() => actions.open(chat.link({ id: "a" })));
     expect(screen.getByText("view a: loaded a")).toBeTruthy();
@@ -222,9 +222,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     expect(screen.getByText("loading")).toBeTruthy();
     await actOn(() => chunk.resolve({ default: IndexView }));
@@ -247,9 +247,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     const restore = muteConsoleError();
     try {
@@ -281,9 +281,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     const restore = muteConsoleError();
     let outcome: unknown = null;
@@ -330,9 +330,9 @@ describe("Root and views", () => {
     const restore = muteConsoleError();
     try {
       await renderInAct(
-        <Orni.Root app={app}>
-          <Orni.Tile active link={doc.link({ id: "a" })} />
-        </Orni.Root>
+        <Spice.Root app={app}>
+          <Spice.Tile active link={doc.link({ id: "a" })} />
+        </Spice.Root>
       );
       await actOn(flushMicrotasks);
     } finally {
@@ -364,9 +364,9 @@ describe("Root and views", () => {
       })
     );
     await renderInAct(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     const restore = muteConsoleError();
     try {
@@ -398,9 +398,9 @@ describe("useAppNavigation", () => {
       return null;
     };
     await renderInAct(
-      <Orni.Root app={app}>
+      <Spice.Root app={app}>
         <Probe />
-      </Orni.Root>
+      </Spice.Root>
     );
     await openInAct(() => app.runtime.actions.open(chat.link()));
     await openInAct(() => app.runtime.actions.open(side.link()));
@@ -438,9 +438,9 @@ describe("retained overlays", () => {
       { surfaces: navigation.declareSurfaces({}, { retain: { overlay: 1 } }) }
     );
     const { container } = await renderInAct(
-      <Orni.Root app={app}>
-        <Orni.Overlay />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Overlay />
+      </Spice.Root>
     );
     await openInAct(() => actions.open(counter.link()));
     await actOn(() => fireEvent.click(screen.getByText("count 0")));
@@ -474,9 +474,9 @@ describe("leave guards", () => {
       },
     ]);
     await renderInAct(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     await openInAct(() => actions.open(editor.link()));
     const outcome: { value?: unknown } = {};
@@ -510,9 +510,9 @@ describe("leave guards", () => {
       },
     ]);
     await renderInAct(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     await openInAct(() => actions.open(editor.link()));
     const first: { outcome?: Promise<unknown> } = {};
@@ -583,11 +583,11 @@ describe("Link", () => {
       })
     );
     const Page = ({ linked }: { readonly linked: boolean }) => (
-      <Orni.Root app={app}>
+      <Spice.Root app={app}>
         {linked ? (
           <navigation.Link to={target.link()}>go</navigation.Link>
         ) : null}
-      </Orni.Root>
+      </Spice.Root>
     );
     const { rerender } = await renderInAct(<Page linked />);
     const anchor = screen.getByText("go");
@@ -621,7 +621,7 @@ describe("Link", () => {
 });
 
 describe("tiles", () => {
-  test("an inactive Orni.Tile stays mounted, hidden, and keeps its view", async () => {
+  test("an inactive Spice.Tile stays mounted, hidden, and keeps its view", async () => {
     const doc = defineEntrypoint<{ readonly id: string }>({
       params: idParams,
       tileset: true,
@@ -635,7 +635,7 @@ describe("tiles", () => {
     const Tiles = ({ active }: { readonly active: string }) => (
       <>
         {links.map((link) => (
-          <Orni.Tile
+          <Spice.Tile
             active={link.params.id === active}
             key={link.params.id}
             link={link}
@@ -644,16 +644,16 @@ describe("tiles", () => {
       </>
     );
     const { rerender } = await renderInAct(
-      <Orni.Root app={app}>
+      <Spice.Root app={app}>
         <Tiles active="a" />
-      </Orni.Root>
+      </Spice.Root>
     );
     expect(isHidden(screen.getByText("doc b"))).toBe(true);
     await actOn(() =>
       rerender(
-        <Orni.Root app={app}>
+        <Spice.Root app={app}>
           <Tiles active="b" />
-        </Orni.Root>
+        </Spice.Root>
       )
     );
     expect(isHidden(screen.getByText("doc a"))).toBe(true);

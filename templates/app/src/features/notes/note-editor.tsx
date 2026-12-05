@@ -1,6 +1,6 @@
-import { useAppNavigation } from "@orni/navigation";
-import { useMemberValue, useStoreHandle } from "@orni/react";
-import { createDebouncePolicy } from "@orni/scheduling";
+import { useAppNavigation } from "@usespice/navigation";
+import { useMemberValue, useStoreHandle } from "@usespice/react";
+import { createDebouncePolicy } from "@usespice/scheduling";
 import { useMemo, useState } from "react";
 
 import { notes } from "@/features/notes/store";

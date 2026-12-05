@@ -123,10 +123,10 @@ export type {
   TilesetActions,
   TilesetReader,
 } from "@/tiles/types";
-export { OrniAppIdNotStampedError } from "@/app-id-not-stamped-error";
+export { SpiceAppIdNotStampedError } from "@/app-id-not-stamped-error";
 export { appId, telemetryEnabled } from "@/app-identity";
-export { createOrniApp } from "@/app";
-export type { OrniApp, OrniAppOptions } from "@/app";
+export { createSpiceApp } from "@/app";
+export type { SpiceApp, SpiceAppOptions } from "@/app";
 export { EntrypointBoundary } from "@/react/entrypoint-boundary";
 export type { EntrypointBoundaryProps } from "@/react/entrypoint-boundary";
 export { HomeAndIndexError } from "@/react/home-and-index-error";
@@ -162,5 +162,5 @@ export type {
   ViewProps,
   ViewPropsOf,
 } from "@/react/props";
-export { Orni, workspaceIsHome } from "@/react/root";
+export { Spice, workspaceIsHome } from "@/react/root";
 export type { SlotTransition } from "@/react/root";

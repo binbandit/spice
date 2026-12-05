@@ -1,5 +1,5 @@
-import type { ReadableStore } from "@orni/core";
-import type { Clock } from "@orni/scheduling";
+import type { ReadableStore } from "@usespice/core";
+import type { Clock } from "@usespice/scheduling";
 
 import { locationText, sameLink } from "@/links/link";
 import type { Link } from "@/links/link";

@@ -153,7 +153,7 @@ const webSocketChannel = (
 };
 
 /**
- * Lets coding agents inspect this page through a running bridge (`orni-devtools serve`, or the Vite plugin).
+ * Lets coding agents inspect this page through a running bridge (`spice-devtools serve`, or the Vite plugin).
  * Returns null when no endpoint is configured, so it is safe to call unconditionally in development.
  */
 export const connectBridge = (

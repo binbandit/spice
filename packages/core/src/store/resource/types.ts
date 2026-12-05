@@ -1,4 +1,4 @@
-import type { Clock } from "@orni/scheduling";
+import type { Clock } from "@usespice/scheduling";
 
 import type { Failure } from "@/store/classified-failure";
 import type { SuspenseThenable } from "@/store/thenable";

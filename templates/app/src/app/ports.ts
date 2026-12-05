@@ -1,8 +1,8 @@
 // The capabilities every store's `create` receives as `ports`: edge clients for the backend, plus browser
-// APIs. Built once at boot, and registered with @orni/core so stores see them typed without annotations.
-import type { EdgeClient } from "@orni/rpc";
-import { bridgeEdge } from "@orni/rpc";
-import { connectPort } from "@orni/transport-message-port";
+// APIs. Built once at boot, and registered with @usespice/core so stores see them typed without annotations.
+import type { EdgeClient } from "@usespice/rpc";
+import { bridgeEdge } from "@usespice/rpc";
+import { connectPort } from "@usespice/transport-message-port";
 
 import { notesEdge } from "@/edges/notes";
 
@@ -11,7 +11,7 @@ export interface AppPorts {
   readonly storage: Pick<Storage, "getItem" | "setItem">;
 }
 
-declare module "@orni/core" {
+declare module "@usespice/core" {
   interface Register {
     ports: AppPorts;
   }

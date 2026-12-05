@@ -7,7 +7,7 @@ import {
   rpcMethod,
   rpcString,
   serveEdge,
-} from "@orni/rpc";
+} from "@usespice/rpc";
 
 import { DEFAULT_PLUGIN } from "@/brand";
 import { connectTauri } from "@/tauri";
@@ -88,7 +88,7 @@ test("a custom plugin name changes both commands", async () => {
 test("a core that is not there fails the connect", async () => {
   const ipc: TauriIpc = {
     Channel: FakeChannel,
-    invoke: () => tauriRejection("plugin orni not found"),
+    invoke: () => tauriRejection("plugin spice not found"),
   };
-  await expect(connectTauri({ ipc })).rejects.toBe("plugin orni not found");
+  await expect(connectTauri({ ipc })).rejects.toBe("plugin spice not found");
 });

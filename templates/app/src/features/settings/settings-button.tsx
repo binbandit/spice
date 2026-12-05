@@ -1,4 +1,4 @@
-import { useAppNavigation } from "@orni/navigation";
+import { useAppNavigation } from "@usespice/navigation";
 
 import settingsEntry from "@/features/settings/overlay/entrypoint";
 

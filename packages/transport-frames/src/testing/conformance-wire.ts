@@ -1,7 +1,7 @@
 import { mock } from "bun:test";
 
-import { probeChannel } from "@orni/rpc";
-import type { ClientTransport, Envelope, ServerTransport } from "@orni/rpc";
+import { probeChannel } from "@usespice/rpc";
+import type { ClientTransport, Envelope, ServerTransport } from "@usespice/rpc";
 
 type Run<Sender> = (
   sender: Sender,

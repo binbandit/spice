@@ -3,8 +3,8 @@ import {
   isStoreDeclaration,
   createStore,
   ensureMember,
-} from "@orni/core";
-import type { ReadableStore, StoreFamily } from "@orni/core";
+} from "@usespice/core";
+import type { ReadableStore, StoreFamily } from "@usespice/core";
 import { useContext, useMemo } from "react";
 
 import { isObject } from "@/binding/guards";

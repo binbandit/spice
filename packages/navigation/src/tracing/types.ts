@@ -1,6 +1,6 @@
-import type { RenderEvent } from "@orni/core";
+import type { RenderEvent } from "@usespice/core";
 
-/** Where render events go: `otlpSink` and `portSink` from `@orni/navigation/tracing`, or anything of this shape. */
+/** Where render events go: `otlpSink` and `portSink` from `@usespice/navigation/tracing`, or anything of this shape. */
 export interface RenderSink {
   readonly record: (event: RenderEvent) => void;
 }

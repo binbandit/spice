@@ -1,4 +1,4 @@
-// Where a store was declared, from the stack `declareStore` captured: the first frame outside Orni's own code.
+// Where a store was declared, from the stack `declareStore` captured: the first frame outside Spice's own code.
 
 import { coreFramePattern } from "@/brand";
 

@@ -1,6 +1,6 @@
-# @orni/react
+# @usespice/react
 
-React 19 bindings for `@orni/core` stores, built on `useState` and effects rather than `useSyncExternalStore`, so transition commits stay transitions.
+React 19 bindings for `@usespice/core` stores, built on `useState` and effects rather than `useSyncExternalStore`, so transition commits stay transitions.
 
 - Every store has **one shared commit subscription** (a fan-out) however many components read it. A `default` commit renders urgently; a `transition` commit is delivered inside one `startTransition`, so React can keep the shown UI and interrupt it.
 - Each render shows **one snapshot** per binding (no tearing). Equal selections never re-render; selector errors rethrow during render, so error boundaries catch them.
@@ -25,8 +25,8 @@ The coupling hooks key on the closure itself, which assumes the React Compiler m
 ## Example
 
 ```tsx
-import { createStore, createStores, declareStore } from "@orni/core";
-import { StoresProvider, useStoreHandle, useStoreValue } from "@orni/react";
+import { createStore, createStores, declareStore } from "@usespice/core";
+import { StoresProvider, useStoreHandle, useStoreValue } from "@usespice/react";
 
 const counter = declareStore({
   name: "counter",

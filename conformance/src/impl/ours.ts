@@ -1,11 +1,11 @@
-import * as core from "@orni/core";
-import type { RenderEvent } from "@orni/core";
-import * as deepLinks from "@orni/deep-links";
-import * as navigation from "@orni/navigation";
-import * as tracing from "@orni/navigation/tracing";
-import * as react from "@orni/react";
-import * as rpc from "@orni/rpc";
-import * as scheduling from "@orni/scheduling";
+import * as core from "@usespice/core";
+import type { RenderEvent } from "@usespice/core";
+import * as deepLinks from "@usespice/deep-links";
+import * as navigation from "@usespice/navigation";
+import * as tracing from "@usespice/navigation/tracing";
+import * as react from "@usespice/react";
+import * as rpc from "@usespice/rpc";
+import * as scheduling from "@usespice/scheduling";
 
 import type { NavigationApi, RenderTraceEvent } from "@/impl/navigation-types";
 import type { CoreApi, Implementation, ReactApi, RpcApi } from "@/impl/types";
@@ -87,7 +87,7 @@ const rpcApi: RpcApi = {
 
 const navigationApi: NavigationApi = {
   CatalogValidationError: navigation.CatalogValidationError,
-  Orni: navigation.Orni,
+  Spice: navigation.Spice,
   EntrypointBoundary: navigation.EntrypointBoundary,
   HISTORY_CODEC_VERSION: navigation.HISTORY_CODEC_VERSION,
   HomeAndIndexError: navigation.HomeAndIndexError,
@@ -98,7 +98,7 @@ const navigationApi: NavigationApi = {
   TILESET_CODEC_VERSION: navigation.TILESET_CODEC_VERSION,
   available: navigation.available,
   buildCatalogFromModules: navigation.buildCatalogFromModules,
-  createOrniApp: navigation.createOrniApp,
+  createSpiceApp: navigation.createSpiceApp,
   createNavigationRuntime: navigation.createNavigationRuntime,
   declareSurfaces: navigation.declareSurfaces,
   decodeHistory: navigation.decodeHistory,

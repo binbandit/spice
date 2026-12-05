@@ -1,15 +1,15 @@
 # Testing apps
 
-Orni apps test well in layers, because state lives outside React and the backend sits behind typed edges.
+Spice apps test well in layers, because state lives outside React and the backend sits behind typed edges.
 
 | Layer | What it proves | Tools |
 | --- | --- | --- |
-| Backend | Handlers, validation and failure codes. | The real `serveEdge` over `@orni/transport-memory`. |
+| Backend | Handlers, validation and failure codes. | The real `serveEdge` over `@usespice/transport-memory`. |
 | Stores | Loading, demand, commands, pushes. | `createStores` with ports bridged over the memory transport. |
 | Components | Rendering, Suspense, interaction. | React Testing Library with `happy-dom`, inside a `StoresProvider`. |
-| The running app | It works for a user. | `bun run dev`, a browser, and `orni-devtools`. |
+| The running app | It works for a user. | `bun run dev`, a browser, and `spice-devtools`. |
 
-The starter (`bun create orni-app`) ships examples of the first three with `bun test`.
+The starter (`bun create spice-app`) ships examples of the first three with `bun test`.
 
 ## Backend and stores over the memory transport
 
@@ -17,9 +17,9 @@ Serve the real edge, bridge a real client, build the real stores. Nothing is moc
 
 ```ts file=src/test/memory-app.ts
 // src/test/memory-app.ts
-import { createStores } from "@orni/core";
-import { bridgeEdge } from "@orni/rpc";
-import { createMemoryTransport } from "@orni/transport-memory";
+import { createStores } from "@usespice/core";
+import { bridgeEdge } from "@usespice/rpc";
+import { createMemoryTransport } from "@usespice/transport-memory";
 
 import { declarations } from "@/app/stores";
 import { serveNotes } from "@/backend/notes";
@@ -95,7 +95,7 @@ test("the list loads only once observed", async () => {
 Policies and resources take a `clock`. Pass a manual one in tests instead of sleeping:
 
 ```ts
-import type { Clock } from "@orni/scheduling";
+import type { Clock } from "@usespice/scheduling";
 
 const manualClock = () => {
   let now = 0;
@@ -137,13 +137,13 @@ import { GlobalRegistrator } from "@happy-dom/global-registrator";
 GlobalRegistrator.register();
 ```
 
-The starter's `test/setup.ts` also provides `virtual:orni/catalog` (what the `orni()` Vite plugin serves in the app) with a Bun plugin, so tests can build the whole app.
+The starter's `test/setup.ts` also provides `virtual:spice/catalog` (what the `spice()` Vite plugin serves in the app) with a Bun plugin, so tests can build the whole app.
 
 ```tsx
 import { expect, test } from "bun:test";
 
-import { StoresProvider } from "@orni/react";
 import { act, render, screen } from "@testing-library/react";
+import { StoresProvider } from "@usespice/react";
 import { Suspense } from "react";
 
 import { NoteList } from "@/features/notes/note-list";
@@ -160,7 +160,7 @@ test("lists notes", async () => {
     );
     await Promise.resolve();
   });
-  expect(await screen.findByText("Welcome to Orni")).toBeDefined();
+  expect(await screen.findByText("Welcome to Spice")).toBeDefined();
 });
 ```
 
@@ -189,5 +189,5 @@ test("the app builds its catalog", () => {
 Unit tests do not prove the app works. Before calling a feature done:
 
 1. `bun run dev`, open the page, and use the feature the way a user would, in light and dark.
-2. `orni-devtools stores 'feature*'` to confirm the stores you expect exist, have subscribers only while their screen is shown, and hold the values you expect (`orni-devtools read <store>`).
-3. `orni-devtools watch 'feature*'` while you interact, to see which commits are `default` and which are `transition`.
+2. `spice-devtools stores 'feature*'` to confirm the stores you expect exist, have subscribers only while their screen is shown, and hold the values you expect (`spice-devtools read <store>`).
+3. `spice-devtools watch 'feature*'` while you interact, to see which commits are `default` and which are `transition`.

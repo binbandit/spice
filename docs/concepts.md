@@ -1,6 +1,6 @@
 # Concepts
 
-Orni keeps app state in stores that live outside React. This page is the model; the API tables are in each package's README.
+Spice keeps app state in stores that live outside React. This page is the model; the API tables are in each package's README.
 
 - [Stores and commits](#stores-and-commits)
 - [Observation and demand](#observation-and-demand)
@@ -14,7 +14,7 @@ Orni keeps app state in stores that live outside React. This page is the model; 
 A store is a value plus an integer version.
 
 ```ts
-import { batch, createStore } from "@orni/core";
+import { batch, createStore } from "@usespice/core";
 
 const count = createStore(0, { name: "count" });
 
@@ -46,7 +46,7 @@ Stores load because something is looking at them, not because they exist.
 - `holdCommits` listens **without** creating demand. The React binding uses it to stay subscribed while a view is hidden.
 
 ```ts
-import { createStore } from "@orni/core";
+import { createStore } from "@usespice/core";
 
 const clock = createStore(Date.now(), {
   name: "clock",
@@ -64,7 +64,7 @@ In React, a mounted component that reads a store observes it, from its passive e
 A derived store computes a value from other stores through a tracking `get`.
 
 ```ts
-import { createDerivedStore, createStore } from "@orni/core";
+import { createDerivedStore, createStore } from "@usespice/core";
 
 const items = createStore<readonly { done: boolean }[]>([], {
   name: "todo.items",
@@ -91,7 +91,7 @@ const visible = createDerivedStore({
 A resource store loads an async value and exposes it as a snapshot:
 
 ```ts
-import type { Failure } from "@orni/core";
+import type { Failure } from "@usespice/core";
 
 type ResourceSnapshot<T> =
   | { status: "loading"; previous?: T }
@@ -102,7 +102,7 @@ type ResourceSnapshot<T> =
 ```
 
 ```ts
-import { ClassifiedFailure, createResourceStore } from "@orni/core";
+import { ClassifiedFailure, createResourceStore } from "@usespice/core";
 
 const profile = createResourceStore({
   name: "profile",
@@ -137,8 +137,8 @@ import {
   createStore,
   memberOf,
   storeFamily,
-} from "@orni/core";
-import type { MemberContext } from "@orni/core";
+} from "@usespice/core";
+import type { MemberContext } from "@usespice/core";
 
 const notes = createStore(
   storeFamily({
@@ -174,14 +174,14 @@ In React, `useMemberValue(parent, key)` creates the member during render (as a t
 Apps declare stores with `declareStore` and build them all at once with `createStores`. Declarations are frozen tokens; the objects are created in dependency order.
 
 ```ts
-import { createStore, createStores, declareStore } from "@orni/core";
+import { createStore, createStores, declareStore } from "@usespice/core";
 
 // Registered once per app: every `create` receives these as `ports`.
 interface AppPorts {
   readonly storage: Pick<Storage, "getItem" | "setItem">;
 }
 
-declare module "@orni/core" {
+declare module "@usespice/core" {
   interface Register {
     ports: AppPorts;
   }

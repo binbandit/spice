@@ -3,7 +3,7 @@
 ```sh
 bun run build            # every package -> .release/packages/<folder> (ESM + bundled .d.ts + publish manifest)
 bun run release:verify   # pack each one, lint it, and prove a consumer can install, type-check and import it
-bun run release:starter  # generate an app with create-orni-app, check and build it, type-check the docs' samples
+bun run release:starter  # generate an app with create-spice-app, check and build it, type-check the docs' samples
 bun run release:check    # all three
 ```
 
@@ -31,7 +31,7 @@ What a package builds and publishes comes from its `package.json` by convention 
 | `files` | `files` if set, else `dist` plus the data folders |
 | `scripts`, `devDependencies` | dropped |
 | `publishConfig.exports` / `.bin` | used instead of the derived ones, when a package states them |
-| `bundledDirs: { "<to>": "<from>" }` | `<from>` (relative to the package) copied to `<to>` and published; `create-orni-app` ships `templates/app` as `template` this way |
+| `bundledDirs: { "<to>": "<from>" }` | `<from>` (relative to the package) copied to `<to>` and published; `create-spice-app` ships `templates/app` as `template` this way |
 
 The package's `README.md` and `LICENSE` (or the repository's) are copied next to the build.
 
@@ -52,11 +52,11 @@ Any problem exits 1 with the package and the reason.
 
 ## Starter (`starter.ts`)
 
-Proves `bun create orni-app` gives a working app, against the packages as they would publish:
+Proves `bun create spice-app` gives a working app, against the packages as they would publish:
 
-1. The built `create-orni-app` generates an app in a temporary directory with `--local <repo>`, which points every `@orni/*` dependency at its tarball in `.release/tarballs` (tarballs, not folders, so the app gets one copy of `@orni/core`).
+1. The built `create-spice-app` generates an app in a temporary directory with `--local <repo>`, which points every `@usespice/*` dependency at its tarball in `.release/tarballs` (tarballs, not folders, so the app gets one copy of `@usespice/core`).
 2. In the app: `bun install`, `bun run check` (tsc, Ultracite, `bun test`) and `bun run build`.
-3. **Doc samples** (`snippets.ts`): every `ts`/`tsx` block in `README.md`, `docs/**` and `skills/orni/SKILL.md` type-checks as its own module inside that app, so `@/...` imports resolve to the starter's real files and the app's registered ports apply. A block marked `ts file=src/<path>` is written into the app first (a walkthrough's new files) and removed after its document; a block marked `ts fragment` is skipped and counted.
+3. **Doc samples** (`snippets.ts`): every `ts`/`tsx` block in `README.md`, `docs/**` and `skills/spice/SKILL.md` type-checks as its own module inside that app, so `@/...` imports resolve to the starter's real files and the app's registered ports apply. A block marked `ts file=src/<path>` is written into the app first (a walkthrough's new files) and removed after its document; a block marked `ts fragment` is skipped and counted.
 
 The app stays on disk when a step fails, and the failure names it.
 

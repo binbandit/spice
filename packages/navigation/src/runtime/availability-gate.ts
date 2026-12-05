@@ -1,4 +1,4 @@
-import type { ReadableStore } from "@orni/core";
+import type { ReadableStore } from "@usespice/core";
 
 import { evaluateEntrypointAvailability, unavailable } from "@/availability";
 import type { Availability, AvailabilityPolicy } from "@/availability";

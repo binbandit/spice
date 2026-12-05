@@ -1,5 +1,5 @@
-import { registerDevtools } from "@orni/core";
-import type { Unsubscribe } from "@orni/core";
+import { registerDevtools } from "@usespice/core";
+import type { Unsubscribe } from "@usespice/core";
 
 import type { Catalog } from "@/catalog/catalog";
 import { slotNames } from "@/catalog/surfaces";

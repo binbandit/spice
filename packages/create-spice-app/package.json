@@ -1,0 +1,19 @@
+{
+  "name": "create-spice-app",
+  "version": "0.0.0",
+  "description": "Create a Spice app: bun create spice-app my-app",
+  "bin": {
+    "create-spice-app": "./src/cli.ts"
+  },
+  "files": [
+    "dist",
+    "template"
+  ],
+  "type": "module",
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "bundledDirs": {
+    "template": "../../templates/app"
+  }
+}

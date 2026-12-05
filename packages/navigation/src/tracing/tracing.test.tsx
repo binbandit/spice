@@ -1,21 +1,21 @@
 // Render tracing in happy-dom: what views report, budgets, devtools, and a host's trace session.
 import { afterEach, expect, test } from "bun:test";
 
-import { createStore, DEVTOOLS_HOOK_GLOBAL } from "@orni/core";
-import type { AppTarget, DevtoolsTarget, RenderEvent } from "@orni/core";
 import { act, render } from "@testing-library/react";
+import { createStore, DEVTOOLS_HOOK_GLOBAL } from "@usespice/core";
+import type { AppTarget, DevtoolsTarget, RenderEvent } from "@usespice/core";
 import { type } from "arktype";
 import { use } from "react";
 
-import { createOrniApp } from "@/app";
-import type { OrniAppOptions } from "@/app";
+import { createSpiceApp } from "@/app";
+import type { SpiceAppOptions } from "@/app";
 import {
   OVER_BUDGET_MEASURE,
   RENDER_TRACE_MESSAGE,
   RENDER_TRACE_SESSION,
 } from "@/brand";
 import { defineEntrypoint } from "@/entrypoints/declaration";
-import { Orni } from "@/react/root";
+import { Spice } from "@/react/root";
 import { internalsOf } from "@/runtime/internals";
 import { RenderTraceSessionError } from "@/tracing/session";
 import type { RenderSink } from "@/tracing/types";
@@ -48,9 +48,9 @@ const ChatView = ({ params }: { readonly params: { readonly id: string } }) => {
 const Loading = () => <p>loading</p>;
 
 const appOf = (
-  options: Pick<OrniAppOptions<object, never>, "budgets" | "tracing"> = {}
+  options: Pick<SpiceAppOptions<object, never>, "budgets" | "tracing"> = {}
 ) =>
-  createOrniApp(
+  createSpiceApp(
     [
       {
         module: { default: chat },
@@ -90,9 +90,9 @@ const show = async (app: ReturnType<typeof appOf>, id: string) => {
 const mount = async (app: ReturnType<typeof appOf>) => {
   await act(async () => {
     render(
-      <Orni.Root app={app}>
-        <Orni.Workspace />
-      </Orni.Root>
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
     );
     await settle();
   });

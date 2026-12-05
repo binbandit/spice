@@ -1,4 +1,4 @@
-import { createTaskBoundaryPolicy } from "@orni/scheduling";
+import { createTaskBoundaryPolicy } from "@usespice/scheduling";
 
 // The named points where the store runtime defers work, so traces can tell them apart.
 

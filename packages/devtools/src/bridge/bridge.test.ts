@@ -196,7 +196,7 @@ test("framing: requests split across writes work, bad lines get errors, and an e
   const started = await bridge(["--max-line-bytes", "4096"]);
   const raw = await rawAgent(started.socket);
   const hello = JSON.stringify({
-    hello: "orni-devtools-agent",
+    hello: "spice-devtools-agent",
     protocol: 2,
     token: started.token,
   });
@@ -205,7 +205,7 @@ test("framing: requests split across writes work, bad lines get errors, and an e
   raw.send(`nel":"pages","payload":{}}\nnot json\n{"id":2,"channel":"nope"}\n`);
   await waitFor(() => raw.lines.length >= 4);
   expect(raw.lines).toEqual([
-    { hello: "orni-devtools", pages: [], protocol: 2 },
+    { hello: "spice-devtools", pages: [], protocol: 2 },
     { error: "invalid JSON", id: null, ok: false },
     {
       error: "not a request: expected { id, channel, payload }",

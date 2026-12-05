@@ -1,6 +1,6 @@
 # RPC edges and transports
 
-An **edge** is a typed request/reply contract between two processes: the UI and a worker, a webview and a Rust core, a renderer and a main process. One declaration types both sides. `@orni/rpc` has no transport of its own; pick one below.
+An **edge** is a typed request/reply contract between two processes: the UI and a worker, a webview and a Rust core, a renderer and a main process. One declaration types both sides. `@usespice/rpc` has no transport of its own; pick one below.
 
 ## Declaring an edge
 
@@ -15,7 +15,7 @@ import {
   rpcOptional,
   rpcString,
   rpcType,
-} from "@orni/rpc";
+} from "@usespice/rpc";
 
 export interface Note {
   readonly id: string;
@@ -40,14 +40,14 @@ export const notesEdge = declareRpcEdge("notes", {
 - Methods are `rpcMethod<Reply>()` or `rpcNullableMethod<Reply>()` (reply may be `null`), then `.noArgs` or `.args(...)`.
 - `.args` takes a record of validators (`rpcString`, `rpcNumber` (finite), `rpcBoolean`, `rpcBytes`, `rpcLiteral`, `rpcOptional`, `rpcNullable`, `rpcUnion`, `rpcArray`, `rpcRecord`, `rpcObject`, `rpcUnknown`) or any Standard Schema v1 value (Zod, Valibot, ArkType).
 - Events are typed with `rpcType<{ name: Payload }>()` and pushed by the server.
-- Edge and method names become wire channels: `orni-rpc:<edge>:m:<method>`, `orni-rpc:<edge>:e:<event>`, `orni-rpc:<edge>:probe`.
+- Edge and method names become wire channels: `spice-rpc:<edge>:m:<method>`, `spice-rpc:<edge>:e:<event>`, `spice-rpc:<edge>:probe`.
 
 ## Serving
 
 ```ts file=src/backend/notes.ts
 // src/backend/notes.ts
-import { serveEdge } from "@orni/rpc";
-import type { EdgeServer, EventsOf, ServerTransport } from "@orni/rpc";
+import { serveEdge } from "@usespice/rpc";
+import type { EdgeServer, EventsOf, ServerTransport } from "@usespice/rpc";
 
 import { notesEdge } from "@/edges/notes";
 import type { Note } from "@/edges/notes";
@@ -94,8 +94,8 @@ Every handler names a **trust policy**: `{ kind: "open", why }`, or `{ kind: "re
 ## Calling
 
 ```ts
-import { bridgeEdge, EdgeCallFailure } from "@orni/rpc";
-import type { ClientTransport } from "@orni/rpc";
+import { bridgeEdge, EdgeCallFailure } from "@usespice/rpc";
+import type { ClientTransport } from "@usespice/rpc";
 
 import { notesEdge } from "@/edges/notes";
 
@@ -128,17 +128,17 @@ Failure codes: `edge/untrusted-sender`, `edge/invalid-args`, `edge/validator-fai
 
 | Transport | Use it for | Values cross as |
 | --- | --- | --- |
-| `@orni/transport-memory` | Tests; edges served in the same JS context. | Structured clones (`clone: false` to share). |
-| `@orni/transport-message-port` | Web workers, iframes, `worker_threads`, Electron `MessagePortMain` and utility processes. | Structured clones (`Uint8Array`, `Date`, `Map` intact). |
-| `@orni/transport-tauri` | A Tauri 2 webview talking to a Rust core. | JSON. |
+| `@usespice/transport-memory` | Tests; edges served in the same JS context. | Structured clones (`clone: false` to share). |
+| `@usespice/transport-message-port` | Web workers, iframes, `worker_threads`, Electron `MessagePortMain` and utility processes. | Structured clones (`Uint8Array`, `Date`, `Map` intact). |
+| `@usespice/transport-tauri` | A Tauri 2 webview talking to a Rust core. | JSON. |
 
 All three keep order per direction, so a reply always lands before the events pushed after it ("snapshot then push" is safe). The message transports batch the frames produced in one task into one message by default (`batching: "microtask"`).
 
 ### Memory
 
 ```ts
-import { bridgeEdge } from "@orni/rpc";
-import { createMemoryTransport } from "@orni/transport-memory";
+import { bridgeEdge } from "@usespice/rpc";
+import { createMemoryTransport } from "@usespice/transport-memory";
 
 import { serveNotes } from "@/backend/notes";
 import { notesEdge } from "@/edges/notes";
@@ -154,7 +154,7 @@ Handlers run synchronously inside the call and broadcasts arrive before `emit` r
 
 ```ts
 // src/backend/worker.ts
-import { createPortServer } from "@orni/transport-message-port";
+import { createPortServer } from "@usespice/transport-message-port";
 
 import { serveNotes } from "@/backend/notes";
 
@@ -165,8 +165,8 @@ server.connect(self, "page");
 
 ```ts
 // src/app/ports.ts
-import { bridgeEdge } from "@orni/rpc";
-import { connectPort } from "@orni/transport-message-port";
+import { bridgeEdge } from "@usespice/rpc";
+import { connectPort } from "@usespice/transport-message-port";
 
 import { notesEdge } from "@/edges/notes";
 
@@ -183,8 +183,8 @@ One server can serve many ports; each `connect(port, sender)` names the sender i
 The webview side:
 
 ```ts
-import { bridgeEdge } from "@orni/rpc";
-import { connectTauri } from "@orni/transport-tauri";
+import { bridgeEdge } from "@usespice/rpc";
+import { connectTauri } from "@usespice/transport-tauri";
 
 import { notesEdge } from "@/edges/notes";
 
@@ -192,13 +192,13 @@ const transport = await connectTauri();
 export const notes = bridgeEdge(notesEdge, transport);
 ```
 
-The Rust side serves the same edge with `orni-edge` and the `orni-edge-tauri` plugin:
+The Rust side serves the same edge with `spice-edge` and the `spice-edge-tauri` plugin:
 
 ```rust
-use orni_edge::{Edge, EdgeError, EdgeServer, NoArgs, ServeError, Trust};
+use spice_edge::{Edge, EdgeError, EdgeServer, NoArgs, ServeError, Trust};
 
 tauri::Builder::default()
-    .plugin(orni_edge_tauri::init(|_app, _hub| {
+    .plugin(spice_edge_tauri::init(|_app, _hub| {
         let mut server = EdgeServer::new();
         server.serve(
             Edge::new("notes", Trust::open("only this app's windows reach the core"))
@@ -208,11 +208,11 @@ tauri::Builder::default()
     }));
 ```
 
-Grant `orni:default` in the webview's capability (`{ "permissions": ["core:default", "orni:default"] }`), and only to webviews that run your own code.
+Grant `spice:default` in the webview's capability (`{ "permissions": ["core:default", "spice:default"] }`), and only to webviews that run your own code.
 
 - Arguments are decoded with serde; undeclared fields are dropped and `invalid-args` names the path, as in TypeScript.
 - `EdgeError::fail(code, detail)` is `fail(...)`; any other error is `edge/handler-failed`.
-- Events implement `Event` (`const EDGE`, `const NAME`); `hub.emit(&event)` pushes to every connected webview. Reach the hub from any handle with `app.orni()`.
+- Events implement `Event` (`const EDGE`, `const NAME`); `hub.emit(&event)` pushes to every connected webview. Reach the hub from any handle with `app.spice()`.
 - Values cross as JSON: `undefined` fields are dropped and `NaN` becomes `null`. Serve large binary data through a URI scheme, not edges.
 
-See `crates/orni-edge` and `crates/orni-edge-tauri` for the full API.
+See `crates/spice-edge` and `crates/spice-edge-tauri` for the full API.

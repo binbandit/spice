@@ -1,14 +1,14 @@
 // Entry. In development the devtools hook must exist before the first store, so it loads first.
-import type { Measures } from "@orni/core";
+import type { Measures } from "@usespice/core";
 
 import "@/styles.css";
 
 const startDevtools = async (): Promise<Measures> => {
-  await import("@orni/devtools/install");
-  const { connectBridge } = await import("@orni/devtools");
-  const { mountDevtoolsOverlay } = await import("@orni/devtools/panel");
+  await import("@usespice/devtools/install");
+  const { connectBridge } = await import("@usespice/devtools");
+  const { mountDevtoolsOverlay } = await import("@usespice/devtools/panel");
   const { collector } = mountDevtoolsOverlay();
-  // Lets coding agents inspect this page with the orni-devtools CLI.
+  // Lets coding agents inspect this page with the spice-devtools CLI.
   connectBridge();
   return collector.measures;
 };

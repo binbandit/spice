@@ -1,6 +1,6 @@
 # Navigation
 
-`@orni/navigation` turns folders into screens. A screen is an **entrypoint**: a declaration file with typed params, optional loaders and guards, and a lazily loaded view. Screens render into named **surfaces** (slots), links are plain values, history persists, and panes and tabs are built in.
+`@usespice/navigation` turns folders into screens. A screen is an **entrypoint**: a declaration file with typed params, optional loaders and guards, and a lazily loaded view. Screens render into named **surfaces** (slots), links are plain values, history persists, and panes and tabs are built in.
 
 ## Files
 
@@ -27,28 +27,28 @@ src/features/
 - A nested entrypoint needs a parent `entrypoint.ts` one folder up. Every entrypoint needs a `view.tsx`.
 - Discovery checks the whole tree at once and throws one `CatalogValidationError` listing every problem: duplicate ids, two index entrypoints in a slot, a missing parent or view, bad `params` schemas, and near-miss file names (`views.tsx`, `page.tsx`, `route.ts`).
 
-The `orni()` Vite plugin finds these files and hands them to the catalog:
+The `spice()` Vite plugin finds these files and hands them to the catalog:
 
 ```ts
 // vite.config.ts
-import { orni } from "@orni/navigation/vite";
+import { spice } from "@usespice/navigation/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-export default defineConfig({ plugins: [react(), orni()] });
+export default defineConfig({ plugins: [react(), spice()] });
 ```
 
-The plugin also stamps the app's identity from `orni.config.mjs` (`export default { app: { id: "notes" } }`, plus `telemetry: false` to opt out) into the build. Read it with `appId()` and `telemetryEnabled()` from `@orni/navigation`. Other bundlers get the same defines from `await orniDefines(import.meta.dirname)` (`@orni/navigation/build`).
+The plugin also stamps the app's identity from `spice.config.mjs` (`export default { app: { id: "notes" } }`, plus `telemetry: false` to opt out) into the build. Read it with `appId()` and `telemetryEnabled()` from `@usespice/navigation`. Other bundlers get the same defines from `await spiceDefines(import.meta.dirname)` (`@usespice/navigation/build`).
 
-`import { modules } from "virtual:orni/catalog"` is that list (declare the module once in `src/env.d.ts`, as the starter does). Without Vite, build the same list yourself (`{ path, module }`, with `view.tsx` and `layout.tsx` as lazy `() => import(...)` loaders) and pass it to `createOrniApp` or `buildCatalogFromModules`.
+`import { modules } from "virtual:spice/catalog"` is that list (declare the module once in `src/env.d.ts`, as the starter does). Without Vite, build the same list yourself (`{ path, module }`, with `view.tsx` and `layout.tsx` as lazy `() => import(...)` loaders) and pass it to `createSpiceApp` or `buildCatalogFromModules`.
 
 ## Declaring a screen
 
 ```ts
 // src/features/notes/workspace/entrypoint.ts
-import { defineEntrypoint } from "@orni/navigation";
-import type { NavContext } from "@orni/navigation";
-import { rpcObject, rpcString } from "@orni/rpc";
+import { defineEntrypoint } from "@usespice/navigation";
+import type { NavContext } from "@usespice/navigation";
+import { rpcObject, rpcString } from "@usespice/rpc";
 
 import type { AppDeps } from "@/app/deps";
 import { notes } from "@/features/notes/store";
@@ -64,7 +64,7 @@ export default defineEntrypoint({
 
 ```tsx
 // src/features/notes/workspace/view.tsx
-import type { ViewPropsOf } from "@orni/navigation";
+import type { ViewPropsOf } from "@usespice/navigation";
 
 import { NoteEditor } from "@/features/notes/note-editor";
 import type noteEntry from "@/features/notes/workspace/entrypoint";
@@ -81,7 +81,7 @@ Options (all optional):
 
 | Option | What it does |
 | --- | --- |
-| `params` | A Standard Schema for the link's params (an object schema; `@orni/rpc` validators and Zod/Valibot objects work). Params must be plain data: they become the link's text. |
+| `params` | A Standard Schema for the link's params (an object schema; `@usespice/rpc` validators and Zod/Valibot objects work). Params must be plain data: they become the link's text. |
 | `index: true` | The slot's idle screen: shown when nothing else is open, and what `close` returns to. No params, loader, availability or children. |
 | `loader(link, { signal, deps, cause })` | Data the view needs before it shows. Returns a value (the view's `preloaded` prop), or a `redirect(...)` (returned or thrown). Must honor `signal`. |
 | `preload(link, { signal, deps, cause })` | Fire-and-forget warming, in parallel with the loader. `cause` is `open`, `restore`, `prepare` or `intent` (hover/focus on a `Link`). |
@@ -110,7 +110,7 @@ export const shareNote = (id: string) => {
 - `link()` works only after the catalog was built (`EntrypointLinkBeforeDiscoveryError` otherwise), so call it in handlers and render, not at module top level.
 
 ```tsx
-import { Link } from "@orni/navigation";
+import { Link } from "@usespice/navigation";
 
 import type { NoteSummary } from "@/edges/notes";
 import notesEntry from "@/features/notes/workspace/entrypoint";
@@ -126,15 +126,15 @@ export const NoteLink = ({ note }: { readonly note: NoteSummary }) => (
 
 ```ts file=src/app/app.ts
 // src/app/app.ts
-import { createStore, createStores } from "@orni/core";
+import { createStore, createStores } from "@usespice/core";
 import {
-  createOrniApp,
+  createSpiceApp,
   declareSurfaces,
   decodeHistory,
   encodeHistory,
-} from "@orni/navigation";
-import type { HistoryRecord } from "@orni/navigation";
-import { modules } from "virtual:orni/catalog";
+} from "@usespice/navigation";
+import type { HistoryRecord } from "@usespice/navigation";
+import { modules } from "virtual:spice/catalog";
 
 import { createPorts } from "@/app/ports";
 import { declarations } from "@/app/stores";
@@ -143,7 +143,7 @@ const stores = createStores(declarations, createPorts());
 // Availability policies read facts: signed-in state, plans, flags.
 const session = createStore({ signedIn: false }, { name: "app.session" });
 
-export const app = createOrniApp(modules, {
+export const app = createSpiceApp(modules, {
   surfaces: declareSurfaces({ page: "single" }, { retain: { workspace: 2 } }),
   stores,
   navigation: {
@@ -170,7 +170,7 @@ export const app = createOrniApp(modules, {
 export type App = typeof app;
 
 // Registered once: useAppNavigation() is then typed from these slots.
-declare module "@orni/navigation" {
+declare module "@usespice/navigation" {
   interface Register {
     app: App;
   }
@@ -179,41 +179,41 @@ declare module "@orni/navigation" {
 
 ```tsx
 // src/app/root.tsx
-import { Orni } from "@orni/navigation";
+import { Spice } from "@usespice/navigation";
 
 import type { App } from "@/app/app";
 import { Home } from "@/app/home";
 import { Shell } from "@/app/shell";
 
 export const Root = ({ app }: { readonly app: App }) => (
-  <Orni.Root app={app} home={Home}>
+  <Spice.Root app={app} home={Home}>
     <Shell>
-      <Orni.Workspace />
-      <Orni.Slot name="page" />
+      <Spice.Workspace />
+      <Spice.Slot name="page" />
     </Shell>
-    <Orni.Overlay />
-  </Orni.Root>
+    <Spice.Overlay />
+  </Spice.Root>
 );
 ```
 
-- `Orni.Root` renders `StoresProvider` when the app has `stores`, mirrors navigation state into React, and publishes what React committed back into a store named `navigation` (so devtools and stores see the screen that is actually shown).
-- `Orni.Workspace` renders `home` (when the workspace has no `index` entrypoint; having both throws `HomeAndIndexError`) and the workspace slot. `Orni.Overlay` and `Orni.Slot name` render the others.
+- `Spice.Root` renders `StoresProvider` when the app has `stores`, mirrors navigation state into React, and publishes what React committed back into a store named `navigation` (so devtools and stores see the screen that is actually shown).
+- `Spice.Workspace` renders `home` (when the workspace has no `index` entrypoint; having both throws `HomeAndIndexError`) and the workspace slot. `Spice.Overlay` and `Spice.Slot name` render the others.
 - Each screen gets an error boundary (`error.tsx`, or a default with Retry), a Suspense boundary (`loading.tsx`), and its ancestors' `layout.tsx`.
-- Opens and history moves commit as transitions, with view transition types `orni:open`, `orni:replace`, `orni:close`, `orni:back`, `orni:forward`. Pass `transition={{ enter, exit, update }}` to a slot for `<ViewTransition>` classes.
+- Opens and history moves commit as transitions, with view transition types `spice:open`, `spice:replace`, `spice:close`, `spice:back`, `spice:forward`. Pass `transition={{ enter, exit, update }}` to a slot for `<ViewTransition>` classes.
 
 ### Render tracing and budgets
 
-Views report how long they render and how long their `loading.tsx` shows. Pass a sink and budgets to `createOrniApp`:
+Views report how long they render and how long their `loading.tsx` shows. Pass a sink and budgets to `createSpiceApp`:
 
 ```ts
-import { createStore } from "@orni/core";
-import { createOrniApp } from "@orni/navigation";
-import { portSink } from "@orni/navigation/tracing";
-import { modules } from "virtual:orni/catalog";
+import { createStore } from "@usespice/core";
+import { createSpiceApp } from "@usespice/navigation";
+import { portSink } from "@usespice/navigation/tracing";
+import { modules } from "virtual:spice/catalog";
 
 const { port1 } = new MessageChannel();
 
-export const app = createOrniApp(modules, {
+export const app = createSpiceApp(modules, {
   navigation: {
     facts: createStore({}, { name: "facts" }),
     onEntrypointError: (error) => console.error(error),
@@ -225,7 +225,7 @@ export const app = createOrniApp(modules, {
 });
 ```
 
-A render or loading wait past its budget is flagged `overBudget` and measured on the performance timeline as `orni.over-budget:<budgetId>`. React reports renders only in development and profiling builds; loading waits, `view-dismissed` and `first-presented` (the first workspace view or home on screen) are reported in every build. Without a `tracing` option, a host can still collect traces by setting `globalThis[Symbol.for("orni.render-trace.session")] = { sampleRate: 1, port }` before the app loads; only then does the app load its sink module. With nothing listening, tracing costs nothing. Devtools show the events on the app target (`watchRenders`, `budgets`).
+A render or loading wait past its budget is flagged `overBudget` and measured on the performance timeline as `spice.over-budget:<budgetId>`. React reports renders only in development and profiling builds; loading waits, `view-dismissed` and `first-presented` (the first workspace view or home on screen) are reported in every build. Without a `tracing` option, a host can still collect traces by setting `globalThis[Symbol.for("spice.render-trace.session")] = { sampleRate: 1, port }` before the app loads; only then does the app load its sink module. With nothing listening, tracing costs nothing. Devtools show the events on the app target (`watchRenders`, `budgets`).
 
 ## Surfaces
 
@@ -233,7 +233,7 @@ A render or loading wait past its budget is flagged `overBudget` and measured on
 
 - `single` holds one link; `stack` holds a list (`push`, `pop`).
 - `retain: { slot: n }` keeps the last `n` screens mounted in hidden `<Activity>` so going back is instant (and their stores stop loading while hidden).
-- `follow: { rhs: "workspace" }` gives a slot a per-key memory keyed by what another slot shows; `createOrniApp` then needs `navigation.follow.rhs: (link) => key | null`.
+- `follow: { rhs: "workspace" }` gives a slot a per-key memory keyed by what another slot shows; `createSpiceApp` then needs `navigation.follow.rhs: (link) => key | null`.
 - `covers: { overlay: ["workspace"] }` resets the covering slot when the covered one changes.
 - `keep: { slot: { max, idleMs } }` keeps hidden tiles alive.
 - `persist: { slot: false }` leaves a slot out of saved history.
@@ -241,7 +241,7 @@ A render or loading wait past its budget is flagged `overBudget` and measured on
 ## Navigating
 
 ```tsx
-import { useAppNavigation } from "@orni/navigation";
+import { useAppNavigation } from "@usespice/navigation";
 
 const BackButton = () => {
   const navigation = useAppNavigation();
@@ -257,10 +257,10 @@ const BackButton = () => {
 };
 ```
 
-`useAppNavigation()` returns the actions plus `workspace`, `overlay`, every declared slot, `pending`, `canGoBack`, `canGoForward` and `history`. A `single` slot is the `Link` it shows or `null`; a `stack` slot is a `readonly Link[]` (empty when nothing is open). `workspace` and `overlay` are typed that way out of the box; register the app (`declare module "@orni/navigation" { interface Register { app: App } }`, as in `src/app/app.ts` above) to type the slots you declared. Narrow a link to one screen with `entry.is(link)`:
+`useAppNavigation()` returns the actions plus `workspace`, `overlay`, every declared slot, `pending`, `canGoBack`, `canGoForward` and `history`. A `single` slot is the `Link` it shows or `null`; a `stack` slot is a `readonly Link[]` (empty when nothing is open). `workspace` and `overlay` are typed that way out of the box; register the app (`declare module "@usespice/navigation" { interface Register { app: App } }`, as in `src/app/app.ts` above) to type the slots you declared. Narrow a link to one screen with `entry.is(link)`:
 
 ```tsx
-import { useAppNavigation } from "@orni/navigation";
+import { useAppNavigation } from "@usespice/navigation";
 
 import noteEntry from "@/features/notes/workspace/entrypoint";
 
@@ -287,7 +287,7 @@ Every step of an open re-checks a per-slot ticket, so a superseded open never co
 ## Leave guards
 
 ```tsx
-import { useLeaveGuard } from "@orni/navigation";
+import { useLeaveGuard } from "@usespice/navigation";
 
 const Editor = ({ dirty }: { readonly dirty: boolean }) => {
   useLeaveGuard({
@@ -302,11 +302,11 @@ Guards are asked in order, only when a navigation would remove their screen, and
 
 ## Browser URLs
 
-Desktop shells navigate without URLs; a web app wants real ones. `connectBrowserHistory` from `@orni/navigation/browser` mirrors the runtime to `window.history`: the address names the workspace's screen, back and forward move through the app's history (leave guards included), the current URL opens at boot, and `<Link>` renders the URL as its `href`, so a modified click opens it in a new tab.
+Desktop shells navigate without URLs; a web app wants real ones. `connectBrowserHistory` from `@usespice/navigation/browser` mirrors the runtime to `window.history`: the address names the workspace's screen, back and forward move through the app's history (leave guards included), the current URL opens at boot, and `<Link>` renders the URL as its `href`, so a modified click opens it in a new tab.
 
 ```ts file=src/app/urls.ts
 // src/app/urls.ts
-import type { Link } from "@orni/navigation";
+import type { Link } from "@usespice/navigation";
 
 import noteEntry from "@/features/notes/workspace/entrypoint";
 
@@ -325,7 +325,7 @@ export const fromUrl = (url: string): Link | null => {
 
 ```ts
 // src/app/browser.ts: with the app above, minus its navigation.history
-import { connectBrowserHistory } from "@orni/navigation/browser";
+import { connectBrowserHistory } from "@usespice/navigation/browser";
 
 import { app } from "@/app/app";
 import { fromUrl, toUrl } from "@/app/urls";
@@ -346,7 +346,7 @@ export const disconnect = connectBrowserHistory(app.runtime, {
 
 ## Tilesets: panes and tabs
 
-A screen with `tileset: true` can open as a tab. A **tileset route** (`tileset: "route"` or `{ role: "route", ... }`, with a `tilesetId` param) is the screen that hosts panes of tabs. `open(link, { pane: "new" | "focused" | paneId, disposition: "side" })` places tabs; the tile actions (`split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `reopenClosedTab`, `createTileset`, ...) edit layouts, and `<Orni.Tile link active>` renders one tab with keep-alive. Layouts persist through `navigation.tilesets` with `encodeTileSet`/`parseTileSet`, which, like history, never throw.
+A screen with `tileset: true` can open as a tab. A **tileset route** (`tileset: "route"` or `{ role: "route", ... }`, with a `tilesetId` param) is the screen that hosts panes of tabs. `open(link, { pane: "new" | "focused" | paneId, disposition: "side" })` places tabs; the tile actions (`split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `reopenClosedTab`, `createTileset`, ...) edit layouts, and `<Spice.Tile link active>` renders one tab with keep-alive. Layouts persist through `navigation.tilesets` with `encodeTileSet`/`parseTileSet`, which, like history, never throw.
 
 Route options: `close` (`"neighbour"`, `"recent"`, `"row-recent"`: which tab activates after a close), `history` (`"location"`, `"tab"`, `{ tab: "shown" }`: whether tab focus creates history entries), `minPanes`, `maxRows`, `rows: "per-key"`, `reopen: { max }`, `reveal: "existing"`, `join`.
 
@@ -358,8 +358,8 @@ A route with `rows: "per-key"` gives a following slot one tileset per key of the
 
 ```ts
 // src/features/panel/rhs/entrypoint.ts (the rhs slot follows the workspace)
-import { defineEntrypoint } from "@orni/navigation";
-import { rpcObject, rpcOptional, rpcString } from "@orni/rpc";
+import { defineEntrypoint } from "@usespice/navigation";
+import { rpcObject, rpcOptional, rpcString } from "@usespice/rpc";
 
 export default defineEntrypoint({
   params: rpcObject({ tilesetId: rpcOptional(rpcString()) }),
@@ -380,8 +380,8 @@ A card renders one kind of transcript entry. `<feature>/cards/<entryKind>/<entry
 
 ```tsx
 // src/features/chat/transcript-row.tsx
-import { useTranscriptCard } from "@orni/navigation";
-import type { TranscriptCardEntry } from "@orni/navigation";
+import { useTranscriptCard } from "@usespice/navigation";
+import type { TranscriptCardEntry } from "@usespice/navigation";
 
 import { app } from "@/app/app";
 

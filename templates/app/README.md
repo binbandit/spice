@@ -1,6 +1,6 @@
-# Orni app
+# Spice app
 
-A notes app on Orni: a sidebar list (a resource store), a note editor (a family member), a settings sheet (an overlay screen), and a backend served from a web worker over a typed edge.
+A notes app on Spice: a sidebar list (a resource store), a note editor (a family member), a settings sheet (an overlay screen), and a backend served from a web worker over a typed edge.
 
 ```sh
 bun install

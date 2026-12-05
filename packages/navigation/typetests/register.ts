@@ -1,16 +1,16 @@
 // Type-checked, never run: an app registered once types the React hooks with its own slots. This lives in its own
 // program because the augmentation is global to whatever compiles it.
-import { createStore } from "@orni/core";
+import { createStore } from "@usespice/core";
 import {
-  createOrniApp,
+  createSpiceApp,
   declareSurfaces,
   useAppNavigation,
-} from "@orni/navigation";
-import type { Link } from "@orni/navigation";
+} from "@usespice/navigation";
+import type { Link } from "@usespice/navigation";
 
 const ignore = (): undefined => undefined;
 
-const app = createOrniApp([], {
+const app = createSpiceApp([], {
   navigation: {
     facts: createStore({}, { name: "facts" }),
     onEntrypointError: ignore,
@@ -18,7 +18,7 @@ const app = createOrniApp([], {
   surfaces: declareSurfaces({ panel: "stack", rhs: "single" }),
 });
 
-declare module "@orni/navigation" {
+declare module "@usespice/navigation" {
   interface Register {
     app: typeof app;
   }

@@ -1,5 +1,5 @@
 {
-  "name": "orni",
+  "name": "spice",
   "private": true,
   "workspaces": [
     "packages/*",
@@ -11,8 +11,8 @@
     "typecheck": "tsc -b",
     "check": "ultracite check",
     "fix": "ultracite fix",
-    "test:oracle": "ORNI_IMPL=original bun test conformance",
-    "test:ours": "ORNI_IMPL=ours bun test conformance",
+    "test:oracle": "SPICE_IMPL=original bun test conformance",
+    "test:ours": "SPICE_IMPL=ours bun test conformance",
     "test:transports": "bun run --filter './packages/transport-*' test:conformance",
     "build": "bun scripts/release/build.ts",
     "release:verify": "bun scripts/release/verify.ts",

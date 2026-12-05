@@ -1,4 +1,4 @@
-import type { RenderSubject } from "@orni/core";
+import type { RenderSubject } from "@usespice/core";
 import {
   Profiler,
   useCallback,

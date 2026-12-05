@@ -1,5 +1,5 @@
-import { createStore } from "@orni/core";
-import type { Store } from "@orni/core";
+import { createStore } from "@usespice/core";
+import type { Store } from "@usespice/core";
 
 import { BRAND } from "@/brand";
 import { recordOf } from "@/catalog/records";

@@ -130,7 +130,7 @@ export type DevtoolsTarget =
   | AppTarget
   | RpcEdgeTarget;
 
-/** What a devtools agent installs as `globalThis.__ORNI_DEVTOOLS_HOOK__` before the app loads. */
+/** What a devtools agent installs as `globalThis.__SPICE_DEVTOOLS_HOOK__` before the app loads. */
 export interface DevtoolsHook {
   readonly version: 1;
   readonly register: (target: DevtoolsTarget) => Unsubscribe;

@@ -72,7 +72,7 @@
 }
 
 /* The workspace slot fills <main>, so screens can size themselves with h-full. */
-[data-orni-surface="workspace"] {
+[data-spice-surface="workspace"] {
   height: 100%;
 }
 

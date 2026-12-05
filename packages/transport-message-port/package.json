@@ -1,5 +1,5 @@
 {
-  "name": "@orni/transport-message-port",
+  "name": "@usespice/transport-message-port",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -11,7 +11,7 @@
     "test:conformance": "cd ../.. && bun test --preload ./packages/transport-message-port/src/testing/conformance.ts conformance/src/rpc"
   },
   "dependencies": {
-    "@orni/rpc": "workspace:*",
-    "@orni/transport-frames": "workspace:*"
+    "@usespice/rpc": "workspace:*",
+    "@usespice/transport-frames": "workspace:*"
   }
 }

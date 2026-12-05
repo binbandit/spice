@@ -1,5 +1,5 @@
 // The panel protocol: what a running app (the collector) and a panel or bridge say to each other.
-import type { CommitKind, MeasureEntry, RenderEvent } from "@orni/core";
+import type { CommitKind, MeasureEntry, RenderEvent } from "@usespice/core";
 
 import type { EncodedValue } from "@/collector/encode";
 

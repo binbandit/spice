@@ -41,7 +41,7 @@
       "path": "packages/transport-tauri"
     },
     {
-      "path": "packages/create-orni-app"
+      "path": "packages/create-spice-app"
     },
     {
       "path": "conformance"

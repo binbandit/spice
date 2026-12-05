@@ -1,5 +1,5 @@
-import { Link, useAppNavigation } from "@orni/navigation";
-import { useStoreHandle, useStoreValue } from "@orni/react";
+import { Link, useAppNavigation } from "@usespice/navigation";
+import { useStoreHandle, useStoreValue } from "@usespice/react";
 
 import { notes } from "@/features/notes/store";
 import noteEntry from "@/features/notes/workspace/entrypoint";

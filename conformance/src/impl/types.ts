@@ -596,7 +596,7 @@ export interface RpcApi {
 
 /**
  * Brand strings an implementation stamps on wire, global and DOM names. The original says "dune"; ours will say
- * "orni" after the rename. Tests build names from these instead of spelling the brand.
+ * "spice" after the rename. Tests build names from these instead of spelling the brand.
  */
 export interface Brand {
   /** Channel prefix: `${rpcPrefix}:<edge>:m:<method>`, `:e:<event>`, `:probe`. Original "dune-rpc". */

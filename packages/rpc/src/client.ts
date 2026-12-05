@@ -14,7 +14,7 @@ const payloadFor = (method: AnyMethod, args: unknown): unknown =>
   method.schema === null ? {} : args;
 
 /**
- * The client side of an edge: `client.<method>(args)` invokes `orni-rpc:<edge>:m:<method>` and unwraps the
+ * The client side of an edge: `client.<method>(args)` invokes `spice-rpc:<edge>:m:<method>` and unwraps the
  * envelope. Arguments are not validated here; the server validates them.
  */
 export function bridgeEdge<E extends AnyEdge>(

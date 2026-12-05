@@ -1,4 +1,4 @@
-import type { ReadableStore } from "@orni/core";
+import type { ReadableStore } from "@usespice/core";
 
 import { PendingRead } from "@/binding/pending-read";
 import { readTarget, storeOf } from "@/binding/source";

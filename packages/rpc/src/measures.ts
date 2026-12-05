@@ -6,7 +6,7 @@ export interface RpcMeasure {
   readonly failureCode: string | null;
 }
 
-/** A timing sink; `@orni/core`'s `Measures` fits it, so one sink can serve stores and edges. */
+/** A timing sink; `@usespice/core`'s `Measures` fits it, so one sink can serve stores and edges. */
 export interface RpcMeasures {
   readonly now: () => number;
   readonly record: (entry: {

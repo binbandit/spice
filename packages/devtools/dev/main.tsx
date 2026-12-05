@@ -1,6 +1,6 @@
 // A small app with every kind of target: a registry, plain, derived and resource stores, a family, a real rpc edge
 // (served and bridged in this one window) and a real navigation runtime, so each panel page has something to show.
-import "@orni/devtools/install";
+import "@usespice/devtools/install";
 import {
   createDerivedStore,
   createResourceStore,
@@ -9,22 +9,22 @@ import {
   declareStore,
   memberOf,
   storeFamily,
-} from "@orni/core";
-import type { Store, StoreFamily } from "@orni/core";
+} from "@usespice/core";
+import type { Store, StoreFamily } from "@usespice/core";
 import {
   broadcastChannel,
   connectBridge,
   startCollector,
-} from "@orni/devtools";
-import { mountDevtoolsOverlay } from "@orni/devtools/panel";
+} from "@usespice/devtools";
+import { mountDevtoolsOverlay } from "@usespice/devtools/panel";
 import {
   buildCatalogFromModules,
   createNavigationRuntime,
   defineEntrypoint,
-  Orni,
-} from "@orni/navigation";
-import type { Link, OrniApp } from "@orni/navigation";
-import { StoresProvider, useStoreHandle, useStoreValue } from "@orni/react";
+  Spice,
+} from "@usespice/navigation";
+import type { Link, SpiceApp } from "@usespice/navigation";
+import { StoresProvider, useStoreHandle, useStoreValue } from "@usespice/react";
 import {
   bridgeEdge,
   declareRpcEdge,
@@ -33,8 +33,8 @@ import {
   rpcObject,
   rpcString,
   serveEdge,
-} from "@orni/rpc";
-import { createMemoryTransport } from "@orni/transport-memory";
+} from "@usespice/rpc";
+import { createMemoryTransport } from "@usespice/transport-memory";
 import { createRoot } from "react-dom/client";
 
 interface Todo {
@@ -369,7 +369,7 @@ const TodoList = () => {
   );
 };
 
-const app: OrniApp = { catalog, runtime: navigation, stores: registry };
+const app: SpiceApp = { catalog, runtime: navigation, stores: registry };
 
 const openScreen = (link: Link) => {
   void navigation.actions.open(link);
@@ -407,15 +407,15 @@ const Screens = () => (
         reload todo
       </button>
     </div>
-    <Orni.Workspace />
-    <Orni.Overlay />
+    <Spice.Workspace />
+    <Spice.Overlay />
   </section>
 );
 
 const root = document.querySelector("#app");
 if (root !== null) {
   createRoot(root).render(
-    <Orni.Root app={app}>
+    <Spice.Root app={app}>
       <StoresProvider stores={registry}>
         <main
           style={{ font: "14px system-ui", margin: "40px auto", maxWidth: 560 }}
@@ -424,7 +424,7 @@ if (root !== null) {
           <Screens />
         </main>
       </StoresProvider>
-    </Orni.Root>
+    </Spice.Root>
   );
 }
 

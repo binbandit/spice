@@ -1,7 +1,7 @@
 // Per-key rows beyond the conformance suite: they never close on their own, and nothing makes them ad hoc.
 import { expect, test } from "bun:test";
 
-import { createStore } from "@orni/core";
+import { createStore } from "@usespice/core";
 import { type } from "arktype";
 
 import { buildCatalogFromModules } from "@/catalog/catalog";

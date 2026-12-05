@@ -1,6 +1,6 @@
 // The app's real URLs. The browser's address names the workspace screen; add a case here when a screen
 // should have one. Screens without a URL (the settings overlay) still open, they just leave the URL alone.
-import type { Link } from "@orni/navigation";
+import type { Link } from "@usespice/navigation";
 
 import noteEntry from "@/features/notes/workspace/entrypoint";
 

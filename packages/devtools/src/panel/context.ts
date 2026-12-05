@@ -1,4 +1,4 @@
-import { useStoreValue } from "@orni/react";
+import { useStoreValue } from "@usespice/react";
 import { createContext, use } from "react";
 
 import type { PanelClient, PanelState } from "@/panel/client";
