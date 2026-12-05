@@ -64,14 +64,16 @@ const ridges = LAYERS.map((layer) =>
 );
 
 /** Stars for the night sky: positions in percent, so they hold on any screen. */
+const hundredths = (value: number) => Math.round(value * 100) / 100;
+
 const stars = (() => {
   const random = seeded(7);
   return Array.from({ length: 150 }, (_, index) => ({
-    r: random() < 0.08 ? 1.5 : 0.6 + random() * 0.7,
+    r: hundredths(random() < 0.08 ? 1.5 : 0.6 + random() * 0.7),
     twinkle: index % 11 === 0,
-    x: random() * 100,
+    x: hundredths(random() * 100),
     // Fewer stars low in the sky, where the haze is.
-    y: random() ** 1.6 * 62,
+    y: hundredths(random() ** 1.6 * 62),
   }));
 })();
 
@@ -125,17 +127,20 @@ export const Hero = ({
 }) => (
   <section aria-labelledby="hero-title" className="hero" data-hero>
     <div aria-hidden="true" className="hero-sky" data-depth="0" />
-    <svg aria-hidden="true" className="hero-stars" data-depth="0.02">
-      {stars.map((star) => (
-        <circle
-          className={star.twinkle ? "hero-star-twinkle" : undefined}
-          cx={`${star.x}%`}
-          cy={`${star.y}%`}
-          key={`${star.x}-${star.y}`}
-          r={star.r}
-        />
-      ))}
-    </svg>
+    {/* Stars sit in a still frame masked around the words (scene.css), and drift inside it. */}
+    <div aria-hidden="true" className="hero-night">
+      <svg className="hero-stars" data-depth="0.02">
+        {stars.map((star) => (
+          <circle
+            className={star.twinkle ? "hero-star-twinkle" : undefined}
+            cx={`${star.x}%`}
+            cy={`${star.y}%`}
+            key={`${star.x}-${star.y}`}
+            r={star.r}
+          />
+        ))}
+      </svg>
+    </div>
     <div aria-hidden="true" className="hero-orb" data-depth="0.02">
       <svg className="hero-sun" viewBox="-260 -260 520 520">
         <defs>

@@ -111,6 +111,16 @@ const reduce = (state: State, action: Action): State => {
   }
 };
 
+/** What the list's `useStoreValue(notes)` gives it right now (the Take-off example's NoteList). */
+const returnedBy = (state: State) => {
+  if (!state.mounted) {
+    return "nothing: the list isn't rendered";
+  }
+  return state.status === "ready"
+    ? `ready, ${state.notes.length} notes`
+    : "suspends on the first load";
+};
+
 const initial: State = {
   log: [],
   mounted: false,
@@ -403,6 +413,16 @@ export const Instrument = () => {
               </ul>
             )}
           </div>
+          <dl className="instrument-hook">
+            <div>
+              <dt>hook</dt>
+              <dd>useStoreValue(notes)</dd>
+            </div>
+            <div>
+              <dt>returns</dt>
+              <dd>{returnedBy(state)}</dd>
+            </div>
+          </dl>
         </div>
       </div>
       <dl className="instrument-readouts">

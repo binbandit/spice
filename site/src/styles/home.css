@@ -83,7 +83,7 @@
 }
 
 .stage-title {
-  font-family: var(--font-display);
+  font-family: var(--font-anybody), "Anybody at 140", sans-serif;
   font-size: clamp(1.9rem, 3.7vw, 3.4rem);
   font-variation-settings: "wdth" 140;
   font-weight: 800;
@@ -111,7 +111,7 @@
 }
 
 .stage :where(p, li) > code,
-.stage-lede code {
+.stage-lede :not(pre) > code {
   background: color-mix(in oklab, var(--stage-ink) 8%, transparent);
   border-radius: 4px;
   color: var(--stage-ink);
@@ -132,6 +132,71 @@
 
 .stage-code > div:first-child {
   border-color: var(--stage-line);
+}
+
+/* Code wider than its card (phones) scrolls sideways. While there is more to the right, the card's edge fades
+   and a chevron points the way; both clear as the scroll reaches the end. A card that fits shows neither: its
+   scroll timeline is inactive, so the animation never applies. */
+:is(.stage-code, .chart-tree) {
+  --code-top: 0px;
+  position: relative;
+  timeline-scope: --code;
+}
+
+.stage-code {
+  /* Below the title bar. */
+  --code-top: calc(2.375rem + 1px);
+}
+
+:is(.stage-code .fd-scroll-container, .chart-tree > pre) {
+  scroll-timeline: --code inline;
+  scrollbar-color: var(--stage-line) transparent;
+  scrollbar-width: thin;
+}
+
+:is(.stage-code, .chart-tree)::before,
+:is(.stage-code, .chart-tree)::after {
+  content: "";
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  /* Above the scroller, which Fumadocs positions. */
+  z-index: 1;
+}
+
+:is(.stage-code, .chart-tree)::before {
+  /* Solid under the chevron, fading out to the left of it. */
+  background: linear-gradient(to right, transparent, var(--stage-card) 2.25rem);
+  inset: var(--code-top) 0 0 auto;
+  width: 4rem;
+}
+
+:is(.stage-code, .chart-tree)::after {
+  border: solid var(--stage-accent);
+  border-width: 2px 2px 0 0;
+  height: 0.5rem;
+  right: 0.9rem;
+  rotate: 45deg;
+  top: calc(var(--code-top) + 1.3rem);
+  width: 0.5rem;
+}
+
+@supports (animation-timeline: scroll()) {
+  :is(.stage-code, .chart-tree)::before,
+  :is(.stage-code, .chart-tree)::after {
+    animation: code-more linear both;
+    animation-timeline: --code;
+  }
+}
+
+@keyframes code-more {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
 }
 
 /* The manifest: which packages fly this stage. */
@@ -402,7 +467,9 @@
   width: 100%;
 }
 
-.instrument-log {
+/* The strip under each screen: the scope's commit log, and what the list's hook returns. Same height, so the two
+   rules line up across the panel. */
+:is(.instrument-log, .instrument-hook) {
   border-top: 1px solid rgb(255 179 71 / 0.16);
   font-family: var(--font-mono);
   font-size: 11px;
@@ -411,9 +478,15 @@
   padding: 0.7rem 1rem 0.9rem;
 }
 
-.instrument-log li {
+:is(.instrument-log li, .instrument-hook div) {
   display: flex;
   gap: 1rem;
+}
+
+.instrument-hook dt {
+  flex: none;
+  opacity: 0.7;
+  width: 4.5rem;
 }
 
 .instrument-log li:first-child {
@@ -604,7 +677,8 @@
 
 .instrument-hint {
   color: var(--stage-soft);
-  flex: 1;
+  /* Beside the buttons when there's room for the sentence, on its own line when there isn't. */
+  flex: 1 1 16rem;
   font-size: 13px;
   text-align: right;
 }
@@ -876,6 +950,11 @@
   font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.7;
+  margin: 0;
+  overflow: hidden;
+}
+
+.chart-tree > pre {
   overflow-x: auto;
   padding: 0.9rem 1.1rem;
 }
@@ -1065,9 +1144,10 @@
   font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.65;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
   padding: 1rem 1.1rem 1.25rem;
-  white-space: pre;
+  /* A terminal wraps long lines rather than scrolling. */
+  white-space: pre-wrap;
 }
 
 .tower-command {
@@ -1119,7 +1199,8 @@
   --d3-lit: #a84a1f;
   --d3-shade: #6c2a10;
   background: linear-gradient(to bottom, #f6d2a2 0%, #f4b678 45%, #ee9a5a 100%);
-  overflow: hidden;
+  /* Clip the scene's overscan sideways only: the ridge edge rises above the stage. */
+  overflow-x: clip;
   padding-bottom: 0;
 }
 
@@ -1129,12 +1210,12 @@
   --stage-soft: #c4c0da;
   --stage-line: rgb(214 214 246 / 0.2);
   --stage-accent: #f0a35e;
-  --d1-lit: #45467a;
-  --d1-shade: #35366a;
-  --d2-lit: #4a4774;
-  --d2-shade: #2a2b58;
-  --d3-lit: #4c4569;
-  --d3-shade: #1c1d40;
+  --d1-lit: #8f8590;
+  --d1-shade: #534f6d;
+  --d2-lit: #85776c;
+  --d2-shade: #3b3755;
+  --d3-lit: #6f6259;
+  --d3-shade: #2a2742;
   background: linear-gradient(to bottom, #0a0c24 0%, #171b47 55%, #2e3170 100%);
 }
 
@@ -1400,8 +1481,18 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  /* One column: the brief scrolls away above the code instead of pinning under it. */
+  .takeoff-brief {
+    position: static;
+  }
+
   .instrument-screens {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Stacked, the list's strip has no log beside it to line up with. */
+  .instrument-hook {
+    min-height: 0;
   }
 
   .instrument-readouts {
@@ -1438,6 +1529,7 @@
   }
 
   .stage-title {
+    font-family: var(--font-anybody), "Anybody at 125", sans-serif;
     font-size: 1.8rem;
     font-variation-settings: "wdth" 125;
   }

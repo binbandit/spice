@@ -33,8 +33,68 @@
   --color-amber: #c77814;
 
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-martian), ui-monospace, "SFMono-Regular", monospace;
-  --font-display: var(--font-anybody), var(--font-instrument), sans-serif;
+  --font-mono:
+    var(--font-martian), "Martian Mono at 87.5", ui-monospace, monospace;
+  --font-display: var(--font-anybody), "Anybody at 150", sans-serif;
+}
+
+/* Stand-ins for Anybody and Martian Mono while they load, one per width the site sets: Arial Bold or a system
+   mono scaled to the same advance (size-adjust, measured against the real faces), so text wraps the same
+   before and after and nothing shifts. Pair each with the width it stands in for. */
+@font-face {
+  font-family: "Anybody at 150";
+  font-weight: 100 900;
+  size-adjust: 185.4%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial");
+}
+
+@font-face {
+  font-family: "Anybody at 140";
+  font-weight: 100 900;
+  size-adjust: 173.2%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial");
+}
+
+@font-face {
+  font-family: "Anybody at 125";
+  font-weight: 100 900;
+  size-adjust: 154.8%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial");
+}
+
+@font-face {
+  font-family: "Anybody at 122";
+  font-weight: 100 900;
+  size-adjust: 151.1%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial");
+}
+
+@font-face {
+  font-family: "Anybody at 104";
+  font-weight: 100 900;
+  size-adjust: 129%;
+  src: local("Arial Bold"), local("Arial-BoldMT"), local("Arial");
+}
+
+@font-face {
+  font-family: "Martian Mono at 87.5";
+  size-adjust: 108%;
+  src:
+    local("Menlo"), local("Consolas"), local("DejaVu Sans Mono"),
+    local("Courier New");
+}
+
+@font-face {
+  font-family: "Martian Mono at 112.5";
+  size-adjust: 124.6%;
+  src:
+    local("Menlo"), local("Consolas"), local("DejaVu Sans Mono"),
+    local("Courier New");
+}
+
+:root {
+  --font-hud:
+    var(--font-martian), "Martian Mono at 112.5", ui-monospace, monospace;
 }
 
 .dark {
@@ -88,7 +148,7 @@ body {
 
 /* Instrument labels: Martian Mono set wide and tracked, in capitals like a panel legend. */
 .hud-label {
-  font-family: var(--font-mono);
+  font-family: var(--font-hud);
   font-size: 10.5px;
   font-variation-settings: "wdth" 112.5;
   letter-spacing: 0.14em;

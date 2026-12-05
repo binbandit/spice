@@ -15,15 +15,33 @@ export const seeded = (seed: number) => {
 };
 /* oxlint-enable no-bitwise */
 
+// Path data is most of the home page's HTML, so it is written short: one decimal, no leading zeros, a space
+// only where no minus sign separates two numbers, and polylines in relative steps.
 const fixed = (value: number) => Math.round(value * 10) / 10;
-const point = (x: number, y: number) => `${fixed(x)} ${fixed(y)}`;
+const numbers = (values: readonly number[]) => {
+  let text = "";
+  for (const value of values) {
+    const number = String(fixed(value)).replace(/^(?<sign>-?)0\./u, "$<sign>.");
+    text += text === "" || number.startsWith("-") ? number : ` ${number}`;
+  }
+  return text;
+};
+const point = (x: number, y: number) => numbers([x, y]);
 const lerp = (from: number, to: number, t: number) => from + (to - from) * t;
 
-/** An open path through the points. */
-export const polyline = (points: readonly (readonly [number, number])[]) =>
-  points
-    .map(([x, y], index) => `${index === 0 ? "M" : "L"}${point(x, y)}`)
-    .join("");
+/** An open path through the points. Steps are taken between rounded points, so rounding never drifts. */
+export const polyline = (points: readonly (readonly [number, number])[]) => {
+  const rounded = points.map(([x, y]) => [fixed(x), fixed(y)] as const);
+  const steps = rounded.slice(1).flatMap(([x, y], index) => {
+    const [fromX, fromY] = rounded[index] ?? [x, y];
+    return [x - fromX, y - fromY];
+  });
+  const [start] = rounded;
+  if (start === undefined) {
+    return "";
+  }
+  return `M${numbers(start)}${steps.length === 0 ? "" : `l${numbers(steps)}`}`;
+};
 
 export interface RidgeOptions {
   readonly seed: number;
@@ -386,7 +404,7 @@ export const aerial = (options: AerialOptions): Aerial => {
       const run = 160 + random() * 420;
       const brink: [number, number][] = [];
       const lee: [number, number][] = [];
-      for (let px = x; px <= x + run; px += 8) {
+      for (let px = x; px <= x + run; px += 12) {
         const y =
           base +
           waves.reduce(

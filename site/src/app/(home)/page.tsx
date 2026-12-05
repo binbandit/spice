@@ -17,7 +17,13 @@ import { OrniMark } from "@/components/mark";
 import { RidgeEdge } from "@/components/scene/edge";
 import { Hero } from "@/components/scene/hero";
 import { LandingScene } from "@/components/scene/landing";
-import { readReadme, readScreenTree, readVersion } from "@/lib/readme";
+import {
+  readReadme,
+  readScreenTree,
+  readVersion,
+  splitFirstSentence,
+  wrapComments,
+} from "@/lib/readme";
 import { githubUrl, tagline } from "@/lib/shared";
 import { shikiThemes } from "@/lib/shiki";
 
@@ -45,7 +51,7 @@ const Home = async () => {
     throw new Error("README.md's example no longer declares notesEdge");
   }
   const [example, edge] = await Promise.all([
-    code(readme.example, "tsx"),
+    code(wrapComments(readme.example, 72), "tsx"),
     code(edgeSource, "ts"),
   ]);
   const reason = (title: string) => {
@@ -58,7 +64,8 @@ const Home = async () => {
   const rows = new Map(readme.packages.map((row) => [row.folder, row]));
   const packagesIn = (...folders: string[]) =>
     folders.map((folder) => rows.get(folder));
-  const pitch = readme.pitch.map((span) => span.text).join("");
+  // The hero says the first sentence of the pitch; Take-off goes on from there.
+  const pitch = splitFirstSentence(readme.pitch);
 
   return (
     <>
@@ -72,7 +79,7 @@ const Home = async () => {
         packages={
           readme.packages.filter((row) => row.folder !== "crates").length
         }
-        pitch={pitch.slice(0, pitch.indexOf(". ") + 1)}
+        pitch={pitch.first.map((span) => span.text).join("")}
         title={tagline}
         version={version}
       />
@@ -88,7 +95,7 @@ const Home = async () => {
             title="Airborne in sixty seconds"
           >
             <p>
-              <RichText spans={readme.pitch} />
+              <RichText spans={pitch.rest} />
             </p>
           </StageHeader>
           <div className="takeoff-grid">

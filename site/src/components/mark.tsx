@@ -1,12 +1,28 @@
 import type { SVGProps } from "react";
 
-/** The Keel Pod mark (assets/logo/orni-mark-mono.svg), in the surrounding text color. */
-export const OrniMark = (props: SVGProps<SVGSVGElement>) => (
-  <svg aria-hidden="true" fill="currentColor" viewBox="0 0 128 128" {...props}>
-    <path
-      d="M64 12C70 12 73 22 73 32 73 37 72 41 72 44L116 27 120 30V39L72 58V66L120 72 114 84 71 80 64 116 57 80 14 84 8 72 56 66V58L8 39V30L12 27 56 44C56 41 55 37 55 32 55 22 58 12 64 12ZM60 26 68 23V30L60 33Z"
-      fillRule="evenodd"
-    />
+// The Keel Pod mark (assets/logo/orni-mark-mono.svg) cut into a pod and two wing pairs, so a hover can beat the
+// wings (docs.css). The wing roots run under the pod, so the union is the logo's single outline.
+const POD =
+  "M64 12C70 12 73 22 73 32 73 37 72 41 72 44V80L64 116 56 80V44C56 41 55 37 55 32 55 22 58 12 64 12ZM60 26 68 23V30L60 33Z";
+const FORE =
+  "M68 45.5 116 27 120 30V39L68 59.5ZM60 45.5 12 27 8 30V39L60 59.5Z";
+const HIND = "M68 65.5 120 72 114 84 67 79.6ZM60 65.5 8 72 14 84 61 79.6Z";
+
+/** The Keel Pod mark, in the surrounding text color. */
+export const OrniMark = ({
+  className = "",
+  ...props
+}: SVGProps<SVGSVGElement>) => (
+  <svg
+    aria-hidden="true"
+    className={`orni-mark ${className}`}
+    fill="currentColor"
+    viewBox="0 0 128 128"
+    {...props}
+  >
+    <path d={POD} fillRule="evenodd" />
+    <path className="orni-mark-wing orni-mark-fore" d={FORE} />
+    <path className="orni-mark-wing orni-mark-hind" d={HIND} />
   </svg>
 );
 

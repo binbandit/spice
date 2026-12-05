@@ -155,3 +155,55 @@ export const readScreenTree = async () => {
   }
   return tree.split("\n");
 };
+
+/** A paragraph's spans split after its first sentence. */
+export const splitFirstSentence = (spans: readonly Span[]) => {
+  for (const [index, span] of spans.entries()) {
+    const end = span.kind === "text" ? span.text.indexOf(". ") : -1;
+    if (end !== -1) {
+      return {
+        first: [
+          ...spans.slice(0, index),
+          { ...span, text: span.text.slice(0, end + 1) },
+        ],
+        rest: [
+          { ...span, text: span.text.slice(end + 2) },
+          ...spans.slice(index + 1),
+        ],
+      };
+    }
+  }
+  return { first: spans, rest: [] };
+};
+
+/** Greedy word wrap at spaces: lines of at most `width` characters, unless one word alone is longer. */
+export const wrapWords = (text: string, width: number) => {
+  const lines: string[] = [];
+  let current = "";
+  for (const word of text.split(" ")) {
+    if (current !== "" && current.length + 1 + word.length > width) {
+      lines.push(current);
+      current = word;
+    } else {
+      current = current === "" ? word : `${current} ${word}`;
+    }
+  }
+  lines.push(current);
+  return lines;
+};
+
+/** Whole-line `//` comments longer than `columns` rewrapped at the same indent, so a code card needn't scroll. */
+export const wrapComments = (source: string, columns: number) =>
+  source
+    .split("\n")
+    .flatMap((line) => {
+      const groups = /^(?<indent>\s*)\/\/ (?<text>.+)$/u.exec(line)?.groups;
+      if (line.length <= columns || groups === undefined) {
+        return [line];
+      }
+      const prefix = `${groups.indent ?? ""}// `;
+      return wrapWords(groups.text ?? "", columns - prefix.length).map(
+        (part) => `${prefix}${part}`
+      );
+    })
+    .join("\n");

@@ -2,9 +2,14 @@
 // is a waypoint; links are the flight paths between them, and a deep link flies in from off the chart. The
 // folder tree beside it is docs/navigation.md's own; hovering a screen in either lights up the other (CSS only,
 // across the stage).
-import type { ReactNode } from "react";
-
+import { wrapWords } from "@/lib/readme";
 import { aerial } from "@/lib/terrain";
+
+interface Label {
+  readonly x: number;
+  readonly y: number;
+  readonly anchor?: "start" | "middle" | "end";
+}
 
 interface Waypoint {
   readonly key: string;
@@ -12,16 +17,22 @@ interface Waypoint {
   readonly path: string;
   readonly x: number;
   readonly y: number;
+  /** Where the id starts, relative to the waypoint, on the side its flights leave clear. */
+  readonly label: Label;
 }
 
 interface Chart {
   readonly width: number;
   readonly height: number;
   readonly seed: number;
+  /** Baseline to baseline within a label, in chart units. */
+  readonly step: number;
   readonly waypoints: readonly Waypoint[];
-  /** The deep link's entry point at the chart edge, and its label position. */
+  /** The deep link's entry point at the chart edge, and where its URL is written. */
   readonly inbound: readonly [number, number];
-  readonly inboundLabel: readonly [number, number];
+  readonly inboundLabel: Label;
+  /** How far each link bows off the straight line: the deep link, then to the archive and to settings. */
+  readonly leans: readonly [number, number, number];
 }
 
 // The screens of docs/navigation.md's example tree, with the ids its comments give them.
@@ -42,25 +53,36 @@ const SCREENS = {
 const wide: Chart = {
   height: 560,
   inbound: [-10, 470],
-  inboundLabel: [40, 446],
+  inboundLabel: { x: 30, y: 504 },
+  leans: [60, -50, 40],
   seed: 21,
+  step: 18,
   waypoints: [
-    { ...SCREENS.notes, x: 420, y: 300 },
-    { ...SCREENS.archive, x: 760, y: 130 },
-    { ...SCREENS.settings, x: 900, y: 420 },
+    {
+      ...SCREENS.notes,
+      label: { anchor: "end", x: -24, y: -26 },
+      x: 420,
+      y: 300,
+    },
+    { ...SCREENS.archive, label: { x: 22, y: -4 }, x: 760, y: 130 },
+    { ...SCREENS.settings, label: { x: 22, y: -4 }, x: 900, y: 420 },
   ],
   width: 1200,
 };
 
+// On a phone: the link comes in at the top left, the notes screen sits left, the archive right and settings low
+// on the left. Every label starts on one column (x = 158), clear of the lines.
 const tall: Chart = {
-  height: 760,
+  height: 820,
   inbound: [-10, 120],
-  inboundLabel: [24, 92],
+  inboundLabel: { x: 40, y: 98 },
+  leans: [40, -40, -40],
   seed: 29,
+  step: 28,
   waypoints: [
-    { ...SCREENS.notes, x: 200, y: 300 },
-    { ...SCREENS.archive, x: 330, y: 520 },
-    { ...SCREENS.settings, x: 140, y: 660 },
+    { ...SCREENS.notes, label: { x: 38, y: -36 }, x: 120, y: 300 },
+    { ...SCREENS.archive, label: { x: -312, y: 52 }, x: 470, y: 520 },
+    { ...SCREENS.settings, label: { x: 28, y: -6 }, x: 130, y: 700 },
   ],
   width: 600,
 };
@@ -100,10 +122,19 @@ const ChartMap = ({
   if (notes === undefined || archive === undefined || settings === undefined) {
     return null;
   }
+  const [deep, toArchive, toSettings] = chart.leans;
   const flights = [
-    { d: curve(chart.inbound, at(notes), 60), key: "notes", kind: "deep" },
-    { d: curve(at(notes), at(archive), -50), key: "archive", kind: "link" },
-    { d: curve(at(notes), at(settings), 40), key: "settings", kind: "link" },
+    { d: curve(chart.inbound, at(notes), deep), key: "notes", kind: "deep" },
+    {
+      d: curve(at(notes), at(archive), toArchive),
+      key: "archive",
+      kind: "link",
+    },
+    {
+      d: curve(at(notes), at(settings), toSettings),
+      key: "settings",
+      kind: "link",
+    },
   ];
   return (
     <svg
@@ -128,14 +159,7 @@ const ChartMap = ({
           key={flight.key}
         />
       ))}
-      <text
-        className="chart-link-label"
-        x={chart.inboundLabel[0]}
-        y={chart.inboundLabel[1]}
-      >
-        {DEEP_LINK}
-      </text>
-      {/* The craft itself, flying the deep link in and on to the archive. */}
+      {/* The craft itself, flying the deep link in to the notes screen. */}
       <g className="chart-craft">
         <path d="M0-9C2-9 3-5 3-2V7L0 12-3 7V-2C-3-5-2-9 0-9ZM3-1 13-6 14-3 3 2ZM-3-1-13-6-14-3-3 2ZM3 4 12 6 11 9 3 7ZM-3 4-12 6-11 9-3 7Z" />
         <animateMotion
@@ -160,10 +184,36 @@ const ChartMap = ({
             className="chart-waypoint-mark"
             d="M0-14 4-4 14 0 4 4 0 14-4 4-14 0-4-4Z"
           />
-          <text className="chart-waypoint-id" x="22" y="-4">
+        </g>
+      ))}
+      {/* Words last, on a halo of the ground, so no line or craft runs through them. */}
+      <text
+        className="chart-link-label"
+        textAnchor={chart.inboundLabel.anchor}
+        x={chart.inboundLabel.x}
+        y={chart.inboundLabel.y}
+      >
+        {DEEP_LINK}
+      </text>
+      {chart.waypoints.map((waypoint) => (
+        <g
+          data-wp={waypoint.key}
+          key={waypoint.key}
+          textAnchor={waypoint.label.anchor}
+          transform={`translate(${waypoint.x} ${waypoint.y})`}
+        >
+          <text
+            className="chart-waypoint-id"
+            x={waypoint.label.x}
+            y={waypoint.label.y}
+          >
             {waypoint.id}
           </text>
-          <text className="chart-waypoint-path" x="22" y="14">
+          <text
+            className="chart-waypoint-path"
+            x={waypoint.label.x}
+            y={waypoint.label.y + chart.step}
+          >
             {waypoint.path}
           </text>
         </g>
@@ -199,41 +249,57 @@ const ownersOf = (tree: readonly string[]) => {
   return owners;
 };
 
+/** How wide the tree may run, in characters: longer comments wrap under themselves, so it fits a desktop card. */
+const TREE_COLUMNS = 62;
+
+/** One printed line of the tree: a path, its comment, and the screen it belongs to. */
+interface TreeRow {
+  readonly code: string;
+  readonly comment: string | undefined;
+  readonly owner: string | undefined;
+}
+
 /** docs/navigation.md's folder tree, each line tagged with the screen it belongs to. */
 export const ScreenTree = ({ tree }: { readonly tree: readonly string[] }) => {
-  // The docs pad comments to a wide column; pull them in to two spaces past the longest path.
-  const split = tree.map((line) => {
-    const hash = line.indexOf("# ");
-    return hash === -1
-      ? { code: line, comment: undefined }
-      : { code: line.slice(0, hash).trimEnd(), comment: line.slice(hash) };
-  });
   const owners = ownersOf(tree);
+  const split = tree.map((line, index): TreeRow => {
+    const hash = line.indexOf("# ");
+    return {
+      code: hash === -1 ? line : line.slice(0, hash).trimEnd(),
+      comment: hash === -1 ? undefined : line.slice(hash + 2),
+      owner: owners[index],
+    };
+  });
+  // The docs pad comments to a wide column; pull them in to two spaces past the longest path.
   const column =
     Math.max(
-      ...split
-        .filter((line) => line.comment !== undefined)
-        .map((line) => line.code.length)
+      ...split.flatMap((line) =>
+        line.comment === undefined ? [] : [line.code.length]
+      )
     ) + 2;
-  const rows: ReactNode[] = tree.map((line, index) => {
-    const { code, comment } = split[index] ?? {
-      code: line,
-      comment: undefined,
-    };
-    return (
-      <span className="chart-tree-line" data-wp={owners[index]} key={index}>
-        {comment === undefined ? code : code.padEnd(column)}
-        {comment === undefined ? null : (
-          <span className="chart-tree-comment">{comment}</span>
-        )}
-        {"\n"}
-      </span>
-    );
-  });
+  const rows = split.flatMap(({ code, comment, owner }): TreeRow[] =>
+    comment === undefined
+      ? [{ code, comment, owner }]
+      : wrapWords(comment, TREE_COLUMNS - column - 2).map((part, index) => ({
+          code: (index === 0 ? code : "").padEnd(column),
+          comment: `# ${part}`,
+          owner,
+        }))
+  );
   return (
-    <pre aria-label="The screen folders" className="chart-tree">
-      {rows}
-    </pre>
+    <figure aria-label="The screen folders" className="chart-tree">
+      <pre>
+        {rows.map((row, index) => (
+          <span className="chart-tree-line" data-wp={row.owner} key={index}>
+            {row.code}
+            {row.comment === undefined ? null : (
+              <span className="chart-tree-comment">{row.comment}</span>
+            )}
+            {"\n"}
+          </span>
+        ))}
+      </pre>
+    </figure>
   );
 };
 

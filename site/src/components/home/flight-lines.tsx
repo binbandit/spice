@@ -1,23 +1,36 @@
 // Typed RPC edges as flight lines over a generated topographic map: the UI at base, routes out to a worker, a
 // main process and a Rust core, each labelled with the transport that flies it. Requests go out and replies
 // come back along the same line (SVG animateMotion: no script; `Live` pauses it off screen).
+//
+// Two sheets, because a phone is not a narrow desktop: the wide one spreads the stations across the map, the
+// tall one stacks them down a spine with the routes bowing out to the left and every label on the right. Text
+// is drawn after every line and packet, on a halo of the map's own color, and placed clear of the routes.
 import { contours } from "@/lib/terrain";
 
-interface Station {
-  readonly id: string;
-  readonly name: string;
-  readonly detail: string;
+type Point = readonly [number, number];
+
+interface Label {
   readonly x: number;
   readonly y: number;
+  readonly anchor?: "start" | "middle" | "end";
+}
+
+interface Station {
+  readonly id: "ui" | "worker" | "main" | "core";
+  readonly name: string;
+  readonly detail: string;
+  readonly at: Point;
+  /** Where the name starts, relative to the station; the detail sits a line below. */
+  readonly label: Label;
 }
 
 interface Route {
-  readonly to: string;
+  readonly to: Station["id"];
   readonly transport: string;
   readonly crosses: string;
-  /** Control points for the curve from the UI, as offsets that bend the line. */
-  readonly bend: readonly [number, number];
-  readonly label: readonly [number, number];
+  /** The curve's two control points, from the UI to the station. */
+  readonly via: readonly [Point, Point];
+  readonly label: Label;
   readonly period: number;
 }
 
@@ -25,101 +38,173 @@ interface Sheet {
   readonly width: number;
   readonly height: number;
   readonly seed: number;
+  /** Baseline to baseline within a label, in sheet units. */
+  readonly step: number;
   readonly stations: readonly Station[];
   readonly routes: readonly Route[];
-  readonly loop: readonly [number, number];
+  /** transport-memory: a loop out of the UI and back. */
+  readonly loop: {
+    readonly via: readonly [Point, Point];
+    readonly label: Label;
+  };
+  readonly scale: boolean;
 }
 
 // Stations and routes from docs/rpc.md: the transports and what they carry.
 const ROUTES = {
-  core: { crosses: "JSON", transport: "transport-tauri + orni-edge" },
-  main: { crosses: "structured clones", transport: "transport-message-port" },
-  worker: { crosses: "structured clones", transport: "transport-message-port" },
+  core: {
+    crosses: "JSON",
+    period: 3.8,
+    to: "core",
+    transport: "transport-tauri + orni-edge",
+  },
+  main: {
+    crosses: "structured clones",
+    period: 2.6,
+    to: "main",
+    transport: "transport-message-port",
+  },
+  worker: {
+    crosses: "structured clones",
+    period: 3.2,
+    to: "worker",
+    transport: "transport-message-port",
+  },
+} as const;
+
+const STATIONS = {
+  core: { detail: "Tauri 2", id: "core", name: "Rust core" },
+  main: {
+    detail: "Electron, worker_threads",
+    id: "main",
+    name: "Main process",
+  },
+  ui: { detail: "Webview or renderer", id: "ui", name: "UI" },
+  worker: { detail: "Web worker", id: "worker", name: "Worker" },
 } as const;
 
 const wide: Sheet = {
   height: 600,
-  loop: [214, 300],
+  loop: {
+    label: { anchor: "middle", x: 214, y: 228 },
+    via: [
+      [174, 230],
+      [124, 330],
+    ],
+  },
   routes: [
     {
       ...ROUTES.worker,
-      bend: [120, -150],
-      label: [560, 168],
-      period: 3.2,
-      to: "worker",
+      label: { anchor: "middle", x: 610, y: 104 },
+      via: [
+        [470, 170],
+        [760, 120],
+      ],
     },
     {
       ...ROUTES.main,
-      bend: [160, 0],
-      label: [610, 300],
-      period: 2.6,
-      to: "main",
+      label: { anchor: "middle", x: 626, y: 343 },
+      via: [
+        [480, 300],
+        [780, 318],
+      ],
     },
     {
       ...ROUTES.core,
-      bend: [140, 170],
-      label: [580, 470],
-      period: 3.8,
-      to: "core",
+      label: { anchor: "middle", x: 712, y: 534 },
+      via: [
+        [420, 470],
+        [700, 500],
+      ],
     },
   ],
+  scale: true,
   seed: 5,
   stations: [
-    { detail: "Webview or renderer", id: "ui", name: "UI", x: 300, y: 300 },
-    { detail: "Web worker", id: "worker", name: "Worker", x: 900, y: 130 },
-    {
-      detail: "Electron, worker_threads",
-      id: "main",
-      name: "Main process",
-      x: 930,
-      y: 318,
-    },
-    { detail: "Tauri 2", id: "core", name: "Rust core", x: 880, y: 500 },
+    { ...STATIONS.ui, at: [300, 300], label: { anchor: "end", x: -30, y: 50 } },
+    { ...STATIONS.worker, at: [900, 130], label: { x: 23, y: -3 } },
+    { ...STATIONS.main, at: [930, 318], label: { x: 23, y: -3 } },
+    { ...STATIONS.core, at: [880, 500], label: { x: 23, y: -3 } },
   ],
+  step: 18,
   width: 1200,
 };
 
-const tall: Sheet = {
-  height: 820,
-  loop: [150, 112],
-  routes: [
-    {
-      ...ROUTES.worker,
-      bend: [-170, 120],
-      label: [40, 330],
-      period: 3.2,
-      to: "worker",
-    },
-    {
-      ...ROUTES.main,
-      bend: [150, 160],
-      label: [300, 420],
-      period: 2.6,
-      to: "main",
-    },
-    {
-      ...ROUTES.core,
-      bend: [-40, 260],
-      label: [250, 680],
-      period: 3.8,
-      to: "core",
-    },
+// The spine runs down x = 110; each station's block on the right reads name, detail, then the route that
+// reaches it.
+const SPINE = 110;
+const tallStation = (
+  station: (typeof STATIONS)[keyof typeof STATIONS],
+  y: number
+): Station => ({
+  ...station,
+  at: [SPINE, y],
+  label: { x: 35, y: -4 },
+});
+const tallRoute = (
+  route: (typeof ROUTES)[keyof typeof ROUTES],
+  y: number,
+  bow: number
+): Route => ({
+  ...route,
+  label: { x: SPINE + 35, y: y + 57 },
+  via: [
+    [bow, 150 + (y - 150) * 0.35],
+    [bow, 150 + (y - 150) * 0.8],
   ],
+});
+
+const tall: Sheet = {
+  height: 950,
+  loop: {
+    label: { x: 152, y: 72 },
+    via: [
+      [50, 50],
+      [170, 50],
+    ],
+  },
+  routes: [
+    tallRoute(ROUTES.worker, 390, 96),
+    tallRoute(ROUTES.main, 610, 30),
+    tallRoute(ROUTES.core, 830, -15),
+  ],
+  scale: false,
   seed: 9,
   stations: [
-    { detail: "Webview or renderer", id: "ui", name: "UI", x: 300, y: 140 },
-    { detail: "Web worker", id: "worker", name: "Worker", x: 70, y: 470 },
-    {
-      detail: "Electron, worker_threads",
-      id: "main",
-      name: "Main process",
-      x: 300,
-      y: 580,
-    },
-    { detail: "Tauri 2", id: "core", name: "Rust core", x: 200, y: 750 },
+    { ...STATIONS.ui, at: [SPINE, 150], label: { x: 35, y: -4 } },
+    tallStation(STATIONS.worker, 390),
+    tallStation(STATIONS.main, 610),
+    tallStation(STATIONS.core, 830),
   ],
+  step: 27,
   width: 600,
 };
+
+const curve = (from: Point, [c1, c2]: readonly [Point, Point], to: Point) =>
+  `M${from[0]} ${from[1]}C${c1[0]} ${c1[1]} ${c2[0]} ${c2[1]} ${to[0]} ${to[1]}`;
+
+/** A two-line label: the first line in the route's color, the second quieter. */
+const RouteLabel = ({
+  label,
+  lines,
+  step,
+}: {
+  readonly label: Label;
+  readonly lines: readonly [string, string];
+  readonly step: number;
+}) => (
+  <text
+    className="topo-route-label"
+    textAnchor={label.anchor}
+    x={label.x}
+    y={label.y}
+  >
+    <tspan>{lines[0]}</tspan>
+    <tspan dy={step} x={label.x}>
+      {lines[1]}
+    </tspan>
+  </text>
+);
 
 const TopoMap = ({
   sheet,
@@ -142,14 +227,17 @@ const TopoMap = ({
   }
   const routes = sheet.routes.flatMap((route) => {
     const to = sheet.stations.find((station) => station.id === route.to);
-    if (to === undefined) {
-      return [];
-    }
-    const [bx, by] = route.bend;
-    const d = `M${ui.x} ${ui.y}C${ui.x + bx} ${ui.y + by} ${to.x - bx * 0.6} ${to.y - by * 0.2} ${to.x} ${to.y}`;
-    return [{ ...route, d, id: `${className}-${route.to}` }];
+    return to === undefined
+      ? []
+      : [
+          {
+            ...route,
+            d: curve(ui.at, route.via, to.at),
+            id: `${className}-${route.to}`,
+          },
+        ];
   });
-  const [lx, ly] = sheet.loop;
+  const loopId = `${className}-loop`;
   return (
     <svg
       aria-hidden="true"
@@ -187,30 +275,18 @@ const TopoMap = ({
           )
         )}
       </g>
+
+      {/* Lines, then what flies along them, then every word on top. */}
       <path
         className="topo-route topo-loop"
-        d={`M${ui.x} ${ui.y}C${lx - 40} ${ly - 70} ${lx - 90} ${ly + 30} ${ui.x} ${ui.y}`}
-        id={`${className}-loop`}
+        d={curve(ui.at, sheet.loop.via, ui.at)}
+        id={loopId}
       />
-      <text className="topo-route-label" x={lx - 74} y={ly - 46}>
-        <tspan>transport-memory</tspan>
-        <tspan dy="17" x={lx - 74}>
-          tests, one realm
-        </tspan>
-      </text>
+      {routes.map((route) => (
+        <path className="topo-route" d={route.d} id={route.id} key={route.id} />
+      ))}
       {routes.map((route) => (
         <g key={route.id}>
-          <path className="topo-route" d={route.d} id={route.id} />
-          <text
-            className="topo-route-label"
-            x={route.label[0]}
-            y={route.label[1]}
-          >
-            <tspan>{route.transport}</tspan>
-            <tspan dy="17" x={route.label[0]}>
-              {route.crosses}
-            </tspan>
-          </text>
           {/* A request flies out; its reply comes back after it, on the same line, in order. */}
           <path className="topo-packet topo-request" d="M-7 0 0-5 7 0 0 5Z">
             <animateMotion
@@ -236,14 +312,15 @@ const TopoMap = ({
       ))}
       <circle className="topo-packet topo-request" r="4">
         <animateMotion dur="2.2s" repeatCount="indefinite">
-          <mpath href={`#${className}-loop`} />
+          <mpath href={`#${loopId}`} />
         </animateMotion>
       </circle>
+
       {sheet.stations.map((station) => (
         <g
           className="topo-station"
           key={station.id}
-          transform={`translate(${station.x} ${station.y})`}
+          transform={`translate(${station.at[0]} ${station.at[1]})`}
         >
           <circle
             className="topo-station-ring"
@@ -255,29 +332,46 @@ const TopoMap = ({
           />
           <text
             className="topo-station-name"
-            x={station.id === "ui" ? 30 : 23}
-            y="-3"
+            textAnchor={station.label.anchor}
+            x={station.label.x}
+            y={station.label.y}
           >
             {station.name}
           </text>
           <text
             className="topo-station-detail"
-            x={station.id === "ui" ? 30 : 23}
-            y="15"
+            textAnchor={station.label.anchor}
+            x={station.label.x}
+            y={station.label.y + sheet.step}
           >
             {station.detail}
           </text>
         </g>
       ))}
-      <g
-        className="topo-scale"
-        transform={`translate(${sheet.width - 230} ${sheet.height - 40})`}
-      >
-        <path d="M0 0h160M0-6v12M80-4v8M160-6v12" />
-        <text x="0" y="-12">
-          One task, one message
-        </text>
-      </g>
+      <RouteLabel
+        label={sheet.loop.label}
+        lines={["transport-memory", "tests, one realm"]}
+        step={sheet.step}
+      />
+      {routes.map((route) => (
+        <RouteLabel
+          key={route.id}
+          label={route.label}
+          lines={[route.transport, route.crosses]}
+          step={sheet.step}
+        />
+      ))}
+      {sheet.scale ? (
+        <g
+          className="topo-scale"
+          transform={`translate(${sheet.width - 230} ${sheet.height - 40})`}
+        >
+          <path d="M0 0h160M0-6v12M80-4v8M160-6v12" />
+          <text x="0" y="-12">
+            One task, one message
+          </text>
+        </g>
+      ) : null}
     </svg>
   );
 };

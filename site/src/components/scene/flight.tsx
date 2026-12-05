@@ -56,6 +56,50 @@ export const FlightControl = () => {
         : band.offsetTop + band.offsetHeight * 0.2;
     const sand = canvas === null ? null : startSand(canvas, night(), ground);
 
+    // Keep the star field clear behind the headline and the pitch: measure where their text actually runs
+    // (a range hugs the lines; the blocks are full width) and hand the boxes to the mask in scene.css.
+    const title = find<HTMLElement>(".hero-title");
+    const lower = [".hero-pitch", ".hero-actions > *"].flatMap((selector) => [
+      ...hero.querySelectorAll<HTMLElement>(selector),
+    ]);
+    const extent = (element: HTMLElement) => {
+      if (element.children.length > 0) {
+        return element.getBoundingClientRect();
+      }
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getBoundingClientRect();
+    };
+    const clear = () => {
+      const origin = hero.getBoundingClientRect();
+      const mark = (name: string, boxes: readonly DOMRect[]) => {
+        const left = Math.min(...boxes.map((box) => box.left));
+        const top = Math.min(...boxes.map((box) => box.top));
+        const right = Math.max(...boxes.map((box) => box.right));
+        const bottom = Math.max(...boxes.map((box) => box.bottom));
+        const margin = 18;
+        hero.style.setProperty(
+          `--${name}-x`,
+          `${left - origin.left - margin}px`
+        );
+        hero.style.setProperty(`--${name}-y`, `${top - origin.top - margin}px`);
+        hero.style.setProperty(`--${name}-w`, `${right - left + margin * 2}px`);
+        hero.style.setProperty(`--${name}-h`, `${bottom - top + margin * 2}px`);
+      };
+      if (title !== null) {
+        mark("title", [extent(title)]);
+      }
+      if (lower.length > 0) {
+        mark("pitch", lower.map(extent));
+      }
+    };
+    const copy = new ResizeObserver(clear);
+    if (title?.parentElement) {
+      copy.observe(title.parentElement);
+    }
+    // Web fonts can rewrap the headline without resizing its block.
+    void document.fonts.ready.then(clear);
+
     const pointer = { x: 0, y: 0 };
     const smooth = { lift: 0, x: 0, y: 0 };
     let time = 0;
@@ -71,17 +115,22 @@ export const FlightControl = () => {
       pointer.y = (event.clientY / window.innerHeight) * 2 - 1;
     };
 
-    const tick = (now: number) => {
+    // One frame of the flight. `loop` keeps drawing while the hero runs; when it is still (reduced motion,
+    // off screen, hidden tab) a single frame puts the craft, layers and HUD in place.
+    const draw = (now: number) => {
       const dt = Math.min(0.05, last === 0 ? 0.016 : (now - last) / 1000);
       last = now;
       time += dt;
       const height = hero.offsetHeight;
       const width = hero.offsetWidth;
-      const scrolled = Math.min(window.scrollY, height);
+      // With reduced motion this is the resting frame: no climb, no parallax, no lean, nothing eased.
+      const resting = still.matches;
+      const scrolled = resting ? 0 : Math.min(window.scrollY, height);
       const lift = scrolled / height;
-      smooth.x = approach(smooth.x, pointer.x, 2.4, dt);
-      smooth.y = approach(smooth.y, pointer.y, 2.4, dt);
-      smooth.lift = approach(smooth.lift, lift, 6, dt);
+      const ease = resting ? Number.POSITIVE_INFINITY : 1;
+      smooth.x = approach(smooth.x, resting ? 0 : pointer.x, 2.4 * ease, dt);
+      smooth.y = approach(smooth.y, resting ? 0 : pointer.y, 2.4 * ease, dt);
+      smooth.lift = approach(smooth.lift, lift, 6 * ease, dt);
 
       // Hover and drift: two slow sines that never quite repeat, plus a pull toward the pointer.
       const driftX =
@@ -94,9 +143,9 @@ export const FlightControl = () => {
       const roll =
         -smooth.x * 24 +
         Math.sin(time * 1.3) * 2.5 -
-        (pointer.x - smooth.x) * 30;
+        (resting ? 0 : pointer.x - smooth.x) * 30;
       const yaw = smooth.x * 9 + Math.sin(time * 0.43 + 0.6) * 2;
-      const pitch = 58 - smooth.lift * 22 + smooth.y * 5;
+      const pitch = 42 - smooth.lift * 16 + smooth.y * 5;
       if (craft !== null) {
         craft.style.transform = `translate3d(${driftX.toFixed(1)}px, ${(driftY - climb).toFixed(1)}px, 0) scale(${(1 - smooth.lift * 0.55).toFixed(3)})`;
       }
@@ -130,8 +179,11 @@ export const FlightControl = () => {
       write("altitude", pad(40 + smooth.lift * 1960, 4));
       write("wind", `${night() ? "190" : "010"}° ${pad(wind, 2)}`);
       write("sortie", pad(sortie, 2));
+    };
 
-      frameId = visible ? requestAnimationFrame(tick) : 0;
+    const loop = (now: number) => {
+      draw(now);
+      frameId = requestAnimationFrame(loop);
     };
 
     const run = () => {
@@ -139,10 +191,13 @@ export const FlightControl = () => {
       hero.toggleAttribute("data-paused", !shouldRun);
       if (shouldRun && frameId === 0) {
         last = 0;
-        frameId = requestAnimationFrame(tick);
+        frameId = requestAnimationFrame(loop);
       } else if (!shouldRun && frameId !== 0) {
         cancelAnimationFrame(frameId);
         frameId = 0;
+      }
+      if (!shouldRun && still.matches) {
+        draw(performance.now());
       }
     };
 
@@ -151,20 +206,26 @@ export const FlightControl = () => {
       run();
     });
     observer.observe(hero);
-    const themeWatch = new MutationObserver(() => sand?.theme(night()));
+    const themeWatch = new MutationObserver(() => {
+      sand?.theme(night());
+      // Heading and wind turn with the theme; redraw them if nothing else will.
+      if (frameId === 0) {
+        draw(performance.now());
+      }
+    });
     themeWatch.observe(document.documentElement, {
       attributeFilter: ["class"],
     });
     window.addEventListener("pointermove", onPointer, { passive: true });
     document.addEventListener("visibilitychange", run);
     still.addEventListener("change", run);
-    // One frame of drawing even when still, so the HUD and layers start in place.
     hero.dataset.ready = "";
     run();
 
     return () => {
       cancelAnimationFrame(frameId);
       observer.disconnect();
+      copy.disconnect();
       themeWatch.disconnect();
       sand?.stop();
       window.removeEventListener("pointermove", onPointer);

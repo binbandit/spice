@@ -8,9 +8,14 @@ import { basePath, tagline } from "@/lib/shared";
 import "./global.css";
 
 // Three voices: Anybody at its widest for the monumental display, Instrument Sans for reading, and Martian
-// Mono for the instruments and the code.
+// Mono for the instruments and the code. Anybody and Martian Mono bring their own fallbacks (global.css):
+// next/font sizes one Arial for each at its normal width, far off the widths the site sets, so headlines and
+// paragraphs with code would rewrap when the fonts arrived. Anybody also blocks instead of swapping, so its
+// stretched stand-in never shows.
 const anybody = Anybody({
+  adjustFontFallback: false,
   axes: ["wdth"],
+  display: "block",
   subsets: ["latin"],
   variable: "--font-anybody",
 });
@@ -19,6 +24,7 @@ const instrument = Instrument_Sans({
   variable: "--font-instrument",
 });
 const martian = Martian_Mono({
+  adjustFontFallback: false,
   axes: ["wdth"],
   subsets: ["latin"],
   variable: "--font-martian",

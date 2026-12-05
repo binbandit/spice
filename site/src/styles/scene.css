@@ -14,6 +14,10 @@
   --hud-ink: rgb(64 28 10 / 0.62);
   --hud-strong: #3a1608;
   --hud-line: rgb(64 28 10 / 0.38);
+  /* The bottom readouts sit on the dunes, not the sky. */
+  --hud-ground-ink: rgb(255 238 214 / 0.72);
+  --hud-ground-strong: #fff3df;
+  --hud-ground-line: rgb(255 238 214 / 0.45);
 
   --d1-lit: #f2b47f;
   --d1-shade: #e59d6c;
@@ -28,6 +32,9 @@
   --d6-lit: #b45a22;
   --d6-shade: #6f2c12;
   --rim: #ffe3b4;
+  --rim-strength: 1;
+  /* A dark plate under the readouts that sit on the dunes. */
+  --hud-plate: rgb(46 18 6 / 0.5);
 
   --craft-pod: #b7552a;
   --craft-pod-lit: #e08a52;
@@ -52,20 +59,27 @@
   --hud-ink: rgb(214 214 246 / 0.6);
   --hud-strong: #f6dcae;
   --hud-line: rgb(214 214 246 / 0.32);
+  --hud-ground-ink: rgb(226 224 246 / 0.72);
+  --hud-ground-strong: var(--hud-strong);
+  --hud-ground-line: var(--hud-line);
+  --hud-plate: rgb(8 9 28 / 0.55);
 
-  --d1-lit: #4a4c80;
-  --d1-shade: #3e3f73;
-  --d2-lit: #4c4c7c;
-  --d2-shade: #37386a;
-  --d3-lit: #4f4c78;
-  --d3-shade: #2f305f;
-  --d4-lit: #514d74;
-  --d4-shade: #282954;
-  --d5-lit: #534d6e;
-  --d5-shade: #212247;
-  --d6-lit: #534c68;
-  --d6-shade: #1a1b3c;
-  --rim: #c9c8f0;
+  /* Moonlit sand: the faces toward the moon a warm, washed-out grey; the slip faces cool blue-violet. Far
+     ridges sit in the haze of the horizon, near ones darker. */
+  --d1-lit: #7b7586;
+  --d1-shade: #5d5974;
+  --d2-lit: #7e7680;
+  --d2-shade: #56516d;
+  --d3-lit: #7f7577;
+  --d3-shade: #4d4864;
+  --d4-lit: #7a6f6d;
+  --d4-shade: #45405b;
+  --d5-lit: #706561;
+  --d5-shade: #3e3954;
+  --d6-lit: #685c56;
+  --d6-shade: #37324c;
+  --rim: #efe4d2;
+  --rim-strength: 0.3;
 
   --craft-pod: #4a3f62;
   --craft-pod-lit: #a39cc4;
@@ -104,17 +118,37 @@
   position: absolute;
 }
 
-.hero-stars {
+.hero-night {
   display: none;
+  inset: 0;
+  /* The whole sky, minus the boxes flight.tsx measures around the headline and the pitch. Until it has,
+     a band across the copy stays clear. */
+  mask-composite: subtract, add;
+  mask-image:
+    linear-gradient(#000 0 0), linear-gradient(#000 0 0),
+    linear-gradient(#000 0 0);
+  mask-position:
+    0 0,
+    var(--title-x, 0) var(--title-y, 14%),
+    var(--pitch-x, 0) var(--pitch-y, 0);
+  mask-repeat: no-repeat;
+  mask-size:
+    100% 100%,
+    var(--title-w, 100%) var(--title-h, 50%),
+    var(--pitch-w, 0) var(--pitch-h, 0);
+  position: absolute;
+}
+
+.dark .hero-night {
+  display: block;
+}
+
+.hero-stars {
   fill: #f4f1ff;
   height: 100%;
   inset: 0;
   position: absolute;
   width: 100%;
-}
-
-.dark .hero-stars {
-  display: block;
 }
 
 .hero-star-twinkle {
@@ -150,7 +184,7 @@
 .hero-moon {
   display: none;
   fill: #aaa3c2;
-  fill-opacity: 0.16;
+  fill-opacity: 0.1;
 }
 
 .dark .hero-sun-disc {
@@ -173,6 +207,22 @@
   right: 0;
 }
 
+/* Grain over the dunes, so they read as sand at a glance. It fades in below the far ridge's crests, so the
+   sky and the sun behind them stay clean. */
+.hero-band::after {
+  background-image: var(--grain);
+  content: "";
+  inset: 0;
+  mask-image: linear-gradient(to bottom, transparent 22%, #000 34%);
+  opacity: 0.4;
+  pointer-events: none;
+  position: absolute;
+}
+
+.dark .hero-band::after {
+  opacity: 0.55;
+}
+
 .hero-dune {
   bottom: 0;
   height: 100%;
@@ -191,7 +241,7 @@
 
 .dune-rim {
   fill: none;
-  opacity: var(--rim-opacity);
+  opacity: calc(var(--rim-opacity) * var(--rim-strength));
   stroke: var(--rim);
   stroke-width: 1.2;
   vector-effect: non-scaling-stroke;
@@ -257,8 +307,10 @@
   z-index: 2;
 }
 
+/* Cast low across the sand: squashed the way flight.tsx holds it at rest. */
 .hero-craft-shadow {
   top: calc(100% - var(--band) * 0.16);
+  transform: scale(1, 0.42);
 }
 
 /* The craft: a 3D frame of five planes. */
@@ -477,7 +529,7 @@
 }
 
 .hud-readout {
-  font-family: var(--font-mono);
+  font-family: var(--font-hud);
   font-size: 10.5px;
   font-variation-settings: "wdth" 112.5;
   letter-spacing: 0.14em;
@@ -512,6 +564,24 @@
 }
 
 /* The bottom row sits above the ridge the next stage raises over the hero. */
+.hud-bl,
+.hud-br,
+.hud-corner-bl,
+.hud-corner-br {
+  --hud-ink: var(--hud-ground-ink);
+  --hud-line: var(--hud-ground-line);
+  --hud-strong: var(--hud-ground-strong);
+}
+
+.hud-bl,
+.hud-br {
+  background: var(--hud-plate);
+  color: var(--hud-ink);
+  border: 1px solid var(--hud-line);
+  border-radius: 2px;
+  padding: 0.3rem 0.55rem;
+}
+
 .hud-corner-bl {
   border-bottom-width: 1px;
   border-left-width: 1px;
@@ -536,14 +606,15 @@
   top: 5rem;
 }
 
+/* Plated: the padding sits outside the text's line with the labels above. */
 .hud-bl {
   bottom: calc(clamp(44px, 6vw, 90px) + 1.35rem);
-  left: 2.5rem;
+  left: calc(2.5rem - 0.55rem - 1px);
 }
 
 .hud-br {
   bottom: calc(clamp(44px, 6vw, 90px) + 1.35rem);
-  right: 2.5rem;
+  right: calc(2.5rem - 0.55rem - 1px);
 }
 
 .hud-side {
@@ -679,7 +750,7 @@
 
 .hero-link {
   color: var(--hud-strong);
-  font-family: var(--font-mono);
+  font-family: var(--font-hud);
   font-size: 11px;
   font-variation-settings: "wdth" 112.5;
   font-weight: 600;
@@ -721,19 +792,26 @@
     display: none;
   }
 
+  /* Right of the actions row, so the links never sit on the disc. */
   .hero-orb {
-    left: 74%;
-    width: 340px;
+    left: 86%;
+    width: 290px;
   }
 
-  .hud-tl,
-  .hud-bl {
+  .hud-tl {
     left: 1.25rem;
   }
 
-  .hud-tr,
-  .hud-br {
+  .hud-tr {
     right: 1.25rem;
+  }
+
+  .hud-bl {
+    left: calc(1.25rem - 0.55rem - 1px);
+  }
+
+  .hud-br {
+    right: calc(1.25rem - 0.55rem - 1px);
   }
 
   .hud-tl,
@@ -751,6 +829,7 @@
   }
 
   .hero-title {
+    font-family: var(--font-anybody), "Anybody at 122", sans-serif;
     font-size: 1.95rem;
     font-variation-settings: "wdth" 122;
   }
