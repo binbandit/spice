@@ -1,1 +1,209 @@
 /* The docs pages: the desert brought in without getting in the way of reading. */
+
+/* Chrome: sand grain under the sidebar and the mobile header, washed back so it reads as texture, not noise. */
+:is(#nd-sidebar, #nd-sidebar-mobile, #nd-subnav) {
+  background-image:
+    linear-gradient(
+      color-mix(in oklab, var(--color-fd-card) 58%, transparent),
+      color-mix(in oklab, var(--color-fd-card) 58%, transparent)
+    ),
+    var(--grain);
+}
+
+/* Sidebar section headings and the TOC title as instrument labels. */
+:is(#nd-sidebar, #nd-sidebar-mobile) p,
+#toc-title {
+  color: var(--color-fd-primary);
+  font-family: var(--font-hud);
+  font-size: 10.5px;
+  font-variation-settings: "wdth" 112.5;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* The craft mark: hovering whatever holds it beats the wings, fore and hind pairs alternating. Seen from above,
+   a wing beating up foreshortens toward the pod. */
+.orni-mark-wing {
+  transform-box: view-box;
+  transform-origin: 64px 64px;
+}
+
+:is(a, button):hover .orni-mark-fore {
+  animation: mark-beat 0.2s ease-in-out 3;
+}
+
+:is(a, button):hover .orni-mark-hind {
+  animation: mark-beat 0.2s ease-in-out -0.1s 3;
+}
+
+@keyframes mark-beat {
+  50% {
+    transform: scaleX(0.5);
+  }
+}
+
+/* A dune ridge at the foot of the sidebar, behind the theme switch. */
+:is(#nd-sidebar, #nd-sidebar-mobile) {
+  isolation: isolate;
+}
+
+.sidebar-dune {
+  bottom: 0;
+  height: 104px;
+  inset-inline: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 100%;
+  z-index: -1;
+}
+
+/* The GitHub and theme bar beside the dune sits on the sand as a solid plate, so no crest runs through it. In the
+   phone drawer the bar is at the top and the footer holds only the dune, so its rule would cut the sand. */
+:has(> .sidebar-dune) {
+  border-top-width: 0;
+}
+
+:has(> .sidebar-dune) > :not(.sidebar-dune) {
+  background-color: var(--color-fd-card);
+}
+
+.sidebar-dune-far {
+  fill: #ead2ad;
+}
+
+.sidebar-dune-near {
+  fill: #e1bd8f;
+}
+
+.sidebar-dune-crest {
+  fill: none;
+  stroke: #f6e3c4;
+  stroke-width: 1.2;
+}
+
+.dark .sidebar-dune-far {
+  fill: #29283f;
+}
+
+.dark .sidebar-dune-near {
+  fill: #3a3550;
+}
+
+.dark .sidebar-dune-crest {
+  stroke: #6c6274;
+}
+
+/* Page title: a band of contour lines behind it, and the HUD line above. */
+.docs-head {
+  isolation: isolate;
+  padding-bottom: 0.75rem;
+  position: relative;
+}
+
+.docs-band {
+  fill: none;
+  height: calc(100% + 3.5rem + 1.5rem);
+  inset-inline: -2rem;
+  mask-image:
+    linear-gradient(to bottom, #000 35%, transparent),
+    linear-gradient(to right, transparent, #000 8%, #000 70%, transparent);
+  mask-composite: intersect;
+  pointer-events: none;
+  position: absolute;
+  stroke: var(--color-fd-primary);
+  stroke-opacity: 0.2;
+  stroke-width: 1;
+  top: -3.5rem;
+  width: calc(100% + 4rem);
+  z-index: -1;
+}
+
+.docs-band-index {
+  stroke-opacity: 0.38;
+  stroke-width: 1.4;
+}
+
+.docs-head-hud {
+  align-items: center;
+  color: var(--color-fd-primary);
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  margin-bottom: 0.85rem;
+}
+
+.docs-head-hud > :last-child {
+  color: var(--color-fd-muted-foreground);
+}
+
+.docs-title {
+  font-family: var(--font-anybody), "Anybody at 125", sans-serif;
+  font-size: clamp(2rem, 1.4rem + 1.6vw, 2.9rem);
+  font-variation-settings: "wdth" 125;
+  font-weight: 800;
+  letter-spacing: -0.012em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+/* Section headings: each h2 opens with a numbered instrument label on a hairline. */
+#nd-page .prose {
+  counter-reset: section;
+}
+
+#nd-page .prose h2 {
+  counter-increment: section;
+  flex-wrap: wrap;
+  font-family: var(--font-anybody), "Anybody at 104", sans-serif;
+  font-variation-settings: "wdth" 104;
+  font-weight: 700;
+}
+
+#nd-page .prose h2::before {
+  border-top: 1px solid var(--color-fd-border);
+  color: var(--color-fd-primary);
+  content: counter(section, decimal-leading-zero);
+  flex-basis: 100%;
+  font-family: var(--font-hud);
+  font-size: 10.5px;
+  font-variation-settings: "wdth" 112.5;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  line-height: 1;
+  margin-bottom: 0.7rem;
+  padding-top: 0.9rem;
+}
+
+#nd-page .prose h3 {
+  font-family: var(--font-anybody), "Anybody at 104", sans-serif;
+  font-variation-settings: "wdth" 100;
+  font-weight: 650;
+}
+
+/* Callouts and quotes, should the content grow any: a copper rail on a grained card. */
+#nd-page .prose [style*="--callout-color"],
+#nd-page .prose blockquote {
+  background-color: var(--color-fd-card);
+  background-image:
+    linear-gradient(
+      color-mix(in oklab, var(--color-fd-card) 55%, transparent),
+      color-mix(in oklab, var(--color-fd-card) 55%, transparent)
+    ),
+    var(--grain);
+  border-radius: 4px;
+}
+
+#nd-page .prose blockquote {
+  border: 1px solid var(--color-fd-border);
+  border-inline-start: 3px solid var(--color-fd-primary);
+  font-style: normal;
+  padding: 0.75rem 1rem;
+}
+
+@media (max-width: 767px) {
+  .docs-band {
+    inset-inline: -1rem;
+    top: -1.5rem;
+    width: calc(100% + 2rem);
+  }
+}

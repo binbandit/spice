@@ -1,5 +1,6 @@
 // One page tree over the repository's own Markdown: the README as the introduction, docs/** as the guide, and
 // every package README under Packages. Nothing is copied; the collections point at the files in place.
+import type * as PageTree from "fumadocs-core/page-tree";
 import { loader, update } from "fumadocs-core/source";
 import type { MetaData, VirtualFile } from "fumadocs-core/source";
 import { pageSchema } from "fumadocs-core/source/schema";
@@ -117,3 +118,41 @@ export const repoPathOf = (pagePath: string) => {
   }
   return pkg === undefined ? `docs/${pagePath}` : `packages/${pkg}/README.md`;
 };
+
+interface Place {
+  /** The sidebar heading the page sits under. */
+  readonly section: string;
+  /** Its place in the sidebar's reading order, from 1. */
+  readonly index: number;
+  readonly total: number;
+}
+
+const readingOrder = (): Map<string, Place> => {
+  const pages: { url: string; section: string }[] = [];
+  const walk = (nodes: readonly PageTree.Node[], heading: string) => {
+    let section = heading;
+    for (const node of nodes) {
+      if (node.type === "separator") {
+        section = typeof node.name === "string" ? node.name : section;
+      } else if (node.type === "page") {
+        pages.push({ section, url: node.url });
+      } else {
+        const name = typeof node.name === "string" ? node.name : section;
+        walk(node.index ? [node.index, ...node.children] : node.children, name);
+      }
+    }
+  };
+  walk(source.getPageTree().children, "Orni");
+  return new Map(
+    pages.map((page, index) => [
+      page.url,
+      { index: index + 1, section: page.section, total: pages.length },
+    ])
+  );
+};
+
+const places = readingOrder();
+
+/** Where a page sits in the sidebar, for the HUD line over its title. */
+export const placeOf = (url: string): Place =>
+  places.get(url) ?? { index: 0, section: "Orni", total: places.size };
