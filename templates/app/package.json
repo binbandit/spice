@@ -1,0 +1,43 @@
+{
+  "name": "spice-app",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "lint": "ultracite check",
+    "fix": "ultracite fix",
+    "check": "tsc --noEmit && ultracite check && bun test"
+  },
+  "dependencies": {
+    "@usespice/core": "workspace:*",
+    "@usespice/navigation": "workspace:*",
+    "@usespice/react": "workspace:*",
+    "@usespice/rpc": "workspace:*",
+    "@usespice/scheduling": "workspace:*",
+    "@usespice/transport-message-port": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@happy-dom/global-registrator": "^21.0.4",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/react": "^16.3.3",
+    "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@usespice/devtools": "workspace:*",
+    "@usespice/transport-memory": "workspace:*",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.97.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.0.2",
+    "ultracite": "8.3.2",
+    "vite": "^8.4.2"
+  }
+}

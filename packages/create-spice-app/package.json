@@ -1,0 +1,39 @@
+{
+  "name": "create-spice-app",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Create a Spice app: bun create spice-app my-app",
+  "keywords": [
+    "bun",
+    "create-app",
+    "react",
+    "react-19",
+    "spice",
+    "starter",
+    "vite"
+  ],
+  "homepage": "https://binbandit.github.io/spice/",
+  "bugs": {
+    "url": "https://github.com/binbandit/spice/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/create-spice-app"
+  },
+  "bin": {
+    "create-spice-app": "./src/cli.ts"
+  },
+  "files": [
+    "dist",
+    "template"
+  ],
+  "type": "module",
+  "engines": {
+    "bun": ">=1.2"
+  },
+  "bundledDirs": {
+    "template": "../../templates/app"
+  }
+}
