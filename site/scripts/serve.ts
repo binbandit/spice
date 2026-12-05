@@ -1,4 +1,4 @@
-// Serves the static export the way GitHub Pages will: under /orni/, folders as their index.html, 404.html for
+// Serves the static export the way GitHub Pages will: under /spice/, folders as their index.html, 404.html for
 // anything missing, and text gzipped, so what loads here weighs what readers download.
 // `bun run serve [port]` after `bun run build`.
 import path from "node:path";

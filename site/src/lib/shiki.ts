@@ -1,29 +1,17 @@
-// Code colors from the brand: copper (sand on dark) for keywords, the patina green of weathered copper for
-// strings, steel for functions and bronze for types. Backgrounds come from the page, not the theme.
+// One code theme for both color schemes: every color is a CSS variable (global.css), so the page's theme
+// picks the palette and the landing's code panels and the docs' code blocks always match.
 import type { ThemeRegistrationRaw } from "shiki";
 
-interface Palette {
-  readonly name: string;
-  readonly type: "light" | "dark";
-  readonly fg: string;
-  readonly comment: string;
-  readonly keyword: string;
-  readonly string: string;
-  readonly fn: string;
-  readonly type_: string;
-  readonly number: string;
-  readonly property: string;
-  readonly punctuation: string;
-}
+const text = "var(--code-text)";
 
-const theme = (palette: Palette): ThemeRegistrationRaw => ({
-  colors: { "editor.background": "#00000000", "editor.foreground": palette.fg },
-  name: palette.name,
+export const spiceTheme: ThemeRegistrationRaw = {
+  colors: { "editor.background": "#00000000", "editor.foreground": text },
+  name: "spice",
   settings: [
-    { settings: { foreground: palette.fg } },
+    { settings: { foreground: text } },
     {
       scope: ["comment", "punctuation.definition.comment"],
-      settings: { fontStyle: "italic", foreground: palette.comment },
+      settings: { fontStyle: "italic", foreground: "var(--code-comment)" },
     },
     {
       scope: [
@@ -34,7 +22,7 @@ const theme = (palette: Palette): ThemeRegistrationRaw => ({
         "keyword.operator.new",
         "keyword.control",
       ],
-      settings: { foreground: palette.keyword },
+      settings: { foreground: "var(--code-kw)" },
     },
     {
       scope: [
@@ -42,12 +30,15 @@ const theme = (palette: Palette): ThemeRegistrationRaw => ({
         "string.template",
         "punctuation.definition.string",
         "markup.inline.raw",
+        "constant.numeric",
+        "constant.language",
       ],
-      settings: { foreground: palette.string },
+      settings: { foreground: "var(--code-str)" },
     },
+    // The function's own name only: `meta.function-call` would also paint `ports.notes.` in `ports.notes.list()`.
     {
-      scope: ["entity.name.function", "support.function", "meta.function-call"],
-      settings: { foreground: palette.fn },
+      scope: ["entity.name.function", "support.function"],
+      settings: { foreground: "var(--code-fn)" },
     },
     {
       scope: [
@@ -56,61 +47,32 @@ const theme = (palette: Palette): ThemeRegistrationRaw => ({
         "support.class",
         "entity.name.class",
         "entity.other.inherited-class",
-        "entity.name.tag",
       ],
-      settings: { foreground: palette.type_ },
+      settings: { foreground: "var(--code-type)" },
     },
-    {
-      scope: ["constant.numeric", "constant.language", "support.constant"],
-      settings: { foreground: palette.number },
-    },
+    // Operators, arrows, punctuation, keys (even keys that hold a function, like `create:`) and JSX tags stay in
+    // the text color.
     {
       scope: [
-        "variable.other.property",
-        "meta.object-literal.key",
-        "support.variable.property",
+        "punctuation",
+        "meta.brace",
+        "keyword.operator",
+        "storage.type.function.arrow",
+        "entity.name.tag",
         "entity.other.attribute-name",
+        "meta.object-literal.key",
+        "meta.object-literal.key entity.name.function",
+        "variable.other.property",
       ],
-      settings: { foreground: palette.property },
-    },
-    {
-      scope: ["punctuation", "meta.brace", "keyword.operator"],
-      settings: { foreground: palette.punctuation },
+      settings: { foreground: text },
     },
     {
       scope: ["markup.heading", "entity.name.section"],
-      settings: { fontStyle: "bold", foreground: palette.keyword },
+      settings: { fontStyle: "bold", foreground: "var(--code-kw)" },
     },
   ],
-  type: palette.type,
-});
-
-export const orniLight = theme({
-  comment: "#7b8088",
-  fg: "#22262c",
-  fn: "#2a5d84",
-  keyword: "#a8471f",
-  name: "orni-light",
-  number: "#9a3b17",
-  property: "#3a434e",
-  punctuation: "#6b717a",
-  string: "#2a6a61",
-  type: "light",
-  type_: "#835317",
-});
-
-export const orniDark = theme({
-  comment: "#7d8590",
-  fg: "#e6e1da",
-  fn: "#9cc3e6",
-  keyword: "#e8a775",
-  name: "orni-dark",
-  number: "#f0a47a",
-  property: "#c9d1d9",
-  punctuation: "#8b949e",
-  string: "#8cc7bd",
   type: "dark",
-  type_: "#e3c58f",
-});
+};
 
-export const shikiThemes = { dark: orniDark, light: orniLight };
+/** fumadocs wants a pair; the variables already switch with the page. */
+export const shikiThemes = { dark: spiceTheme, light: spiceTheme };

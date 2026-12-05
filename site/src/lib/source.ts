@@ -54,7 +54,7 @@ const packageOrder = [
   "deep-links",
   "scheduling",
   "devtools",
-  "create-orni-app",
+  "create-spice-app",
 ];
 
 const meta = (
@@ -124,7 +124,6 @@ interface Place {
   readonly section: string;
   /** Its place in the sidebar's reading order, from 1. */
   readonly index: number;
-  readonly total: number;
 }
 
 const readingOrder = (): Map<string, Place> => {
@@ -142,17 +141,17 @@ const readingOrder = (): Map<string, Place> => {
       }
     }
   };
-  walk(source.getPageTree().children, "Orni");
+  walk(source.getPageTree().children, "Spice");
   return new Map(
     pages.map((page, index) => [
       page.url,
-      { index: index + 1, section: page.section, total: pages.length },
+      { index: index + 1, section: page.section },
     ])
   );
 };
 
 const places = readingOrder();
 
-/** Where a page sits in the sidebar, for the HUD line over its title. */
+/** Where a page sits in the sidebar, for the line over its title. */
 export const placeOf = (url: string): Place =>
-  places.get(url) ?? { index: 0, section: "Orni", total: places.size };
+  places.get(url) ?? { index: 0, section: "Spice" };

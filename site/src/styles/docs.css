@@ -1,209 +1,119 @@
-/* The docs pages: the desert brought in without getting in the way of reading. */
+/* The docs: the landing's system applied to reading. Labels in Geist Mono, titles in Inter at the landing's
+   sizes, code on the same plates, and the grain before every section number. */
 
-/* Chrome: sand grain under the sidebar and the mobile header, washed back so it reads as texture, not noise. */
-:is(#nd-sidebar, #nd-sidebar-mobile, #nd-subnav) {
-  background-image:
-    linear-gradient(
-      color-mix(in oklab, var(--color-fd-card) 58%, transparent),
-      color-mix(in oklab, var(--color-fd-card) 58%, transparent)
-    ),
-    var(--grain);
-}
-
-/* Sidebar section headings and the TOC title as instrument labels. */
+/* Sidebar section headings and the TOC title read like the landing's sample labels. */
 :is(#nd-sidebar, #nd-sidebar-mobile) p,
 #toc-title {
-  color: var(--color-fd-primary);
-  font-family: var(--font-hud);
-  font-size: 10.5px;
-  font-variation-settings: "wdth" 112.5;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
+  color: var(--ink-mono-label);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 19px;
 }
 
-/* The craft mark: hovering whatever holds it beats the wings, fore and hind pairs alternating. Seen from above,
-   a wing beating up foreshortens toward the pod. */
-.orni-mark-wing {
-  transform-box: view-box;
-  transform-origin: 64px 64px;
-}
-
-:is(a, button):hover .orni-mark-fore {
-  animation: mark-beat 0.2s ease-in-out 3;
-}
-
-:is(a, button):hover .orni-mark-hind {
-  animation: mark-beat 0.2s ease-in-out -0.1s 3;
-}
-
-@keyframes mark-beat {
-  50% {
-    transform: scaleX(0.5);
-  }
-}
-
-/* A dune ridge at the foot of the sidebar, behind the theme switch. */
-:is(#nd-sidebar, #nd-sidebar-mobile) {
-  isolation: isolate;
-}
-
-.sidebar-dune {
-  bottom: 0;
-  height: 104px;
-  inset-inline: 0;
-  pointer-events: none;
-  position: absolute;
-  width: 100%;
-  z-index: -1;
-}
-
-/* The GitHub and theme bar beside the dune sits on the sand as a solid plate, so no crest runs through it. In the
-   phone drawer the bar is at the top and the footer holds only the dune, so its rule would cut the sand. */
-:has(> .sidebar-dune) {
-  border-top-width: 0;
-}
-
-:has(> .sidebar-dune) > :not(.sidebar-dune) {
-  background-color: var(--color-fd-card);
-}
-
-.sidebar-dune-far {
-  fill: #ead2ad;
-}
-
-.sidebar-dune-near {
-  fill: #e1bd8f;
-}
-
-.sidebar-dune-crest {
-  fill: none;
-  stroke: #f6e3c4;
-  stroke-width: 1.2;
-}
-
-.dark .sidebar-dune-far {
-  fill: #29283f;
-}
-
-.dark .sidebar-dune-near {
-  fill: #3a3550;
-}
-
-.dark .sidebar-dune-crest {
-  stroke: #6c6274;
-}
-
-/* Page title: a band of contour lines behind it, and the HUD line above. */
+/* Page title: the grain, the page's number in the reading order and its section, then the title at the hero's
+   size. */
 .docs-head {
-  isolation: isolate;
   padding-bottom: 0.75rem;
-  position: relative;
 }
 
-.docs-band {
-  fill: none;
-  height: calc(100% + 3.5rem + 1.5rem);
-  inset-inline: -2rem;
-  mask-image:
-    linear-gradient(to bottom, #000 35%, transparent),
-    linear-gradient(to right, transparent, #000 8%, #000 70%, transparent);
-  mask-composite: intersect;
-  pointer-events: none;
-  position: absolute;
-  stroke: var(--color-fd-primary);
-  stroke-opacity: 0.2;
-  stroke-width: 1;
-  top: -3.5rem;
-  width: calc(100% + 4rem);
-  z-index: -1;
-}
-
-.docs-band-index {
-  stroke-opacity: 0.38;
-  stroke-width: 1.4;
-}
-
-.docs-head-hud {
+.docs-head-place {
   align-items: center;
-  color: var(--color-fd-primary);
+  color: var(--ink-mono-label);
   display: flex;
-  gap: 1rem;
-  justify-content: space-between;
-  margin-bottom: 0.85rem;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  margin-bottom: 15px;
 }
 
-.docs-head-hud > :last-child {
-  color: var(--color-fd-muted-foreground);
+.docs-head-diamond {
+  display: inline-flex;
+  margin-right: 8px;
+}
+
+.docs-head-num {
+  color: var(--brand-rust);
+  margin-right: 16px;
 }
 
 .docs-title {
-  font-family: var(--font-anybody), "Anybody at 125", sans-serif;
-  font-size: clamp(2rem, 1.4rem + 1.6vw, 2.9rem);
-  font-variation-settings: "wdth" 125;
-  font-weight: 800;
-  letter-spacing: -0.012em;
-  line-height: 1.05;
+  color: var(--ink-primary);
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: -1.1px;
+  line-height: 46px;
   text-wrap: balance;
 }
 
-/* Section headings: each h2 opens with a numbered instrument label on a hairline. */
+/* Section headings: the landing's section head, numbered through the page. */
 #nd-page .prose {
   counter-reset: section;
 }
 
 #nd-page .prose h2 {
   counter-increment: section;
-  flex-wrap: wrap;
-  font-family: var(--font-anybody), "Anybody at 104", sans-serif;
-  font-variation-settings: "wdth" 104;
-  font-weight: 700;
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: -0.3px;
+  line-height: 26px;
 }
 
 #nd-page .prose h2::before {
-  border-top: 1px solid var(--color-fd-border);
-  color: var(--color-fd-primary);
-  content: counter(section, decimal-leading-zero);
-  flex-basis: 100%;
-  font-family: var(--font-hud);
-  font-size: 10.5px;
-  font-variation-settings: "wdth" 112.5;
-  font-weight: 500;
-  letter-spacing: 0.14em;
-  line-height: 1;
-  margin-bottom: 0.7rem;
-  padding-top: 0.9rem;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpolygon fill='%232f5bd3' points='5,0.8 9.2,5 5,9.2 0.8,5'/%3E%3C/svg%3E")
+    left center / 10px 10px no-repeat;
+  color: var(--brand-rust);
+  content: "/" counter(section, decimal-leading-zero);
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 19px;
+  margin-right: 8px;
+  padding-left: 18px;
 }
 
 #nd-page .prose h3 {
-  font-family: var(--font-anybody), "Anybody at 104", sans-serif;
-  font-variation-settings: "wdth" 100;
-  font-weight: 650;
+  font-weight: 400;
+  letter-spacing: -0.2px;
 }
 
-/* Callouts and quotes, should the content grow any: a copper rail on a grained card. */
-#nd-page .prose [style*="--callout-color"],
-#nd-page .prose blockquote {
-  background-color: var(--color-fd-card);
-  background-image:
-    linear-gradient(
-      color-mix(in oklab, var(--color-fd-card) 55%, transparent),
-      color-mix(in oklab, var(--color-fd-card) 55%, transparent)
-    ),
-    var(--grain);
-  border-radius: 4px;
+/* Code: the landing's plates. */
+#nd-page figure.shiki {
+  background-color: var(--bg-code);
+  border: 1px solid var(--code-border);
+  border-radius: 8px;
+  box-shadow: none;
 }
 
+#nd-page figure.shiki pre {
+  font-size: 12px;
+  line-height: 19px;
+}
+
+#nd-page .prose :not(pre) > code {
+  background-color: var(--bg-chip);
+  border: none;
+  border-radius: 5px;
+  color: var(--ink-chip);
+  font-size: 0.86em;
+  padding: 0.1em 0.4em;
+}
+
+/* Callouts and quotes, should the content grow any: a plain card, like the store model's. */
 #nd-page .prose blockquote {
-  border: 1px solid var(--color-fd-border);
-  border-inline-start: 3px solid var(--color-fd-primary);
+  background-color: var(--bg-surface);
+  border: 1px solid var(--store-border);
+  border-radius: 8px;
   font-style: normal;
   padding: 0.75rem 1rem;
 }
 
-@media (max-width: 767px) {
-  .docs-band {
-    inset-inline: -1rem;
-    top: -1.5rem;
-    width: calc(100% + 2rem);
+@media (max-width: 800px) {
+  .docs-title {
+    font-size: 31px;
+    letter-spacing: -0.7px;
+    line-height: 37px;
   }
 }

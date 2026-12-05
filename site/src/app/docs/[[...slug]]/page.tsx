@@ -24,11 +24,7 @@ const Page = async ({ params }: Props) => {
   const Body = page.data.body;
   return (
     <DocsPage breadcrumb={{ enabled: false }} toc={page.data.toc}>
-      <PageHead
-        place={placeOf(page.url)}
-        title={page.data.title}
-        url={page.url}
-      />
+      <PageHead place={placeOf(page.url)} title={page.data.title} />
       <DocsBody>
         <Body components={defaultMdxComponents} />
       </DocsBody>

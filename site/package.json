@@ -1,5 +1,5 @@
 {
-  "name": "orni-site",
+  "name": "spice-site",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,6 @@
     "fumadocs-core": "16.19.11",
     "fumadocs-mdx": "15.6.6",
     "fumadocs-ui": "npm:@fumadocs/base-ui@16.19.11",
-    "lucide-react": "^1.88.0",
     "next": "16.5.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",

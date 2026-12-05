@@ -1,37 +1,51 @@
 import type { SVGProps } from "react";
 
-// The Keel Pod mark (assets/logo/orni-mark-mono.svg) cut into a pod and two wing pairs, so a hover can beat the
-// wings (docs.css). The wing roots run under the pod, so the union is the logo's single outline.
-const POD =
-  "M64 12C70 12 73 22 73 32 73 37 72 41 72 44V80L64 116 56 80V44C56 41 55 37 55 32 55 22 58 12 64 12ZM60 26 68 23V30L60 33Z";
-const FORE =
-  "M68 45.5 116 27 120 30V39L68 59.5ZM60 45.5 12 27 8 30V39L60 59.5Z";
-const HIND = "M68 65.5 120 72 114 84 67 79.6ZM60 65.5 8 72 14 84 61 79.6Z";
+// The cinnamon scroll (assets/logo/spice-mark-mono.svg): a cinnamon quill seen end-on, one stroke that reads as an
+// S. The view box hugs the ink, so the mark sits beside text like a letter. Three grains of spice wait, hidden, on
+// the lower curl's outer edge; hovering whatever holds the mark sheds them one after another (docs.css).
+const SCROLL =
+  "M63 43.8A12.9 12.9 0 0 0 63 18A22 22 0 0 0 63 62A24 24 0 0 1 63 110A14.1 14.1 0 0 1 63 81.8";
+const GRAINS = [
+  { d: "M95 70.5L102 77.5L95 84.5L88 77.5Z", delay: "0s" },
+  { d: "M95 88.5L101 94.5L95 100.5L89 94.5Z", delay: "0.45s" },
+  { d: "M88 102L93 107L88 112L83 107Z", delay: "0.9s" },
+] as const;
 
-/** The Keel Pod mark, in the surrounding text color. */
-export const OrniMark = ({
-  className = "",
-  ...props
-}: SVGProps<SVGSVGElement>) => (
+/** The scroll mark, in the surrounding text color. Size it by height (`h-5 w-auto`). */
+export const SpiceMark = (props: SVGProps<SVGSVGElement>) => (
   <svg
     aria-hidden="true"
-    className={`orni-mark ${className}`}
     fill="currentColor"
-    viewBox="0 0 128 128"
+    overflow="visible"
+    viewBox="31 8 66 112"
     {...props}
   >
-    <path d={POD} fillRule="evenodd" />
-    <path className="orni-mark-wing orni-mark-fore" d={FORE} />
-    <path className="orni-mark-wing orni-mark-hind" d={HIND} />
+    <path d={SCROLL} fill="none" stroke="currentColor" strokeWidth={13} />
+    {GRAINS.map(({ d, delay }) => (
+      <path
+        className="spice-mark-grain"
+        d={d}
+        key={d}
+        style={{ animationDelay: delay }}
+      />
+    ))}
   </svg>
 );
 
-/** The lowercase wordmark from the lockups, drawn as paths (no font). */
-export const OrniWordmark = (props: SVGProps<SVGSVGElement>) => (
-  <svg aria-hidden="true" fill="currentColor" viewBox="0 0 216 80" {...props}>
-    <path
-      d="M29 22C11.6 22 0 34 0 51S11.6 80 29 80 58 68 58 51 46.4 22 29 22ZM29 32C40.5 32 48 40 48 51S40.5 70 29 70 10 62 10 51 17.5 32 29 32ZM74 80V24H84V34C90 26 99 22 110 22H116V32H110C94 32 84 42 84 57V80ZM128 80V24H138V33C143 26 151 22 160 22 176 22 186 33 186 51V80H176V52C176 39 170 32 159 32S138 41 138 53V80ZM204 24H214V80H204ZM209 0 216 7 209 14 202 7Z"
-      fillRule="evenodd"
-    />
+// The wordmark's strokes: x-height 22 to 80 (the round letters reach the same lines), the p's descender to 106.
+const WORDMARK =
+  "M37.01 33.37A17 12 0 1 0 22 51A17 12 0 1 1 6.99 68.63M62 24V106M110 51A24 24 0 0 1 62 51A24 24 0 0 1 110 51M133 24V80M197.84 34.94A24 24 0 1 0 197.84 67.06M223 51H275.57M271 51A24 24 0 1 0 265.39 66.43";
+const TITTLE = "M133 0L140 7L133 14L126 7Z";
+const TITTLE_CORE = "M133 3.8L136.2 7L133 10.2L129.8 7Z";
+
+/**
+ * The lowercase wordmark from the lockups, drawn as strokes (no font). The i's tittle is a grain of spice, blue
+ * within blue (docs.css). Size it by height; beside a `SpiceMark` 0.9 times as tall, it matches the lockups.
+ */
+export const SpiceWordmark = (props: SVGProps<SVGSVGElement>) => (
+  <svg aria-hidden="true" viewBox="0 0 276 106" {...props}>
+    <path d={WORDMARK} fill="none" stroke="currentColor" strokeWidth={10} />
+    <path className="spice-wordmark-tittle" d={TITTLE} />
+    <path className="spice-wordmark-tittle-core" d={TITTLE_CORE} />
   </svg>
 );

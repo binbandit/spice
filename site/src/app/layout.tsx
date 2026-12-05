@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Anybody, Instrument_Sans, Martian_Mono } from "next/font/google";
+import { Geist_Mono, Inter } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { Provider } from "@/components/provider";
@@ -7,34 +7,27 @@ import { basePath, tagline } from "@/lib/shared";
 
 import "./global.css";
 
-// Three voices: Anybody at its widest for the monumental display, Instrument Sans for reading, and Martian
-// Mono for the instruments and the code. Anybody and Martian Mono bring their own fallbacks (global.css):
-// next/font sizes one Arial for each at its normal width, far off the widths the site sets, so headlines and
-// paragraphs with code would rewrap when the fonts arrived. Anybody also blocks instead of swapping, so its
-// stretched stand-in never shows.
-const anybody = Anybody({
+// Inter for reading, Geist Mono for code and every label that names a thing in code. Neither gets next/font's
+// metric-matched Arial stand-in: glyphs outside the latin subset (the → in the links) fall through to the system
+// font, as global.css's stacks intend, instead of to Arial.
+const inter = Inter({
   adjustFontFallback: false,
-  axes: ["wdth"],
-  display: "block",
   subsets: ["latin"],
-  variable: "--font-anybody",
+  variable: "--font-inter",
+  weight: ["400", "700"],
 });
-const instrument = Instrument_Sans({
-  subsets: ["latin"],
-  variable: "--font-instrument",
-});
-const martian = Martian_Mono({
+const geistMono = Geist_Mono({
   adjustFontFallback: false,
-  axes: ["wdth"],
   subsets: ["latin"],
-  variable: "--font-martian",
+  variable: "--font-geist-mono",
+  weight: ["400", "700"],
 });
 
 export const metadata: Metadata = {
   description: `${tagline} Demand-driven stores, typed RPC edges and file-based navigation for React 19.`,
   icons: {
     icon: [
-      { type: "image/svg+xml", url: `${basePath}/brand/orni-mark.svg` },
+      { type: "image/svg+xml", url: `${basePath}/brand/spice-mark.svg` },
       {
         sizes: "32x32",
         type: "image/png",
@@ -48,19 +41,19 @@ export const metadata: Metadata = {
     ],
   },
   metadataBase: new URL("https://binbandit.github.io"),
-  title: { default: "Orni", template: "%s | Orni" },
+  title: { default: "Spice", template: "%s | Spice" },
 };
 
 export const viewport: Viewport = {
   themeColor: [
-    { color: "#f8f1e4", media: "(prefers-color-scheme: light)" },
-    { color: "#12142a", media: "(prefers-color-scheme: dark)" },
+    { color: "#f6f4f2", media: "(prefers-color-scheme: light)" },
+    { color: "#0a0808", media: "(prefers-color-scheme: dark)" },
   ],
 };
 
 const RootLayout = ({ children }: { readonly children: ReactNode }) => (
   <html
-    className={`${anybody.variable} ${instrument.variable} ${martian.variable}`}
+    className={`${inter.variable} ${geistMono.variable}`}
     lang="en"
     suppressHydrationWarning
   >

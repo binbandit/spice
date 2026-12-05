@@ -1,7 +1,7 @@
 // Names and addresses the whole site shares.
 export const repo = {
   owner: "binbandit",
-  name: "orni",
+  name: "spice",
   branch: "main",
 } as const;
 
@@ -14,7 +14,7 @@ export const githubFileUrl = (
 ) => `${githubUrl}/${kind}/${repo.branch}/${repoPath}`;
 
 /** Where the site is served from (GitHub Pages project site). Next prefixes routes and assets with it. */
-export const basePath = "/orni";
+export const basePath = "/spice";
 
 export const docsRoute = "/docs";
 

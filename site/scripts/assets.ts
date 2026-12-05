@@ -9,10 +9,10 @@ const to = path.resolve(import.meta.dir, "../public/brand");
 await mkdir(to, { recursive: true });
 await Promise.all(
   [
-    "orni-mark.svg",
+    "spice-mark.svg",
     "favicon-16.png",
     "favicon-32.png",
-    "orni-logo-light.png",
-    "orni-logo-dark.png",
+    "spice-logo-light.png",
+    "spice-logo-dark.png",
   ].map((file) => cp(path.join(from, file), path.join(to, file)))
 );

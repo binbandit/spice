@@ -1,271 +1,285 @@
-// The landing is one sortie over the desert: take-off, instruments, flight lines, terrain, ground control,
-// landing. Every word on it comes from README.md and the docs at build time.
-import { highlight } from "fumadocs-core/highlight";
-import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock";
+// The landing: the hero, then six sections, one for each thing Spice does. The sentences about Spice come from
+// README.md and docs/navigation.md at build time; the code samples use the same API, broken to fit the panels.
 import Link from "next/link";
 
-import { Checklist } from "@/components/home/checklist";
-import { CopyCommand } from "@/components/home/copy-command";
-import { FlightLinesMap } from "@/components/home/flight-lines";
-import { Tower } from "@/components/home/ground-control";
-import { Instrument } from "@/components/home/instrument";
-import { Live } from "@/components/home/live";
+import { CodePanel } from "@/components/home/code-panel";
+import { CommandChip } from "@/components/home/command-chip";
+import { Hero } from "@/components/home/hero";
+import { Reveal } from "@/components/home/reveal";
 import { RichText } from "@/components/home/rich-text";
-import { Manifest, StageHeader } from "@/components/home/stage";
-import { ScreenTree, TerrainChart } from "@/components/home/terrain-map";
-import { OrniMark } from "@/components/mark";
-import { RidgeEdge } from "@/components/scene/edge";
-import { Hero } from "@/components/scene/hero";
-import { LandingScene } from "@/components/scene/landing";
-import {
-  readReadme,
-  readScreenTree,
-  readVersion,
-  splitFirstSentence,
-  wrapComments,
-} from "@/lib/readme";
+import { RpcDiagram } from "@/components/home/rpc-diagram";
+import { ScreenGraph, ScreenTree } from "@/components/home/screens";
+import { SectionHead } from "@/components/home/section-head";
+import { StoreModel } from "@/components/home/store-model";
+import { Terminal } from "@/components/home/terminal";
+import { readReadme, readScreenTree, splitFirstSentence } from "@/lib/readme";
 import { githubUrl, tagline } from "@/lib/shared";
-import { shikiThemes } from "@/lib/shiki";
 
-const CREATE = "bun create orni-app my-app";
+const CREATE = "bun create spice-app my-app";
 
-const code = (source: string, lang: "tsx" | "ts") =>
-  highlight(source, {
-    components: { pre: Pre },
-    // Both themes as CSS variables, like the docs pages, so the page theme picks the colors.
-    defaultColor: false,
-    lang,
-    themes: shikiThemes,
-  });
+const STORE = `export const notes = declareStore({
+  name: "notes",
+  dependencies: [],
+  create: ({ name, ports }) =>
+    createResourceStore({
+      name,
+      read: () => ports.notes.list(),
+    }),
+});`;
+
+const EXAMPLE = `export const notesEdge = declareRpcEdge("notes", {
+  methods: {
+    list: rpcMethod<readonly Note[]>().noArgs,
+  },
+});
+
+${STORE}
+
+export const NoteList = () => {
+  const list = useStoreValue(notes);
+  if (list.status !== "ready") {
+    return <p>No notes yet.</p>;
+  }
+  return (
+    <ul>
+      {list.value.map((note) => (
+        <li key={note.id}>{note.title}</li>
+      ))}
+    </ul>
+  );
+};`;
+
+const EDGE = `export const notesEdge = declareRpcEdge("notes", {
+  methods: {
+    list: rpcMethod<readonly Note[]>().noArgs,
+    update: rpcMethod<Note>().args({
+      id: rpcString(),
+      title: rpcOptional(rpcString()),
+    }),
+  },
+});`;
+
+const Arrow = () => (
+  <span aria-hidden="true" className="arrow-glyph">
+    &rarr;
+  </span>
+);
 
 const Home = async () => {
-  const [readme, version, tree] = await Promise.all([
-    readReadme(),
-    readVersion(),
-    readScreenTree(),
-  ]);
-  const edgeSource = /export const notesEdge[\s\S]+?\n\}\);/u.exec(
-    readme.example
-  )?.[0];
-  if (edgeSource === undefined) {
-    throw new Error("README.md's example no longer declares notesEdge");
-  }
-  const [example, edge] = await Promise.all([
-    code(wrapComments(readme.example, 72), "tsx"),
-    code(edgeSource, "ts"),
-  ]);
-  const reason = (title: string) => {
-    const found = readme.reasons.find((entry) => entry.title.startsWith(title));
-    if (found === undefined) {
-      throw new Error(`README.md's "Why Orni" lost "${title}"`);
-    }
-    return found;
-  };
-  const rows = new Map(readme.packages.map((row) => [row.folder, row]));
-  const packagesIn = (...folders: string[]) =>
-    folders.map((folder) => rows.get(folder));
-  // The hero says the first sentence of the pitch; Take-off goes on from there.
+  const [readme, tree] = await Promise.all([readReadme(), readScreenTree()]);
+  // The hero says the first sentence of the pitch; the first section goes on from there.
   const pitch = splitFirstSentence(readme.pitch);
 
   return (
-    <>
+    <main>
       <Hero
-        command={CREATE}
-        crates={
-          readme.packages
-            .filter((row) => row.folder === "crates")
-            .flatMap((row) => row.names).length
-        }
-        packages={
-          readme.packages.filter((row) => row.folder !== "crates").length
-        }
-        pitch={pitch.first.map((span) => span.text).join("")}
-        title={tagline}
-        version={version}
-      />
-
-      <section aria-labelledby="take-off" className="stage stage-takeoff">
-        <RidgeEdge seed={3} />
-        <Live />
-        <div className="stage-inner">
-          <StageHeader
-            id="take-off"
-            name="Take-off"
-            stage={1}
-            title="Airborne in sixty seconds"
-          >
-            <p>
-              <RichText spans={pitch.rest} />
-            </p>
-          </StageHeader>
-          <div className="takeoff-grid">
-            <div className="takeoff-brief">
-              <Checklist commands={readme.commands} />
-              <p>
-                <RichText spans={readme.exampleIntro} />
-              </p>
-              <p>
-                <RichText spans={readme.exampleOutro} />
-              </p>
-              <Manifest rows={packagesIn("packages/create-orni-app")} />
-            </div>
-            <CodeBlock
-              className="stage-code"
-              title="notes.tsx"
-              viewportProps={{ className: "max-h-none" }}
+        code={<CodePanel code={STORE} label="notes.tsx store declaration" />}
+      >
+        <div className="hero-headline-mask">
+          <h1 className="hero-headline">{tagline}</h1>
+        </div>
+        <div className="hero-sub-group">
+          <p className="hero-summary">
+            <RichText spans={pitch.first} />
+          </p>
+          <div className="hero-chip-row">
+            <CommandChip command={CREATE} />
+          </div>
+          <div className="hero-links">
+            <Link className="arrow-link" href="/docs">
+              <Arrow />
+              <span>Read the docs</span>
+            </Link>
+            <a
+              className="arrow-link"
+              href={githubUrl}
+              rel="noopener noreferrer"
+              target="_blank"
             >
-              {example}
-            </CodeBlock>
+              <Arrow />
+              <span>GitHub</span>
+            </a>
+          </div>
+        </div>
+      </Hero>
+
+      <section
+        aria-labelledby="quickstart"
+        className="doc-section home-container"
+      >
+        <SectionHead
+          id="quickstart"
+          number={1}
+          title="60 seconds to a running app"
+        >
+          <RichText spans={pitch.rest} />
+        </SectionHead>
+        <div className="section-body two-col">
+          <div>
+            <div className="body-copy">
+              <p>
+                Run the starter and open the app. Every screen reads a store
+                through useStoreValue; nothing loads until a reader mounts.
+              </p>
+            </div>
+            <Reveal className="chip-stack">
+              {readme.commands.map((command, index) => (
+                <CommandChip
+                  className="chip-reveal"
+                  command={command}
+                  key={command}
+                  style={{ transitionDelay: `${index * 80}ms` }}
+                />
+              ))}
+            </Reveal>
+          </div>
+          <div className="sample-code-478">
+            <div className="sample-label">
+              A store, a backend edge, and a component that reads both
+            </div>
+            <CodePanel code={EXAMPLE} label="notes.tsx" />
+            <div className="package-line">Package: create-spice-app</div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="stores" className="doc-section home-container">
+        <SectionHead
+          id="stores"
+          large
+          number={2}
+          title="Demand-driven stores, two kinds of commit"
+        >
+          <RichText spans={readme.reason("Demand-driven")} />
+        </SectionHead>
+        <div className="section-body two-col store-col">
+          <div className="body-copy">
+            <p>
+              <RichText spans={readme.reason("Two kinds")} />
+            </p>
+            <p>
+              Try it: mount the list, watch the store load and settle, then push
+              notes from the server while it is mounted.
+            </p>
+          </div>
+          <StoreModel />
+        </div>
+      </section>
+
+      <section aria-labelledby="rpc" className="doc-section home-container">
+        <SectionHead id="rpc" large number={3} title="Typed RPC edges">
+          <RichText spans={readme.reason("Typed RPC")} />
+        </SectionHead>
+        <div className="section-body two-col">
+          <div className="body-copy">
+            <p>
+              Replies travel as envelopes; the client unwraps them and throws
+              EdgeCallFailure when a call fails. In an app, edge clients are
+              ports: built once at boot and handed to the stores, which call
+              them. Components never do.
+            </p>
+          </div>
+          <div>
+            <div className="sample-code-478">
+              <div className="sample-label">One edge, declared once</div>
+              <CodePanel code={EDGE} label="The notes edge" lang="ts" />
+            </div>
+            <RpcDiagram />
+            <div className="package-line mt-20">
+              Packages: @usespice/rpc, @usespice/transport-memory,
+              @usespice/transport-message-port, @usespice/transport-tauri,
+              @usespice/transport-frames, spice-edge and spice-edge-tauri (Rust
+              crates)
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby="screens" className="doc-section home-container">
+        <SectionHead id="screens" number={4} title="Screens are files">
+          <RichText spans={readme.reason("File-based")} />
+        </SectionHead>
+        <div className="section-body screens-grid">
+          <div>
+            <div className="body-copy">
+              <p>
+                Every screen lives in its own folder with an entrypoint, a view
+                and optional loading and error states. The spice() Vite plugin
+                reads the folders; links are typed values, and a deep link opens
+                the same screen from outside the app.
+              </p>
+            </div>
+            <ScreenTree tree={tree} />
+          </div>
+          <div>
+            <ScreenGraph />
+            <div className="package-line mt-20">
+              Packages: @usespice/navigation, @usespice/deep-links,
+              @usespice/scheduling
+            </div>
           </div>
         </div>
       </section>
 
       <section
-        aria-labelledby="instruments"
-        className="stage stage-instruments"
+        aria-labelledby="devtools"
+        className="doc-section home-container"
       >
-        <RidgeEdge contours seed={5} />
-        <Live />
-        <div className="stage-inner">
-          <StageHeader
-            id="instruments"
-            name="Instruments"
-            stage={2}
-            title="Demand-driven stores, two kinds of commit"
-          >
-            {[reason("Demand-driven"), reason("Two kinds")].map((entry) => (
-              <p key={entry.title}>
-                <strong>{entry.title}.</strong> <RichText spans={entry.body} />
-              </p>
-            ))}
-          </StageHeader>
-          <Instrument />
-          <Manifest rows={packagesIn("packages/core", "packages/react")} />
-        </div>
-      </section>
-
-      <section aria-labelledby="flight-lines" className="stage stage-lines">
-        <RidgeEdge seed={7} />
-        <Live />
-        <div className="stage-inner">
-          <div className="split">
-            <StageHeader
-              id="flight-lines"
-              name="Flight lines"
-              stage={3}
-              title="Typed RPC edges"
-            >
-              <p>
-                <RichText spans={reason("Typed RPC").body} />
-              </p>
-              <CodeBlock
-                className="stage-code"
-                title="the contract both sides import"
-              >
-                {edge}
-              </CodeBlock>
-            </StageHeader>
-            <FlightLinesMap />
-          </div>
-          <Manifest
-            rows={packagesIn(
-              "packages/rpc",
-              "packages/transport-memory",
-              "packages/transport-message-port",
-              "packages/transport-tauri",
-              "packages/transport-frames",
-              "crates"
-            )}
-          />
-        </div>
-      </section>
-
-      <section aria-labelledby="terrain" className="stage stage-terrain">
-        <RidgeEdge contours seed={11} />
-        <Live />
-        <div className="stage-inner">
-          <div className="split">
-            <StageHeader
-              id="terrain"
-              name="Terrain"
-              stage={4}
-              title="Screens are files"
-            >
-              <p>
-                <RichText spans={reason("File-based").body} />
-              </p>
-              <ScreenTree tree={tree} />
-            </StageHeader>
-          </div>
-          <TerrainChart />
-          <Manifest
-            rows={packagesIn(
-              "packages/navigation",
-              "packages/deep-links",
-              "packages/scheduling"
-            )}
-          />
-        </div>
-      </section>
-
-      <section aria-labelledby="ground-control" className="stage stage-tower">
-        <RidgeEdge seed={13} />
-        <Live />
-        <div className="stage-inner">
-          <StageHeader
-            id="ground-control"
-            name="Ground control"
-            stage={5}
-            title="Inspectable while it runs"
-          >
+        <SectionHead id="devtools" number={5} title="Inspectable while it runs">
+          <RichText spans={readme.reason("Inspectable")} /> The overlay opens
+          with Alt+Shift+D.
+        </SectionHead>
+        <div className="section-body two-col">
+          <div className="body-copy">
             <p>
-              <RichText spans={reason("Inspectable").body} />
+              The same state the app renders is readable from outside it. Query
+              stores by name, watch them commit, and point an agent at a running
+              app instead of a screenshot.
             </p>
-          </StageHeader>
-          <Tower />
-          <Manifest rows={packagesIn("packages/devtools")} />
+          </div>
+          <div>
+            <div className="sample-label">
+              spice-devtools, from a terminal or an agent
+            </div>
+            <Terminal />
+            <div className="package-line mt-20">
+              Package: @usespice/devtools
+            </div>
+          </div>
         </div>
       </section>
 
-      <section aria-labelledby="landing" className="stage stage-landing">
-        <RidgeEdge seed={17} />
-        <Live />
-        <div className="stage-inner landing-copy">
-          <StageHeader
-            id="landing"
-            name="Landing"
-            stage={6}
-            title="Start from a working app"
-          >
+      <section
+        aria-labelledby="starter"
+        className="doc-section last-section home-container"
+      >
+        <SectionHead id="starter" number={6} title="Start from a working app">
+          The starter has a store, a backend worker, two screens, tests and the
+          devtools. Its AGENTS.md tells a coding agent how to grow it.
+        </SectionHead>
+        <div className="section-body">
+          <div className="body-copy">
             <p>
-              The starter has a store, a backend worker, two screens, tests and
-              the devtools. Its <code>AGENTS.md</code> tells a coding agent how
-              to grow it.
+              Create the app, then change one screen and watch the store commit.
+              From here:
             </p>
-          </StageHeader>
-          <div className="landing-actions">
-            <CopyCommand command={CREATE} tone="hud" />
-            <Link className="hero-link" href="/docs/agents/building-an-app">
-              Building an app on Orni
+          </div>
+          <div className="starter-actions">
+            <CommandChip command={CREATE} />
+          </div>
+          <div className="starter-links">
+            <Link className="arrow-link" href="/docs/agents/building-an-app">
+              <Arrow />
+              <span>Building an app on Spice</span>
             </Link>
-            <Link className="hero-link" href="/docs/testing">
-              Testing apps
+            <Link className="arrow-link" href="/docs/testing">
+              <Arrow />
+              <span>Testing apps</span>
             </Link>
           </div>
         </div>
-        <LandingScene />
-        <footer className="site-footer">
-          <span className="site-footer-mark">
-            <OrniMark className="size-5" />
-            {tagline}
-          </span>
-          <span className="site-footer-links">
-            <Link href="/docs">Docs</Link>
-            <a href={githubUrl}>GitHub</a>
-          </span>
-        </footer>
       </section>
-    </>
+    </main>
   );
 };
 
