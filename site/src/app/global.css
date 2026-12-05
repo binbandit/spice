@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+
+/*
+ * Orni's palette. Light: white paper, warm stone panels, deep copper. Dark: GitHub's night ground, sand.
+ * Patina, the green of weathered copper, is the one second color: it marks `transition` commits.
+ */
+@theme {
+  --color-fd-background: #ffffff;
+  --color-fd-foreground: #1d2126;
+  --color-fd-muted: #f4f3f1;
+  --color-fd-muted-foreground: #5b616a;
+  --color-fd-popover: #ffffff;
+  --color-fd-popover-foreground: #1d2126;
+  --color-fd-card: #f7f6f4;
+  --color-fd-card-foreground: #1d2126;
+  --color-fd-border: #e5e2dd;
+  --color-fd-primary: #b7552a;
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: #f1efec;
+  --color-fd-secondary-foreground: #1d2126;
+  --color-fd-accent: #f6e9e1;
+  --color-fd-accent-foreground: #8a3c19;
+  --color-fd-ring: #b7552a;
+  --color-fd-overlay: rgb(13 17 23 / 0.28);
+
+  --color-patina: #2a6a61;
+  --color-patina-soft: #e3efec;
+  --color-copper-soft: #f6e9e1;
+
+  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SFMono-Regular", monospace;
+}
+
+.dark {
+  --color-fd-background: #0d1117;
+  --color-fd-foreground: #e6e1da;
+  --color-fd-muted: #161b22;
+  --color-fd-muted-foreground: #9aa2ab;
+  --color-fd-popover: #12171e;
+  --color-fd-popover-foreground: #e6e1da;
+  --color-fd-card: #12171e;
+  --color-fd-card-foreground: #e6e1da;
+  --color-fd-border: #252c35;
+  --color-fd-primary: #e8a775;
+  --color-fd-primary-foreground: #1a1208;
+  --color-fd-secondary: #171d25;
+  --color-fd-secondary-foreground: #e6e1da;
+  --color-fd-accent: #2a2019;
+  --color-fd-accent-foreground: #f0c39e;
+  --color-fd-ring: #e8a775;
+  --color-fd-overlay: rgb(0 0 0 / 0.5);
+
+  --color-patina: #8cc7bd;
+  --color-patina-soft: #13302c;
+  --color-copper-soft: #2a2019;
+}
+
+.dark #nd-sidebar {
+  --color-fd-muted: #161b22;
+  --color-fd-secondary: #171d25;
+  --color-fd-muted-foreground: #9aa2ab;
+}
+
+:root {
+  --fd-layout-width: 1440px;
+}
+
+html {
+  font-feature-settings: "ss01", "ss02";
+}
+
+/* Headings in the expanded cut of Archivo: the engineering-plate voice of the brand. */
+.font-wide {
+  font-variation-settings: "wdth" 125;
+}
+
+.prose :where(h1, h2, h3, h4):not(:where(.not-prose *)) {
+  font-variation-settings: "wdth" 118;
+  letter-spacing: -0.012em;
+}
+
+#nd-page h1 {
+  font-variation-settings: "wdth" 125;
+  letter-spacing: -0.02em;
+}
+
+/* The repo docs open with a lead paragraph; set it as one. */
+.prose > p:first-child {
+  font-size: 1.125rem;
+  line-height: 1.7;
+  color: var(--color-fd-muted-foreground);
+}
+
+::selection {
+  background: color-mix(in oklab, var(--color-fd-primary) 28%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+/* The search field sits in a bordered bar that already shows focus. */
+[data-fd-search-dialog-input]:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Landing: new devtools lines slide in. */
+@keyframes demo-entry {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.demo-entry:first-child {
+  animation: demo-entry 260ms ease-out;
+}
+
+/* The landing's nav and content share one column, so the logo and the hero start on the same edge. */
+#nd-home-layout {
+  --fd-layout-width: 1200px;
+}

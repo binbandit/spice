@@ -1,0 +1,124 @@
+// The landing page says what the repository README says: its pitch, its code sample, its reasons and its
+// package table are read from README.md at build time, so the two never drift apart.
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { repoRoot } from "@/lib/markdown";
+
+/** A run of README text: plain, `code` or **strong**. */
+export interface Span {
+  readonly kind: "text" | "code" | "strong";
+  readonly text: string;
+}
+
+const SPAN = /`(?<code>[^`]+)`|\*\*(?<strong>[^*]+)\*\*/gu;
+
+export const spansOf = (markdown: string): Span[] => {
+  const spans: Span[] = [];
+  let at = 0;
+  for (const match of markdown.matchAll(SPAN)) {
+    if (match.index > at) {
+      spans.push({ kind: "text", text: markdown.slice(at, match.index) });
+    }
+    const { code, strong } = match.groups ?? {};
+    spans.push(
+      code === undefined
+        ? { kind: "strong", text: strong ?? "" }
+        : { kind: "code", text: code }
+    );
+    at = match.index + match[0].length;
+  }
+  if (at < markdown.length) {
+    spans.push({ kind: "text", text: markdown.slice(at) });
+  }
+  return spans;
+};
+
+const sectionOf = (readme: string, heading: string) => {
+  const start = readme.indexOf(`## ${heading}\n`);
+  if (start === -1) {
+    throw new Error(`README.md has no "## ${heading}" section`);
+  }
+  const body = readme.slice(start + heading.length + 4);
+  const end = body.indexOf("\n## ");
+  return end === -1 ? body : body.slice(0, end);
+};
+
+export interface Reason {
+  readonly title: string;
+  readonly body: Span[];
+}
+
+export interface PackageRow {
+  /** Package names as the table lists them (`orni-edge`, `orni-edge-tauri` share a row). */
+  readonly names: readonly string[];
+  /** Repo folder: `packages/core`, `crates`. */
+  readonly folder: string;
+  readonly summary: Span[];
+}
+
+const REASON = /^- \*\*(?<title>[^*]+?)\.?\*\* (?<body>.+)$/u;
+const PACKAGE_ROW =
+  /^\| \[(?<names>[^\]]+)\]\((?<folder>[^)]+)\) \| (?<summary>.+) \|$/u;
+const FENCE = /```tsx\n(?<code>[\s\S]+?)\n```/u;
+
+export const readReadme = async () => {
+  const readme = await readFile(path.join(repoRoot, "README.md"), "utf-8");
+  const pitch = readme
+    .split("\n\n")
+    .find((block) => block.startsWith("Orni is "));
+  const quickstart = sectionOf(readme, "60 seconds");
+  const example = FENCE.exec(quickstart)?.groups?.code;
+  // The sentences either side of the example: what it shows, and what the starter adds.
+  const around = quickstart.split(FENCE).map((part) =>
+    part
+      .trim()
+      .split("\n\n")
+      .filter((block) => block !== "" && !block.startsWith("```"))
+  );
+  const exampleIntro = around[0]?.at(-1)?.replace(/:$/u, ".");
+  const exampleOutro = around.at(-1)?.[0];
+  if (
+    pitch === undefined ||
+    example === undefined ||
+    exampleIntro === undefined ||
+    exampleOutro === undefined
+  ) {
+    throw new Error(
+      "README.md lost its pitch paragraph or its 60-second example"
+    );
+  }
+  const reasons = sectionOf(readme, "Why Orni")
+    .split("\n")
+    .flatMap((line): Reason[] => {
+      const groups = REASON.exec(line)?.groups;
+      return groups?.title === undefined
+        ? []
+        : [{ body: spansOf(groups.body ?? ""), title: groups.title }];
+    });
+  const packages = sectionOf(readme, "Packages")
+    .split("\n")
+    .flatMap((line): PackageRow[] => {
+      const groups = PACKAGE_ROW.exec(line)?.groups;
+      if (groups?.names === undefined || groups.folder === undefined) {
+        return [];
+      }
+      return [
+        {
+          folder: groups.folder,
+          names: groups.names
+            .split(",")
+            .map((name) => name.replaceAll("`", "").trim()),
+          summary: spansOf(groups.summary ?? ""),
+        },
+      ];
+    });
+  return {
+    example,
+    exampleIntro: spansOf(exampleIntro),
+    exampleOutro: spansOf(exampleOutro.replaceAll("\n", " ")),
+    packages,
+    pitch: spansOf(pitch.replaceAll("\n", " ")),
+    reasons,
+  };
+};

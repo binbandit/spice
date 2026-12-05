@@ -1,0 +1,119 @@
+// One page tree over the repository's own Markdown: the README as the introduction, docs/** as the guide, and
+// every package README under Packages. Nothing is copied; the collections point at the files in place.
+import { loader, update } from "fumadocs-core/source";
+import type { MetaData, VirtualFile } from "fumadocs-core/source";
+import { pageSchema } from "fumadocs-core/source/schema";
+import { applyMdxPreset } from "fumadocs-mdx/config";
+import { defineCollections } from "fumadocs-mdx/macro";
+import { z } from "zod";
+
+import { describe, remarkRepoMarkdown } from "@/lib/markdown";
+import { docsRoute } from "@/lib/shared";
+import { shikiThemes } from "@/lib/shiki";
+
+const schema = ({ source }: { readonly source: string }) => {
+  const derived = describe(source, "Introduction");
+  return pageSchema.extend({
+    description: z.string().default(derived.description),
+    title: z.string().default(derived.title),
+  });
+};
+
+const mdxOptions = applyMdxPreset({
+  rehypeCodeOptions: { themes: shikiThemes },
+  remarkPlugins: (plugins) => [remarkRepoMarkdown, ...plugins],
+});
+
+const guide = defineCollections({
+  dir: "../docs",
+  mdxOptions,
+  schema,
+  type: "doc",
+});
+
+const repoPages = defineCollections({
+  dir: "..",
+  files: ["README.md", "packages/*/README.md", "crates/README.md"],
+  mdxOptions,
+  schema,
+  type: "doc",
+});
+
+// Package pages in the order a reader meets them: the model, the backend, the app, then tooling.
+const packageOrder = [
+  "core",
+  "react",
+  "rpc",
+  "transport-memory",
+  "transport-message-port",
+  "transport-tauri",
+  "transport-frames",
+  "crates",
+  "navigation",
+  "deep-links",
+  "scheduling",
+  "devtools",
+  "create-orni-app",
+];
+
+const meta = (
+  folder: string,
+  data: MetaData
+): VirtualFile<{ pageData: never; metaData: MetaData }> => ({
+  data,
+  path: folder === "" ? "meta.json" : `${folder}/meta.json`,
+  type: "meta",
+});
+
+/** `README.md` -> `index.md`, `packages/core/README.md` -> `packages/core.md`, `crates/README.md` -> `packages/crates.md`. */
+const repoPagePath = (path: string) =>
+  path === "README.md"
+    ? "index.md"
+    : `packages/${path.split("/").at(-2) ?? path}.md`;
+
+const repoSource = update(repoPages.toFumadocsSource())
+  .page((page) => ({ ...page, path: repoPagePath(page.path) }))
+  .build();
+
+export const source = loader({
+  baseUrl: docsRoute,
+  source: {
+    guide: guide.toFumadocsSource(),
+    repo: repoSource,
+    // Order and section titles of the sidebar.
+    tree: {
+      files: [
+        meta("", {
+          pages: [
+            "index",
+            "---Guide---",
+            "concepts",
+            "react",
+            "rpc",
+            "navigation",
+            "deep-links",
+            "scheduling",
+            "devtools",
+            "testing",
+            "---For coding agents---",
+            "agents/building-an-app",
+            "packages",
+          ],
+        }),
+        meta("packages", { pages: packageOrder, title: "Packages" }),
+      ],
+    },
+  },
+});
+
+/** The repository file a page comes from, for "Edit on GitHub". */
+export const repoPathOf = (pagePath: string) => {
+  if (pagePath === "index.md") {
+    return "README.md";
+  }
+  const pkg = /^packages\/(?<name>.+)\.md$/u.exec(pagePath)?.groups?.name;
+  if (pkg === "crates") {
+    return "crates/README.md";
+  }
+  return pkg === undefined ? `docs/${pagePath}` : `packages/${pkg}/README.md`;
+};
