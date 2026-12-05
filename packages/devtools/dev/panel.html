@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Devtools</title>
+    <style>
+      html,
+      body,
+      #panel {
+        height: 100%;
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="panel"></div>
+    <script type="module">
+      import { mountDevtoolsPanel } from "@usespice/devtools/panel";
+
+      const theme =
+        new URLSearchParams(location.search).get("theme") ?? "system";
+      document.documentElement.style.colorScheme =
+        theme === "system" ? "light dark" : theme;
+      mountDevtoolsPanel(document.getElementById("panel"), { theme });
+    </script>
+  </body>
+</html>
