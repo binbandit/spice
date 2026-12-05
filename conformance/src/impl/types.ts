@@ -611,6 +611,10 @@ export interface Brand {
   readonly name: string;
   /** Standard Schema `vendor` stamped on rpc validators. Original "dune". */
   readonly schemaVendor: string;
+  /** Prefix of the user-timing measure a frame policy records for a slow frame. Original "dune.slow-frame:". */
+  readonly slowFramePrefix?: string;
+  /** `Symbol.for` key of the globalThis record that turns on session render tracing. Original "dune.render-trace.session". */
+  readonly renderTraceSession?: string;
 }
 
 export interface Implementation {

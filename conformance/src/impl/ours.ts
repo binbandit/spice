@@ -1,11 +1,13 @@
 import * as core from "@orni/core";
+import type { RenderEvent } from "@orni/core";
 import * as deepLinks from "@orni/deep-links";
 import * as navigation from "@orni/navigation";
+import * as tracing from "@orni/navigation/tracing";
 import * as react from "@orni/react";
 import * as rpc from "@orni/rpc";
 import * as scheduling from "@orni/scheduling";
 
-import type { NavigationApi } from "@/impl/navigation-types";
+import type { NavigationApi, RenderTraceEvent } from "@/impl/navigation-types";
 import type { CoreApi, Implementation, ReactApi, RpcApi } from "@/impl/types";
 
 // Our packages mapped onto the API the conformance suite drives; every member relates structurally, no casts.
@@ -25,6 +27,25 @@ const coreApi: CoreApi = {
   memberOf: core.memberOf,
   storeFamily: core.storeFamily,
   valueOf: core.valueOf,
+};
+
+/** Our render event as the suite's: the boundary (and, for a shown fallback, its entrypoint). */
+const traceEventOf = (event: RenderEvent): RenderTraceEvent => {
+  switch (event.kind) {
+    case "first-presented": {
+      return { kind: event.kind };
+    }
+    case "fallback-shown": {
+      return {
+        boundary: event.boundary,
+        entrypoint: event.entrypoint ?? "home",
+        kind: event.kind,
+      };
+    }
+    default: {
+      return { boundary: event.boundary, kind: event.kind };
+    }
+  }
 };
 
 const reactApi: ReactApi = {
@@ -92,6 +113,9 @@ const navigationApi: NavigationApi = {
   hidden: navigation.hidden,
   listTilePanes: navigation.listTilePanes,
   loadTranscriptCard: navigation.loadTranscriptCard,
+  traceRenders: (listener) => ({
+    record: (event: RenderEvent) => listener(traceEventOf(event)),
+  }),
   locationText: navigation.locationText,
   parseLocation: navigation.parseLocation,
   parseTileSet: navigation.parseTileSet,
@@ -113,6 +137,7 @@ export const loadOurs = (): Promise<Implementation> =>
       devtoolsHook: core.DEVTOOLS_HOOK_GLOBAL,
       edgeFramePrefix: rpc.EDGE_FRAME_SOURCE,
       name: navigation.PRODUCT,
+      renderTraceSession: tracing.RENDER_TRACE_SESSION_KEY,
       rpcPrefix: rpc.CHANNEL_PREFIX,
       schemaVendor: rpc.SCHEMA_VENDOR,
       viewTransitionPrefix: navigation.VIEW_TRANSITION_PREFIX,

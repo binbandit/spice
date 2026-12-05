@@ -6,7 +6,7 @@ import { createRequire } from "node:module";
 import type { ComponentType } from "react";
 
 import type { DeepLinksApi } from "@/impl/deep-link-types";
-import type { NavigationApi } from "@/impl/navigation-types";
+import type { NavigationApi, RenderTraceEvent } from "@/impl/navigation-types";
 import type { SchedulingApi, SchedulingClock } from "@/impl/scheduling-types";
 import type { CoreApi, Implementation, ReactApi, RpcApi } from "@/impl/types";
 
@@ -88,7 +88,40 @@ const documentNames = [
   "createDebouncePolicy",
   "createIdlePolicy",
   "createTtlPolicy",
+  "createFramePolicy",
+  "createCadencePolicy",
+  "createDocumentActivity",
 ] as const satisfies readonly (keyof OracleDocument)[];
+
+const ignore = () => {
+  // the contract keeps no timings
+};
+/**
+ * The original's tracing sink: the runtime calls these hooks from its view and layout `<Profiler>`s, loading-view
+ * effects and boot measure. The adapter keeps the facts the contract normalizes and ignores the timings.
+ */
+const originalRenderTracing = (
+  listener: (event: RenderTraceEvent) => void
+) => ({
+  attachMeasures: ignore,
+  attachNavigation: ignore,
+  noteBoot: (boot: { readonly presentedMs: number | null }) => {
+    if (boot.presentedMs !== null) {
+      listener({ kind: "first-presented" });
+    }
+  },
+  noteBoundaryCommit: ignore,
+  noteBoundaryDismiss: (boundary: string) =>
+    listener({ boundary, kind: "view-dismissed" }),
+  noteBoundaryPostCommit: ignore,
+  noteBoundaryRender: (boundary: string) =>
+    listener({ boundary, kind: "render" }),
+  noteFallbackHidden: (boundary: string) =>
+    listener({ boundary, kind: "fallback-dismissed" }),
+  noteFallbackInserted: ignore,
+  noteFallbackShown: (boundary: string, entrypoint: string) =>
+    listener({ boundary, entrypoint, kind: "fallback-shown" }),
+});
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -169,6 +202,8 @@ export const loadOriginal = async (): Promise<Implementation> => {
       name: "Dune",
       rpcPrefix: "dune-rpc",
       schemaVendor: "dune",
+      slowFramePrefix: "dune.slow-frame:",
+      renderTraceSession: "dune.render-trace.session",
       viewTransitionPrefix: "dune",
     },
     core: {
@@ -221,6 +256,7 @@ export const loadOriginal = async (): Promise<Implementation> => {
         const module = await view.load();
         return module.default;
       },
+      traceRenders: originalRenderTracing,
       createNavigationRuntime: namespace.createNavigationRuntime,
       declareSurfaces: namespace.declareSurfaces,
       decodeHistory: namespace.decodeHistory,

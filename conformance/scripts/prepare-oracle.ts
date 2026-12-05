@@ -5,12 +5,15 @@
 // fails loudly instead of loading something half-patched:
 //   1. startup-shared chunk: point its static imports at the app's runtime and at our patched document chunk, hand the
 //      bundled React modules over to the repo's React (one React instance for the binding and @testing-library), and
-//      append one `export { ... }` naming the internal store/RPC functions the conformance suite drives.
+//      append one `export { ... }` naming the internal store/RPC functions the conformance suite drives. Its lazy
+//      import of the render-trace session module points at the cache's copy (4).
 //   2. document chunk: drop its top-level boot statements (they would import and boot the whole app) and export the
 //      scheduling policies it defines.
 //   3. electron-main/dune-devtools.cjs: stub `require("electron")` and expose `serveEdge`, its RPC helpers, the deep-link
 //      declarations and the scheduling clock and boundary policy.
-//   4. Two slices that ship only inside process bundles we must not run: the deep-link intake (electron-main/host.cjs)
+//   4. render-trace session and collector chunks, which the startup-shared chunk imports lazily when a session record
+//      is on globalThis: their imports point at the rewritten chunks so the lazy import resolves inside the cache.
+//   5. Two slices that ship only inside process bundles we must not run: the deep-link intake (electron-main/host.cjs)
 //      and the serial policy (engine/engine.cjs). Each is cut between anchors and wrapped as a CommonJS module.
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -187,6 +190,21 @@ const documentExports = [
     as: "createTtlPolicy",
     local: "C",
   },
+  {
+    anchor: "function V(e){return ee({...e,report:e.report??B})}",
+    as: "createFramePolicy",
+    local: "V",
+  },
+  {
+    anchor: "function de(e){return ae({...e,report:e.report??B})}",
+    as: "createCadencePolicy",
+    local: "de",
+  },
+  {
+    anchor: "function o(){let e=new Set,t=`focused`,n=()=>{let e=r();",
+    as: "createDocumentActivity",
+    local: "o",
+  },
 ] as const;
 
 // Names in electron-main/dune-devtools.cjs (unminified, original names) that the suite drives.
@@ -235,11 +253,18 @@ const serialSlices = [
 
 const runtimeImport = /from"\.\/(?<file>rolldown-runtime-[\w-]+\.js)"/gu;
 const documentImport = /from"\.\/(?<file>document-[\w-]+\.js)"/gu;
+const chunkImport = /from"\.\/(?<file>startup-shared-[\w-]+\.js)"/gu;
+const collectorImport = /from"\.\/(?<file>collector-[\w-]+\.js)"/gu;
+// The lazy import of the render-trace session module, the one of the chunk's session imports that composes tracing.
+const sessionImport =
+  /import\(`\.\/(?<file>session-[\w-]+\.js)`\)(?=;return\{composeSessionRenderTracing:)/gu;
 const factoryCall = /t\.exports=\w+\(\)/u;
 
 export interface OracleFiles {
   readonly chunk: string;
   readonly document: string;
+  readonly session: string;
+  readonly collector: string;
   readonly serve: string;
   readonly intake: string;
   readonly serial: string;
@@ -313,6 +338,12 @@ const rewriteChunk = (source: string, assetsDir: string): string => {
     'from"./document.js"',
     "document"
   );
+  out = replaceOnce(
+    out,
+    singleImport(out, sessionImport, "session import").text,
+    "import(`./session.js`)",
+    "session"
+  );
   for (const swap of reactSwaps) {
     const swapped = swap.find.replace(
       factoryCall,
@@ -342,6 +373,31 @@ const rewriteDocument = (source: string): string => {
     assertOnce(source, entry.anchor, entry.as);
   }
   return `${source.slice(0, start)}${source.slice(end)}\nexport{${exportList(documentExports)}};\n`;
+};
+
+/** The render-trace session module: its collector import points at the rewritten collector. */
+const rewriteSession = (source: string): string =>
+  replaceOnce(
+    source,
+    singleImport(source, collectorImport, "collector import").text,
+    'from"./collector.js"',
+    "collector"
+  );
+
+/** The render-trace collector: its imports point at the rewritten document and startup-shared chunks. */
+const rewriteCollector = (source: string): string => {
+  const out = replaceOnce(
+    source,
+    singleImport(source, documentImport, "collector document import").text,
+    'from"./document.js"',
+    "collector document"
+  );
+  return replaceOnce(
+    out,
+    singleImport(out, chunkImport, "collector chunk import").text,
+    'from"./startup-shared.js"',
+    "collector chunk"
+  );
 };
 
 const rewriteServe = (source: string): string => {
@@ -398,6 +454,20 @@ export const prepareOracle = (
     ),
     "utf-8"
   );
+  const sessionSource = readFileSync(
+    path.join(
+      assetsDir,
+      singleImport(chunkSource, sessionImport, "session import").file
+    ),
+    "utf-8"
+  );
+  const collectorSource = readFileSync(
+    path.join(
+      assetsDir,
+      singleImport(sessionSource, collectorImport, "collector import").file
+    ),
+    "utf-8"
+  );
   const serveSource = readFileSync(
     path.join(distDir, "electron-main/dune-devtools.cjs"),
     "utf-8"
@@ -414,9 +484,13 @@ export const prepareOracle = (
   const outDir = path.join(
     cacheDir,
     fingerprint(
+      // This script's own text, so a change to the rewrites makes a fresh cache.
+      readFileSync(import.meta.filename, "utf-8"),
       bundlePath,
       chunkSource,
       documentSource,
+      sessionSource,
+      collectorSource,
       serveSource,
       hostSource,
       engineSource
@@ -424,16 +498,20 @@ export const prepareOracle = (
   );
   const files: OracleFiles = {
     chunk: path.join(outDir, "startup-shared.js"),
+    collector: path.join(outDir, "collector.js"),
     document: path.join(outDir, "document.js"),
     intake: path.join(outDir, "intake.cjs"),
     serial: path.join(outDir, "serial.cjs"),
     serve: path.join(outDir, "serve.cjs"),
+    session: path.join(outDir, "session.js"),
   };
   if (Object.values(files).every((file) => existsSync(file))) {
     return files;
   }
   mkdirSync(outDir, { recursive: true });
   writeFileSync(files.document, rewriteDocument(documentSource));
+  writeFileSync(files.session, rewriteSession(sessionSource));
+  writeFileSync(files.collector, rewriteCollector(collectorSource));
   writeFileSync(files.serve, rewriteServe(serveSource));
   writeFileSync(files.intake, sliceIntake(hostSource));
   writeFileSync(files.serial, sliceSerial(engineSource));

@@ -201,6 +201,32 @@ export const Root = ({ app }: { readonly app: App }) => (
 - Each screen gets an error boundary (`error.tsx`, or a default with Retry), a Suspense boundary (`loading.tsx`), and its ancestors' `layout.tsx`.
 - Opens and history moves commit as transitions, with view transition types `orni:open`, `orni:replace`, `orni:close`, `orni:back`, `orni:forward`. Pass `transition={{ enter, exit, update }}` to a slot for `<ViewTransition>` classes.
 
+### Render tracing and budgets
+
+Views report how long they render and how long their `loading.tsx` shows. Pass a sink and budgets to `createOrniApp`:
+
+```ts
+import { createStore } from "@orni/core";
+import { createOrniApp } from "@orni/navigation";
+import { portSink } from "@orni/navigation/tracing";
+import { modules } from "virtual:orni/catalog";
+
+const { port1 } = new MessageChannel();
+
+export const app = createOrniApp(modules, {
+  navigation: {
+    facts: createStore({}, { name: "facts" }),
+    onEntrypointError: (error) => console.error(error),
+  },
+  // Or otlpSink({ endpoint }) for an OpenTelemetry collector, named after the app id.
+  tracing: portSink(port1),
+  // Milliseconds per budget id: `<slot>:<feature>[/<segments>]`, or `home`.
+  budgets: { "workspace:notes": 16 },
+});
+```
+
+A render or loading wait past its budget is flagged `overBudget` and measured on the performance timeline as `orni.over-budget:<budgetId>`. React reports renders only in development and profiling builds; loading waits, `view-dismissed` and `first-presented` (the first workspace view or home on screen) are reported in every build. Without a `tracing` option, a host can still collect traces by setting `globalThis[Symbol.for("orni.render-trace.session")] = { sampleRate: 1, port }` before the app loads; only then does the app load its sink module. With nothing listening, tracing costs nothing. Devtools show the events on the app target (`watchRenders`, `budgets`).
+
 ## Surfaces
 
 `workspace` and `overlay` always exist (both `single`). `declareSurfaces(kinds, options)` adds more:

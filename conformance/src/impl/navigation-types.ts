@@ -537,18 +537,44 @@ export interface LinkPolicy {
   }) => "browser" | "app";
   readonly disposition?: (event: MouseEvent) => Disposition;
 }
+/**
+ * What an app's render tracing reports, normalized across the implementations' sinks (`traceRenders`). A boundary is
+ * the entrypoint id of a view, `layout:<id>` of a layout, `<boundary>#<tile identity>` inside `<Orni.Tile>`, or
+ * `home` for the home view.
+ */
+export type RenderTraceEvent =
+  | { readonly kind: "render"; readonly boundary: string }
+  | {
+      readonly kind: "fallback-shown";
+      readonly boundary: string;
+      /** The entrypoint whose loading view shows. */
+      readonly entrypoint: string;
+    }
+  | { readonly kind: "fallback-dismissed"; readonly boundary: string }
+  | { readonly kind: "view-dismissed"; readonly boundary: string }
+  /** Once, when the first workspace or home boundary commits. */
+  | { readonly kind: "first-presented" };
+/** An implementation's render-tracing sink, made by `traceRenders`; only ever handed back to `createOrniApp`. */
+export type RenderTracing = object;
+
 export interface OrniAppOptions<Facts, Deps> {
   readonly surfaces?: Surfaces;
   readonly links?: LinkPolicy;
   readonly navigation: RuntimeOptions<Facts, Deps>;
   readonly stores?: StoreRegistry;
   readonly clock?: Clock;
+  readonly tracing?: RenderTracing;
 }
 export interface OrniApp {
   readonly catalog: Catalog;
   readonly runtime: NavigationRuntime;
   readonly stores?: StoreRegistry;
   readonly links?: LinkPolicy;
+  /**
+   * The app's tracing sink once attached: the `tracing` option, else the one a session record on globalThis composes,
+   * else null. Optional until ours provides it.
+   */
+  readonly tracing?: Promise<unknown> | null;
 }
 export interface SlotTransition {
   readonly enter?: string;
@@ -651,6 +677,10 @@ export interface NavigationApi {
    * because its props are the implementation's (the transcript entry it renders). Optional until ours provides it.
    */
   loadTranscriptCard?(card: TranscriptCardEntry): Promise<unknown>;
+  /** A tracing sink for `createOrniApp(..., { tracing })` that reports to `listener`. Optional until ours provides it. */
+  readonly traceRenders?: (
+    listener: (event: RenderTraceEvent) => void
+  ) => RenderTracing;
 
   createNavigationRuntime<Facts, Deps>(
     catalog: Catalog,
@@ -667,10 +697,11 @@ export interface NavigationApi {
   listTilePanes(panes: Panes): readonly PaneNode[];
   focusedTileTab(row: TileRow | null): Link | null;
 
-  readonly createOrniApp: <Facts, Deps>(
+  // Method syntax: `options.tracing` is a sink the implementation made (`traceRenders`).
+  createOrniApp<Facts, Deps>(
     modules: readonly CatalogModule[],
     options: OrniAppOptions<Facts, Deps>
-  ) => OrniApp;
+  ): OrniApp;
   readonly Orni: OrniComponents;
   readonly Link: (props: LinkProps) => ReactNode;
   readonly EntrypointBoundary: ComponentType<{
