@@ -1,0 +1,14 @@
+{
+  "name": "@usespice/conformance",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@usespice/core": "workspace:*",
+    "@usespice/deep-links": "workspace:*",
+    "@usespice/navigation": "workspace:*",
+    "@usespice/react": "workspace:*",
+    "@usespice/rpc": "workspace:*",
+    "@usespice/scheduling": "workspace:*"
+  }
+}
