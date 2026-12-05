@@ -11,6 +11,9 @@
 | `createIdlePolicy({ name, idleMs })` | `arm(fn)` with `kick()` to postpone. |
 | `createTtlPolicy({ name, ttlMs })` | `arm(key, fn)` per key: expiry timers. |
 | `createSerialPolicy({ name })` | `run(work)` one at a time, `runKeyed(key, work)` per lane; a failure never blocks its lane. |
+| `createCadencePolicy({ name, intervalMs, unfocusedIntervalMs?, hiddenIntervalMs?, activity?, retry?, jitter?, leading? })` | `start(tick, signal?)` polls: it ticks, waits one interval for the current activity after the tick settles, and ticks again. `poke()` ticks now; a failed tick retries through `retry` or stops the loop. |
+| `createFramePolicy({ name, park? })` | `arm(run)` runs `run({ timestampMs, elapsedMs, frame })` every animation frame until it returns `"done"`; it parks while the document is hidden (or the window blurred), and a run over 50 ms is measured as `orni.slow-frame:<name>`. |
+| `createDocumentActivity()` | The activity a cadence follows: `read()` gives `focused`, `unfocused` or `hidden`; `subscribe(listener)` hears each change. |
 | `realClock` | `now()`, `monotonicNow()`, `schedule(delayMs, run)`. |
 
 ```ts
@@ -39,4 +42,32 @@ export const pull = (signal: AbortSignal) =>
   );
 ```
 
-Typical uses in an app: a debounce policy for saving a text field, a TTL policy as a family's `keep` (collect a member after it has been unheld for a while), a serial policy so writes to one record never overlap, and retry plus deadline inside a resource's `read`.
+Polling while something is shown, slower when the window is in the background and paused while it is hidden:
+
+```ts
+import { createResourceStore } from "@orni/core";
+import { createCadencePolicy, createDocumentActivity } from "@orni/scheduling";
+
+const poll = createCadencePolicy({
+  name: "inbox.poll",
+  intervalMs: 5000,
+  unfocusedIntervalMs: 30_000,
+  hiddenIntervalMs: null,
+  activity: createDocumentActivity(),
+  jitter: "equal",
+});
+
+export const inbox = createResourceStore({
+  name: "inbox",
+  read: async (): Promise<unknown> => (await fetch("/inbox")).json(),
+  // While anything shows the inbox, re-read it on the cadence; the cleanup stops the loop.
+  onObserved: () =>
+    poll.start(async () => {
+      await inbox.refresh();
+    }).dispose,
+});
+```
+
+A failed tick stops the cadence and reports through `report` (by default one `console.warn` naming the policy, the reason and the error's class, never its message). Pass a `retry` policy to keep polling through failures. Cadences and frame loops never report a `dispose` or `cancel`.
+
+Typical uses in an app: a debounce policy for saving a text field, a TTL policy as a family's `keep` (collect a member after it has been unheld for a while), a serial policy so writes to one record never overlap, retry plus deadline inside a resource's `read`, a cadence to poll, and a frame policy for an animation driven from a store.

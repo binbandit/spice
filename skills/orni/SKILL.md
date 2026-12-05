@@ -21,7 +21,7 @@ Orni apps keep state in stores outside React. Stores load only while something r
 - One `store.ts` per feature, one `declareStore` in it. The handle: `value` (the main store, named exactly as the declaration) plus other stores (`<name>.<part>`), families (members `<family>:<key>`) and commands.
 - Ports are app-wide: add a client to `AppPorts` and `createPorts()` in `src/app/ports.ts` (registered on `@orni/core`'s `Register`), and every `create({ ports })` sees it typed. Do not annotate `create`'s context unless a store needs ports the app does not register.
 - `dependencies: [otherDeclaration]` types `deps.<name>` with what that store creates.
-- Start subscriptions and watches in `onObserved` and return the cleanup. Never load from a component effect or at import time.
+- Start subscriptions and watches in `onObserved` and return the cleanup. Never load from a component effect or at import time. To poll, start a `createCadencePolicy` (with `activity: createDocumentActivity()`) there and return its `dispose`.
 - Resources for backend data: `createResourceStore({ name, read })`. Pushes go in with `ingest(value)` or `refresh()` (with `quietRevalidation` to avoid loading flashes).
 - `default` commits for direct input; `transition` for backend data and for writes during render.
 - Screens: `src/features/<feature>/<slot>/entrypoint.ts` (`export default defineEntrypoint({...})`) plus a default-exported `view.tsx`; optional `loading.tsx`, `error.tsx`, `layout.tsx`. Ids: `view:<feature>` (workspace), `overlay:<feature>`, `<slot>:<feature>`, nested `.../<child>`.

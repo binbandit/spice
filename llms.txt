@@ -25,7 +25,7 @@ Start an app with `bun create orni-app my-app`. Its `AGENTS.md` states the conve
 - [RPC edges and transports](docs/rpc.md): `declareRpcEdge`, validators, `serveEdge`, trust policies, `bridgeEdge`, failure codes, memory / MessagePort / Tauri transports, the Rust crates
 - [Navigation](docs/navigation.md): file layout, `defineEntrypoint`, links, `createOrniApp`, `Orni.Root`, surfaces, `useAppNavigation`, leave guards, history, tilesets
 - [Deep links](docs/deep-links.md): `declareDeepLinkSurface`, `deepLinkRoute`, `createDeepLinkIntake`
-- [Scheduling](docs/scheduling.md): retry, deadline, debounce, idle, TTL, serial and boundary policies, the clock seam
+- [Scheduling](docs/scheduling.md): retry, deadline, debounce, idle, TTL, serial, boundary, cadence and frame policies, the clock seam
 - [Devtools](docs/devtools.md): overlay, standalone panel, agent bridge and the `orni-devtools` CLI
 
 ## Package READMEs
