@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import { Anybody, Instrument_Sans, Martian_Mono } from "next/font/google";
 import type { ReactNode } from "react";
 
 import { Provider } from "@/components/provider";
@@ -7,16 +7,21 @@ import { basePath, tagline } from "@/lib/shared";
 
 import "./global.css";
 
-// Archivo carries both voices: its expanded width for headings, its normal width for reading.
-const archivo = Archivo({
+// Three voices: Anybody at its widest for the monumental display, Instrument Sans for reading, and Martian
+// Mono for the instruments and the code.
+const anybody = Anybody({
   axes: ["wdth"],
   subsets: ["latin"],
-  variable: "--font-archivo",
+  variable: "--font-anybody",
 });
-const plexMono = IBM_Plex_Mono({
+const instrument = Instrument_Sans({
   subsets: ["latin"],
-  variable: "--font-plex-mono",
-  weight: ["400", "500"],
+  variable: "--font-instrument",
+});
+const martian = Martian_Mono({
+  axes: ["wdth"],
+  subsets: ["latin"],
+  variable: "--font-martian",
 });
 
 export const metadata: Metadata = {
@@ -42,14 +47,14 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { color: "#ffffff", media: "(prefers-color-scheme: light)" },
-    { color: "#0d1117", media: "(prefers-color-scheme: dark)" },
+    { color: "#f8f1e4", media: "(prefers-color-scheme: light)" },
+    { color: "#12142a", media: "(prefers-color-scheme: dark)" },
   ],
 };
 
 const RootLayout = ({ children }: { readonly children: ReactNode }) => (
   <html
-    className={`${archivo.variable} ${plexMono.variable}`}
+    className={`${anybody.variable} ${instrument.variable} ${martian.variable}`}
     lang="en"
     suppressHydrationWarning
   >

@@ -61,6 +61,22 @@ const REASON = /^- \*\*(?<title>[^*]+?)\.?\*\* (?<body>.+)$/u;
 const PACKAGE_ROW =
   /^\| \[(?<names>[^\]]+)\]\((?<folder>[^)]+)\) \| (?<summary>.+) \|$/u;
 const FENCE = /```tsx\n(?<code>[\s\S]+?)\n```/u;
+const SHELL = /```sh\n(?<commands>[\s\S]+?)\n```/u;
+
+/** The version the packages are released at, from `@orni/core`'s manifest (they move together). */
+export const readVersion = async () => {
+  const manifest: unknown = JSON.parse(
+    await readFile(path.join(repoRoot, "packages/core/package.json"), "utf-8")
+  );
+  const version =
+    typeof manifest === "object" && manifest !== null && "version" in manifest
+      ? manifest.version
+      : undefined;
+  if (typeof version !== "string") {
+    throw new TypeError("packages/core/package.json has no version");
+  }
+  return version;
+};
 
 export const readReadme = async () => {
   const readme = await readFile(path.join(repoRoot, "README.md"), "utf-8");
@@ -69,6 +85,7 @@ export const readReadme = async () => {
     .find((block) => block.startsWith("Orni is "));
   const quickstart = sectionOf(readme, "60 seconds");
   const example = FENCE.exec(quickstart)?.groups?.code;
+  const commands = SHELL.exec(quickstart)?.groups?.commands?.split("\n");
   // The sentences either side of the example: what it shows, and what the starter adds.
   const around = quickstart.split(FENCE).map((part) =>
     part
@@ -81,11 +98,12 @@ export const readReadme = async () => {
   if (
     pitch === undefined ||
     example === undefined ||
+    commands === undefined ||
     exampleIntro === undefined ||
     exampleOutro === undefined
   ) {
     throw new Error(
-      "README.md lost its pitch paragraph or its 60-second example"
+      "README.md lost its pitch paragraph or its 60-second commands and example"
     );
   }
   const reasons = sectionOf(readme, "Why Orni")
@@ -114,6 +132,7 @@ export const readReadme = async () => {
       ];
     });
   return {
+    commands,
     example,
     exampleIntro: spansOf(exampleIntro),
     exampleOutro: spansOf(exampleOutro.replaceAll("\n", " ")),
@@ -121,4 +140,18 @@ export const readReadme = async () => {
     pitch: spansOf(pitch.replaceAll("\n", " ")),
     reasons,
   };
+};
+
+/** The screen folders from docs/navigation.md ("## Files"): the tree the Terrain stage draws as a map. */
+export const readScreenTree = async () => {
+  const navigation = await readFile(
+    path.join(repoRoot, "docs/navigation.md"),
+    "utf-8"
+  );
+  const tree = /## Files\n\n```\n(?<tree>[\s\S]+?)\n```/u.exec(navigation)
+    ?.groups?.tree;
+  if (tree === undefined) {
+    throw new Error('docs/navigation.md lost the file tree under "## Files"');
+  }
+  return tree.split("\n");
 };

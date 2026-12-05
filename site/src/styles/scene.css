@@ -1,0 +1,795 @@
+/*
+ * The hero scene. Every color is a token so night can recolor the same desert: day is golden hour with the
+ * sun low on the horizon, night is the moon in the same place. Ridges run 1 (horizon) to 6 (under the craft).
+ */
+:root {
+  --sky-0: #efd9b4;
+  --sky-1: #f4cf9a;
+  --sky-2: #f6b979;
+  --sky-3: #f39a5c;
+  --sun-disc: #fff3d6;
+  --sun-glow: #ffcf86;
+  --hero-title: #2a140a;
+  --hero-ink: rgb(54 24 9 / 0.82);
+  --hud-ink: rgb(64 28 10 / 0.62);
+  --hud-strong: #3a1608;
+  --hud-line: rgb(64 28 10 / 0.38);
+
+  --d1-lit: #f2b47f;
+  --d1-shade: #e59d6c;
+  --d2-lit: #eda66a;
+  --d2-shade: #d98552;
+  --d3-lit: #e6944f;
+  --d3-shade: #c86c38;
+  --d4-lit: #db7f3a;
+  --d4-shade: #b05427;
+  --d5-lit: #cb6c2c;
+  --d5-shade: #923f1a;
+  --d6-lit: #b45a22;
+  --d6-shade: #6f2c12;
+  --rim: #ffe3b4;
+
+  --craft-pod: #b7552a;
+  --craft-pod-lit: #e08a52;
+  --craft-pod-shade: #6e2c10;
+  --craft-membrane: rgb(255 247 232 / 0.42);
+  --craft-trail: rgb(255 247 232 / 0.2);
+  --craft-vein: rgb(74 32 12 / 0.3);
+  --craft-spar: #3a170a;
+  --craft-canopy: #2a1208;
+  --craft-shadow: rgb(84 30 8 / 0.42);
+}
+
+.dark {
+  --sky-0: #070921;
+  --sky-1: #10143a;
+  --sky-2: #222760;
+  --sky-3: #3d3f7a;
+  --sun-disc: #f3eee2;
+  --sun-glow: #8f92d6;
+  --hero-title: #f1eadc;
+  --hero-ink: rgb(226 224 246 / 0.82);
+  --hud-ink: rgb(214 214 246 / 0.6);
+  --hud-strong: #f6dcae;
+  --hud-line: rgb(214 214 246 / 0.32);
+
+  --d1-lit: #4a4c80;
+  --d1-shade: #3e3f73;
+  --d2-lit: #4c4c7c;
+  --d2-shade: #37386a;
+  --d3-lit: #4f4c78;
+  --d3-shade: #2f305f;
+  --d4-lit: #514d74;
+  --d4-shade: #282954;
+  --d5-lit: #534d6e;
+  --d5-shade: #212247;
+  --d6-lit: #534c68;
+  --d6-shade: #1a1b3c;
+  --rim: #c9c8f0;
+
+  --craft-pod: #4a3f62;
+  --craft-pod-lit: #a39cc4;
+  --craft-pod-shade: #1d1838;
+  --craft-membrane: rgb(214 214 255 / 0.22);
+  --craft-trail: rgb(214 214 255 / 0.1);
+  --craft-vein: rgb(236 236 255 / 0.35);
+  --craft-spar: #d8d4f0;
+  --craft-canopy: #ffcf7a;
+  --craft-shadow: rgb(6 6 24 / 0.55);
+}
+
+.hero {
+  --band: max(44%, 25vw);
+  --craft: clamp(150px, 15.5vw, 250px);
+  --beat: 0.11s;
+  color: var(--hero-ink);
+  height: 100svh;
+  isolation: isolate;
+  margin-top: -3.5rem;
+  max-height: 1080px;
+  min-height: 640px;
+  overflow: hidden;
+  position: relative;
+}
+
+.hero-sky {
+  background: linear-gradient(
+    to bottom,
+    var(--sky-0) 0%,
+    var(--sky-1) 34%,
+    var(--sky-2) 56%,
+    var(--sky-3) 72%
+  );
+  inset: -10% 0 0;
+  position: absolute;
+}
+
+.hero-stars {
+  display: none;
+  fill: #f4f1ff;
+  height: 100%;
+  inset: 0;
+  position: absolute;
+  width: 100%;
+}
+
+.dark .hero-stars {
+  display: block;
+}
+
+.hero-star-twinkle {
+  animation: twinkle 3.4s ease-in-out infinite alternate;
+}
+
+@keyframes twinkle {
+  to {
+    opacity: 0.25;
+  }
+}
+
+.hero-orb {
+  aspect-ratio: 1;
+  left: 71%;
+  position: absolute;
+  top: calc(100% - var(--band) * 0.9);
+  translate: -50% -50%;
+  width: clamp(420px, 50vw, 720px);
+}
+
+.hero-sun {
+  display: block;
+  height: 100%;
+  overflow: visible;
+  width: 100%;
+}
+
+.hero-sun-disc {
+  fill: var(--sun-disc);
+}
+
+.hero-moon {
+  display: none;
+  fill: #aaa3c2;
+  fill-opacity: 0.16;
+}
+
+.dark .hero-sun-disc {
+  display: none;
+}
+
+.dark .hero-moon {
+  display: block;
+}
+
+.hero-moon > circle:first-child {
+  fill-opacity: 1;
+}
+
+.hero-band {
+  bottom: 0;
+  height: var(--band);
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.hero-dune {
+  bottom: 0;
+  height: 100%;
+  left: -4%;
+  position: absolute;
+  width: 108%;
+}
+
+.dune-body {
+  fill: var(--lit);
+}
+
+.dune-shade {
+  fill: var(--shade);
+}
+
+.dune-rim {
+  fill: none;
+  opacity: var(--rim-opacity);
+  stroke: var(--rim);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+}
+
+.hero-dune-1 {
+  --lit: var(--d1-lit);
+  --shade: var(--d1-shade);
+  --rim-opacity: 0.9;
+}
+
+.hero-dune-2 {
+  --lit: var(--d2-lit);
+  --shade: var(--d2-shade);
+  --rim-opacity: 0.75;
+}
+
+.hero-dune-3 {
+  --lit: var(--d3-lit);
+  --shade: var(--d3-shade);
+  --rim-opacity: 0.6;
+}
+
+.hero-dune-4 {
+  --lit: var(--d4-lit);
+  --shade: var(--d4-shade);
+  --rim-opacity: 0.45;
+}
+
+.hero-dune-5 {
+  --lit: var(--d5-lit);
+  --shade: var(--d5-shade);
+  --rim-opacity: 0.35;
+}
+
+.hero-dune-6 {
+  --lit: var(--d6-lit);
+  --shade: var(--d6-shade);
+  --rim-opacity: 0.25;
+}
+
+.hero-sand {
+  height: 100%;
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  width: 100%;
+}
+
+/* The craft hovers over the near ridges; its shadow lies on the nearest one. */
+.hero-craft,
+.hero-craft-shadow {
+  aspect-ratio: 1;
+  left: 50%;
+  margin-left: calc(var(--craft) / -2);
+  margin-top: calc(var(--craft) / -2);
+  position: absolute;
+  width: var(--craft);
+}
+
+.hero-craft {
+  top: calc(100% - var(--band) * 0.56);
+  z-index: 2;
+}
+
+.hero-craft-shadow {
+  top: calc(100% - var(--band) * 0.16);
+}
+
+/* The craft: a 3D frame of five planes. */
+.craft {
+  height: 100%;
+  perspective: 760px;
+  width: 100%;
+}
+
+.craft-frame {
+  height: 100%;
+  position: relative;
+  transform: rotateX(42deg);
+  transform-style: preserve-3d;
+  width: 100%;
+}
+
+.craft-pod {
+  height: 100%;
+  inset: 0;
+  overflow: visible;
+  position: absolute;
+  transform: translateZ(0.5px);
+  width: 100%;
+}
+
+.craft-keel {
+  fill: none;
+  stroke: var(--craft-pod-shade);
+  stroke-opacity: 0.45;
+  stroke-width: 0.8;
+}
+
+.craft-canopy {
+  fill: var(--craft-canopy);
+}
+
+.craft-glint {
+  fill: none;
+  stroke: #fff4e0;
+  stroke-linecap: round;
+  stroke-opacity: 0.65;
+  stroke-width: 0.9;
+}
+
+.craft-wing {
+  --phase: 0s;
+  --lag: 0s;
+  animation: flap-right var(--beat) cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation-delay: calc(var(--phase) + var(--lag));
+  position: absolute;
+  transform-origin: 0 50%;
+}
+
+.craft-wing-left {
+  animation-name: flap-left;
+  transform-origin: 100% 50%;
+}
+
+.craft-wing-hind {
+  --phase: calc(var(--beat) * -0.5);
+}
+
+.craft-wing[data-trail="1"] {
+  --lag: calc(var(--beat) * 0.07);
+  opacity: 0.55;
+}
+
+.craft-wing[data-trail="2"] {
+  --lag: calc(var(--beat) * 0.14);
+  opacity: 0.25;
+}
+
+.craft-wing svg {
+  display: block;
+  height: 100%;
+  overflow: visible;
+  width: 100%;
+}
+
+.craft-membrane {
+  fill: var(--craft-membrane);
+  stroke: var(--craft-vein);
+  stroke-width: 0.5;
+}
+
+.craft-wing[data-trail="1"] .craft-membrane,
+.craft-wing[data-trail="2"] .craft-membrane {
+  fill: var(--craft-trail);
+  stroke: none;
+}
+
+.craft-veins {
+  fill: none;
+  stroke: var(--craft-vein);
+  stroke-width: 0.35;
+}
+
+.craft-spar {
+  fill: none;
+  stroke: var(--craft-spar);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.craft-cell {
+  fill: var(--craft-spar);
+}
+
+@keyframes flap-right {
+  0%,
+  100% {
+    transform: rotateY(-40deg);
+  }
+  50% {
+    transform: rotateY(26deg);
+  }
+}
+
+@keyframes flap-left {
+  0%,
+  100% {
+    transform: rotateY(40deg);
+  }
+  50% {
+    transform: rotateY(-26deg);
+  }
+}
+
+/* Running lights, night only: red to port, green to starboard, an amber beacon on the keel. */
+.craft-light,
+.craft-beacon {
+  display: none;
+}
+
+.dark .craft-light,
+.dark .craft-beacon {
+  display: block;
+}
+
+.craft-light-left {
+  fill: #ff5a48;
+}
+
+.craft-light-right {
+  fill: #6dffb0;
+}
+
+.craft-beacon {
+  animation: beacon 1.6s linear infinite;
+  fill: #ffc062;
+}
+
+@keyframes beacon {
+  0%,
+  84%,
+  100% {
+    opacity: 0.2;
+  }
+  88% {
+    opacity: 1;
+  }
+}
+
+.craft-shadow {
+  display: block;
+  fill: var(--craft-shadow);
+  filter: blur(2.5px);
+  height: 100%;
+  overflow: visible;
+  width: 100%;
+}
+
+.shadow-wing {
+  animation: shadow-beat var(--beat) linear infinite;
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+
+.shadow-wing-left {
+  transform-origin: 100% 50%;
+}
+
+.shadow-wing-hind {
+  animation-delay: calc(var(--beat) * -0.5);
+}
+
+/* A beating wing seen from above shortens to cos(angle): long at mid-stroke, short at either end. */
+@keyframes shadow-beat {
+  0%,
+  100% {
+    transform: scaleX(0.77);
+  }
+  25%,
+  75% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.9);
+  }
+}
+
+.hero[data-paused]
+  :is(.craft-wing, .shadow-wing, .craft-beacon, .hero-star-twinkle) {
+  animation-play-state: paused;
+}
+
+/* The HUD: brackets, a compass tape and live readouts around the frame. */
+.hud {
+  color: var(--hud-ink);
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: 3;
+}
+
+.hud-readout {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-variation-settings: "wdth" 112.5;
+  letter-spacing: 0.14em;
+  position: absolute;
+  white-space: nowrap;
+}
+
+.hud-readout b {
+  color: var(--hud-strong);
+  font-weight: 600;
+}
+
+.hud-corner {
+  border-color: var(--hud-line);
+  height: 18px;
+  position: absolute;
+  width: 18px;
+}
+
+.hud-corner-tl {
+  border-left-width: 1px;
+  border-top-width: 1px;
+  left: 1.25rem;
+  top: 4.5rem;
+}
+
+.hud-corner-tr {
+  border-right-width: 1px;
+  border-top-width: 1px;
+  right: 1.25rem;
+  top: 4.5rem;
+}
+
+/* The bottom row sits above the ridge the next stage raises over the hero. */
+.hud-corner-bl {
+  border-bottom-width: 1px;
+  border-left-width: 1px;
+  bottom: calc(clamp(44px, 6vw, 90px) + 0.5rem);
+  left: 1.25rem;
+}
+
+.hud-corner-br {
+  border-bottom-width: 1px;
+  border-right-width: 1px;
+  bottom: calc(clamp(44px, 6vw, 90px) + 0.5rem);
+  right: 1.25rem;
+}
+
+.hud-tl {
+  left: 2.5rem;
+  top: 5rem;
+}
+
+.hud-tr {
+  right: 2.5rem;
+  top: 5rem;
+}
+
+.hud-bl {
+  bottom: calc(clamp(44px, 6vw, 90px) + 1.35rem);
+  left: 2.5rem;
+}
+
+.hud-br {
+  bottom: calc(clamp(44px, 6vw, 90px) + 1.35rem);
+  right: 2.5rem;
+}
+
+.hud-side {
+  top: 50%;
+  writing-mode: vertical-rl;
+}
+
+.hud-side-l {
+  left: 1.25rem;
+  rotate: 180deg;
+  translate: 0 50%;
+}
+
+.hud-side-r {
+  right: 1.25rem;
+  translate: 0 -50%;
+}
+
+.hud-compass {
+  height: 30px;
+  left: 50%;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 25%,
+    #000 75%,
+    transparent
+  );
+  overflow: hidden;
+  position: absolute;
+  top: 4.4rem;
+  translate: -50% 0;
+  width: 264px;
+}
+
+.hud-compass-tape {
+  display: flex;
+  margin-left: 120px;
+}
+
+.hud-compass-tick {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.06em;
+  padding-top: 11px;
+  position: relative;
+  text-align: center;
+  width: 24px;
+}
+
+.hud-compass-tick::before {
+  background: var(--hud-line);
+  content: "";
+  height: 5px;
+  left: 50%;
+  position: absolute;
+  top: 0;
+  width: 1px;
+}
+
+.hud-compass-tick[data-major="true"]::before {
+  background: var(--hud-ink);
+  height: 8px;
+}
+
+.hud-compass-caret {
+  border-left: 4px solid transparent;
+  border-right: 4px solid transparent;
+  border-top: 5px solid var(--hud-strong);
+  left: 50%;
+  position: absolute;
+  top: 0;
+  translate: -50% 0;
+}
+
+/* The words over the sky. */
+.hero-copy {
+  margin: 0 auto;
+  max-width: 1280px;
+  padding: calc(3.5rem + clamp(5.5rem, 13vh, 9rem)) clamp(1.25rem, 5vw, 4.5rem)
+    0;
+  position: relative;
+  z-index: 4;
+}
+
+.hero-title {
+  color: var(--hero-title);
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 4.35vw, 4.6rem);
+  font-variation-settings: "wdth" 150;
+  font-weight: 850;
+  letter-spacing: -0.015em;
+  line-height: 1;
+  text-wrap: balance;
+}
+
+.hero-pitch {
+  color: var(--hero-ink);
+  font-size: clamp(1rem, 1.25vw, 1.18rem);
+  line-height: 1.55;
+  margin-top: 1.4rem;
+  max-width: 34rem;
+}
+
+.hero-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin-top: 2rem;
+}
+
+.copy-hud {
+  backdrop-filter: blur(6px);
+  background: rgb(255 244 226 / 0.42);
+  border-color: rgb(64 28 10 / 0.28);
+  color: var(--hud-strong);
+}
+
+.dark .copy-hud {
+  background: rgb(12 14 40 / 0.45);
+  border-color: rgb(214 214 246 / 0.26);
+}
+
+.copy-hud .copy-button:hover {
+  background: rgb(64 28 10 / 0.1);
+}
+
+.dark .copy-hud .copy-button:hover {
+  background: rgb(214 214 246 / 0.12);
+}
+
+.hero-link {
+  color: var(--hud-strong);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-variation-settings: "wdth" 112.5;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-decoration: underline;
+  text-decoration-color: var(--hud-line);
+  text-transform: uppercase;
+  text-underline-offset: 5px;
+}
+
+.hero-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.hero-link-primary {
+  background: var(--hero-title);
+  border-radius: 3px;
+  color: var(--sky-0);
+  padding: 0.95rem 1.2rem;
+  text-decoration: none;
+}
+
+.dark .hero-link-primary {
+  background: #f0a35e;
+  color: #1b1206;
+}
+
+@media (max-width: 640px) {
+  .hero {
+    --band: 42%;
+    --craft: 132px;
+    min-height: 600px;
+  }
+
+  .hero-dune-wide,
+  .hud-compass,
+  .hud-side,
+  .hud-corner {
+    display: none;
+  }
+
+  .hero-orb {
+    left: 74%;
+    width: 340px;
+  }
+
+  .hud-tl,
+  .hud-bl {
+    left: 1.25rem;
+  }
+
+  .hud-tr,
+  .hud-br {
+    right: 1.25rem;
+  }
+
+  .hud-tl,
+  .hud-tr {
+    top: 4.4rem;
+  }
+
+  .hud-bl,
+  .hud-br {
+    bottom: calc(44px + 0.9rem);
+  }
+
+  .hero-copy {
+    padding-top: calc(3.5rem + 4.4rem);
+  }
+
+  .hero-title {
+    font-size: 1.95rem;
+    font-variation-settings: "wdth" 122;
+  }
+
+  .hero-pitch {
+    margin-top: 1rem;
+  }
+
+  .hero-actions {
+    margin-top: 1.4rem;
+  }
+}
+
+/* Reduced motion: the same scene, held still. Wings at mid-stroke, no blur trail. */
+@media (prefers-reduced-motion: reduce) {
+  .craft-wing,
+  .shadow-wing,
+  .craft-beacon,
+  .hero-star-twinkle {
+    animation: none !important;
+  }
+
+  .craft-wing-right {
+    transform: rotateY(-14deg);
+  }
+
+  .craft-wing-left {
+    transform: rotateY(14deg);
+  }
+
+  .craft-wing[data-trail="1"],
+  .craft-wing[data-trail="2"],
+  .hero-sand {
+    display: none;
+  }
+}
+
+/* Over the sky the nav floats: no rule under it until the page scrolls and it takes a background. */
+#nd-home-layout #nd-nav > :not([class*="bg-fd-background"]) {
+  backdrop-filter: none;
+  border-color: transparent;
+}
