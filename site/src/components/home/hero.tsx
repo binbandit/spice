@@ -1,8 +1,10 @@
 "use client";
 // The hero: spice dust hangs over the page and condenses where the pointer reads, the way a store loads only
-// while something reads it, then drifts home when the pointer leaves. A warm glow follows the pointer across
-// the code sample. The dust is a canvas of diamond grains; it stops drawing while the hero is off screen or the
-// tab is hidden, and draws one still frame for people who ask for less motion.
+// while something reads it, then drifts home when the pointer leaves. A warm glow rests behind the code sample and
+// follows the pointer while it is over the hero. Neither has an edge: the glow is a disc that fades out inside its
+// own square, and the dust thins out at the top and bottom of the hero (home.css). The dust is a canvas of diamond
+// grains; it stops drawing while the hero is off screen or the tab is hidden, and draws one still frame for people
+// who ask for less motion.
 import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 
@@ -20,13 +22,20 @@ interface Grain {
   readonly phase: number;
 }
 
+interface Point {
+  readonly x: number;
+  readonly y: number;
+}
+
 // Rust, copper, sand and amber, with every twelfth grain the wordmark's blue.
 const PALETTE = ["#8f3a17", "#c46432", "#e8a775", "#ffb066"] as const;
 const BLUE = "#2f5bd3";
 /** How far the pointer pulls, in CSS pixels. */
 const REACH = 220;
-/** How far the glow reaches past the code panel on each side (home.css `.hero-glow { inset: -140px }`). */
-const GLOW_BLEED = 140;
+/** Half the glow's square (home.css `.hero-glow`), which is where its gradient has faded out. */
+const GLOW_RADIUS = 260;
+/** How much of the remaining distance the glow covers each frame. */
+const GLOW_EASE = 0.12;
 const GLOW_DELAY_MS = 800;
 
 const grains = (count: number, width: number, height: number): Grain[] =>
@@ -66,7 +75,7 @@ const diamond = (
 /** Moves one grain a frame: toward the pointer when it is near, home otherwise. Returns how bright to draw it. */
 const step = (
   grain: Grain,
-  pointer: { x: number; y: number } | null,
+  pointer: Point | null,
   width: number,
   height: number
 ) => {
@@ -82,7 +91,7 @@ const step = (
     grain.y += (pointer.y - grain.y) * closeness * 0.055;
     return Math.min(0.85, grain.alpha + closeness * 0.55);
   }
-  // Settle home: a little slower while the pointer is elsewhere in the hero than once it has left.
+  // Settle home: a little slower while the pointer is elsewhere on the page than once it has left.
   const ease = pointer === null ? 0.04 : 0.03;
   grain.x += (grain.hx - grain.x) * ease;
   grain.y += (grain.hy - grain.y) * ease;
@@ -118,24 +127,45 @@ export const Hero = ({
     let width = 0;
     let height = 0;
     let field: Grain[] = [];
-    let pointer: { x: number; y: number } | null = null;
+    // The pointer in viewport coordinates, or null once it has left the page. Kept in viewport terms so a
+    // scroll without a pointer move still lands the dust in the right place.
+    let client: Point | null = null;
     let inView = true;
     let frame = 0;
-    // The glow eases toward its target, in percent of its own box.
-    const glow = { target: [50, 50], now: [50, 50] };
+    // Where the glow rests (the middle of the code sample) and where it is now, in the hero's coordinates.
+    let rest: Point = { x: 0, y: 0 };
+    let glow: Point | null = null;
+
+    const placeGlow = (target: Point, ease: number) => {
+      const now = glow ?? target;
+      glow = {
+        x: now.x + (target.x - now.x) * ease,
+        y: now.y + (target.y - now.y) * ease,
+      };
+      if (glowRef.current !== null) {
+        glowRef.current.style.transform = `translate3d(${(glow.x - GLOW_RADIUS).toFixed(1)}px, ${(glow.y - GLOW_RADIUS).toFixed(1)}px, 0)`;
+      }
+    };
 
     const draw = (time: number) => {
+      const box = section.getBoundingClientRect();
+      const pointer =
+        client === null
+          ? null
+          : { x: client.x - box.left, y: client.y - box.top };
       context.clearRect(0, 0, width, height);
       for (const grain of field) {
         const alpha = still ? grain.alpha : step(grain, pointer, width, height);
         const shimmer = 0.85 + 0.15 * Math.sin(time * 0.002 + grain.phase);
         diamond(context, grain, alpha * shimmer);
       }
-      glow.now = glow.now.map(
-        (now, index) => now + ((glow.target[index] ?? 50) - now) * 0.12
-      );
-      glowRef.current?.style.setProperty("--gx", `${glow.now[0]?.toFixed(2)}%`);
-      glowRef.current?.style.setProperty("--gy", `${glow.now[1]?.toFixed(2)}%`);
+      const overHero =
+        pointer !== null &&
+        pointer.x >= 0 &&
+        pointer.y >= 0 &&
+        pointer.x <= width &&
+        pointer.y <= height;
+      placeGlow(overHero ? pointer : rest, still ? 1 : GLOW_EASE);
     };
 
     const tick = (time: number) => {
@@ -146,8 +176,8 @@ export const Hero = ({
     };
 
     const resize = () => {
-      const rect = section.getBoundingClientRect();
-      ({ width, height } = rect);
+      const box = section.getBoundingClientRect();
+      ({ width, height } = box);
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -155,29 +185,27 @@ export const Hero = ({
       if (field.length !== count) {
         field = grains(count, width, height);
       }
-      if (still) {
+      const panel = codeRef.current?.getBoundingClientRect();
+      rest =
+        panel === undefined
+          ? { x: width / 2, y: height / 2 }
+          : {
+              x: panel.left + panel.width / 2 - box.left,
+              y: panel.top + panel.height / 2 - box.top,
+            };
+      if (still || glow === null) {
         draw(0);
       }
     };
 
     const move = (event: PointerEvent) => {
-      const rect = section.getBoundingClientRect();
-      pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-      const panel = codeRef.current?.getBoundingClientRect();
-      if (panel !== undefined) {
-        glow.target = [
-          ((event.clientX - panel.left + GLOW_BLEED) /
-            (panel.width + GLOW_BLEED * 2)) *
-            100,
-          ((event.clientY - panel.top + GLOW_BLEED) /
-            (panel.height + GLOW_BLEED * 2)) *
-            100,
-        ];
-      }
+      client = { x: event.clientX, y: event.clientY };
     };
-    const leave = () => {
-      pointer = null;
-      glow.target = [50, 50];
+    // `pointerout` with no next target means the pointer left the page (or a touch ended).
+    const leave = (event: PointerEvent) => {
+      if (event.relatedTarget === null) {
+        client = null;
+      }
     };
 
     const sized = new ResizeObserver(resize);
@@ -186,8 +214,8 @@ export const Hero = ({
       inView = entry?.isIntersecting ?? true;
     });
     seen.observe(section);
-    section.addEventListener("pointermove", move);
-    section.addEventListener("pointerleave", leave);
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("pointerout", leave);
     const lit = window.setTimeout(
       () => glowRef.current?.classList.add("active"),
       GLOW_DELAY_MS
@@ -202,18 +230,18 @@ export const Hero = ({
       window.clearTimeout(lit);
       sized.disconnect();
       seen.disconnect();
-      section.removeEventListener("pointermove", move);
-      section.removeEventListener("pointerleave", leave);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerout", leave);
     };
   }, []);
 
   return (
     <section className="hero" ref={sectionRef}>
+      <div aria-hidden="true" className="hero-glow" ref={glowRef} />
       <canvas aria-hidden="true" className="hero-dust-canvas" ref={canvasRef} />
       <div className="home-container hero-inner">
         {children}
         <div className="hero-code-wrap" ref={codeRef}>
-          <div aria-hidden="true" className="hero-glow" ref={glowRef} />
           {code}
         </div>
       </div>

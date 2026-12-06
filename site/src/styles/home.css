@@ -11,6 +11,8 @@
   line-height: normal;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  /* Its own stacking context, so the hero's glow (z-index -1) paints over this background and under everything. */
+  isolation: isolate;
   min-height: 100vh;
   overflow-x: hidden;
 }
@@ -123,9 +125,17 @@
   position: relative;
 }
 
+/* The dust thins out toward the top and bottom of the hero rather than ending in a line. */
 .home .hero-dust-canvas {
   height: 100%;
   inset: 0;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 64px,
+    #000 calc(100% - 160px),
+    transparent
+  );
   pointer-events: none;
   position: absolute;
   width: 100%;
@@ -244,20 +254,26 @@
   width: 526px;
 }
 
+/* A disc that has faded out by the edge of its own square, so nothing ever clips it. hero.tsx moves it: it rests
+   behind the code panel and follows the pointer over the hero. It sits under every section's content. */
 .home .hero-glow {
   background: radial-gradient(
-    260px circle at var(--gx, 50%) var(--gy, 50%),
+    closest-side,
     rgb(255 176 102 / 0.22) 0%,
     rgb(196 100 50 / 0.14) 32%,
     rgb(143 58 23 / 0.06) 62%,
     rgb(10 8 8 / 0) 100%
   );
-  inset: -140px;
+  height: 520px;
+  left: 0;
   opacity: 0;
   pointer-events: none;
   position: absolute;
+  top: 0;
   transition: opacity 400ms ease;
-  z-index: 0;
+  width: 520px;
+  will-change: transform;
+  z-index: -1;
 }
 
 .home .hero-glow.active {
