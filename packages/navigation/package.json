@@ -2,6 +2,11 @@
   "name": "@usespice/navigation",
   "version": "0.0.0",
   "private": true,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/navigation"
+  },
   "type": "module",
   "exports": {
     ".": "./src/index.ts",

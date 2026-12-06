@@ -1,7 +1,13 @@
 {
   "name": "create-spice-app",
   "version": "0.0.0",
+  "private": true,
   "description": "Create a Spice app: bun create spice-app my-app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/binbandit/spice.git",
+    "directory": "packages/create-spice-app"
+  },
   "bin": {
     "create-spice-app": "./src/cli.ts"
   },
