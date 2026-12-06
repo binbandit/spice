@@ -1,8 +1,14 @@
 // Test setup: a DOM for component tests, and the screen catalog the spice() Vite plugin provides in the app.
+import { afterEach } from "bun:test";
+
 import { GlobalRegistrator } from "@happy-dom/global-registrator";
 import { plugin } from "bun";
 
 GlobalRegistrator.register();
+
+// Unmount what each test rendered, so the next one starts from an empty document.
+const { cleanup } = await import("@testing-library/react");
+afterEach(cleanup);
 
 const isLazy = (file: string) =>
   file.endsWith("/view.tsx") || file.endsWith("/layout.tsx");
