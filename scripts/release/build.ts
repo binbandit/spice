@@ -1,6 +1,8 @@
 // Builds every workspace package into `.release/packages/<folder>`, ready to pack: ESM plus bundled
 // declarations from tsdown, with the package's `@/` aliases resolved and every package import left external,
-// next to the package.json, README and data directories it publishes. Run: `bun run build`.
+// next to the package.json, README and data directories it publishes. Every package is built at the version in
+// its package.json, or at `RELEASE_VERSION` when that is set (the release workflow sets it from its tag).
+// Run: `bun run build`.
 /* oxlint-disable no-await-in-loop, no-console */
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -36,7 +38,7 @@ const copyIfPresent = async (from: string, to: string) => {
 };
 
 const workspaces = await findWorkspaces();
-const versions = versionsOf(workspaces);
+const versions = versionsOf(workspaces, process.env.RELEASE_VERSION);
 await rm(path.join(releaseDir, "packages"), { force: true, recursive: true });
 
 const buildOne = async (workspace: (typeof workspaces)[number]) => {
@@ -98,7 +100,9 @@ for (const workspace of workspaces) {
   const { folder, manifest } = workspace;
   try {
     const built = await buildOne(workspace);
-    console.log(`built  ${manifest.name} (${folder}): ${built.join(", ")}`);
+    console.log(
+      `built  ${manifest.name}@${versions.get(manifest.name)} (${folder}): ${built.join(", ")}`
+    );
   } catch (error) {
     const reason =
       error instanceof Error ? error.message.split("\n")[0] : String(error);

@@ -17,6 +17,7 @@
     "build": "bun scripts/release/build.ts",
     "release:verify": "bun scripts/release/verify.ts",
     "release:check": "bun run build && bun run release:verify && bun run release:starter",
+    "release:publish": "bun scripts/release/publish.ts",
     "release:starter": "bun scripts/release/starter.ts"
   },
   "devDependencies": {

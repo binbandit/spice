@@ -19,7 +19,7 @@ This file is for agents and people changing the Spice repository itself. To buil
 | `conformance/` | The behavioral contract every package is held to. Read `conformance/README.md` before changing behavior. |
 | `templates/app` | The starter app `create-spice-app` generates. |
 | `docs/`, `llms.txt`, `skills/spice` | Public docs, the agent index, and the installable agent skill. |
-| `scripts/release` | Build, pack and verify the publishable packages. |
+| `scripts/release` | Build, pack, verify and publish the packages. |
 
 ## Commands
 
@@ -39,6 +39,8 @@ Run from the repo root unless noted.
 | `bun run release:starter` | Just the starter and doc-sample step (after `bun run build && bun run release:verify`). The template cannot be checked in place: the packages export their sources, which use their own `@/` aliases. |
 
 CI runs type-check, lint, `test:ours`, `test:transports`, package tests and `release:check` on Linux and macOS (`release:check` on Linux only), plus the Rust checks. Keep all of it green; fix flaky tests when you see them, even when they are not yours.
+
+Releases are tags: pushing `v<version>` runs CI on that commit and publishes every package at that version to npm through trusted publishing (`.github/workflows/release.yml`, `scripts/release/README.md`). Never publish from a laptop.
 
 ## Conventions
 

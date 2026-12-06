@@ -49,6 +49,7 @@ export interface Entry {
 }
 
 const SOURCE_TARGET = /^\.\/src\/(?<name>.+)\.tsx?$/u;
+const SEMVER = /^\d+\.\d+\.\d+(?:-[\da-z-]+(?:\.[\da-z-]+)*)?$/iu;
 // Convention: `src/testing/**` holds test helpers (they import `bun:test`); they stay in the repo only.
 const DEV_ONLY = /^\.\/src\/testing\//u;
 
@@ -186,9 +187,10 @@ const resolveWorkspaceRanges = (
 };
 
 /**
- * The package.json a release publishes: the source manifest without `scripts` and `devDependencies`, with
- * `publishConfig.exports`/`bin` applied (or derived), exports pointing at `dist`, `workspace:` ranges resolved to
- * the sibling package's version, and `files` covering what is shipped.
+ * The package.json a release publishes: the source manifest without `private`, `scripts` and `devDependencies`,
+ * at its release version, with `publishConfig.exports`/`bin` applied (or derived), exports pointing at `dist`,
+ * `workspace:` ranges resolved to the sibling package's version, and `files` covering what is shipped. Source
+ * manifests stay `private`, so only this one can reach npm.
  */
 export const publishManifest = (
   manifest: Manifest,
@@ -197,6 +199,7 @@ export const publishManifest = (
   const {
     bundledDirs: _bundled,
     devDependencies: _dev,
+    private: _private,
     publishConfig = {},
     scripts: _scripts,
     ...kept
@@ -213,6 +216,7 @@ export const publishManifest = (
   );
   return {
     ...kept,
+    version: versions.get(manifest.name) ?? manifest.version,
     ...(Object.keys(npmPublishConfig).length > 0
       ? { publishConfig: npmPublishConfig }
       : {}),
@@ -238,7 +242,29 @@ export const publishManifest = (
   };
 };
 
+/**
+ * Each package's published version. Packages release in lockstep: a `release` version (the release workflow
+ * passes its tag's) applies to every one; without it each keeps the version in its package.json.
+ */
 export const versionsOf = (
-  workspaces: readonly Workspace[]
-): ReadonlyMap<string, string> =>
-  new Map(workspaces.map(({ manifest }) => [manifest.name, manifest.version]));
+  workspaces: readonly Workspace[],
+  release?: string
+): ReadonlyMap<string, string> => {
+  if (release !== undefined && !SEMVER.test(release)) {
+    throw new Error(`"${release}" is not a version (1.2.3 or 1.2.3-beta.1)`);
+  }
+  return new Map(
+    workspaces.map(({ manifest }) => [
+      manifest.name,
+      release ?? manifest.version,
+    ])
+  );
+};
+
+/** Where `release:verify` packs a built package, and where `release:publish` publishes it from. */
+export const tarballOf = ({ name, version }: Manifest) =>
+  path.join(
+    releaseDir,
+    "tarballs",
+    `${name.replace("@", "").replace("/", "-")}-${version}.tgz`
+  );

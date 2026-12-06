@@ -15,7 +15,7 @@ import { $ } from "bun";
 import { publint } from "publint";
 import { formatMessage } from "publint/utils";
 
-import { findWorkspaces, releaseDir, root } from "./workspace";
+import { findWorkspaces, releaseDir, root, tarballOf } from "./workspace";
 import type { Manifest } from "./workspace";
 
 const tarballDir = path.join(releaseDir, "tarballs");
@@ -135,10 +135,7 @@ const runAttw = async (tarball: string, manifest: Manifest) => {
 };
 
 const pack = async (stagedDir: string, manifest: Manifest): Promise<string> => {
-  const tarball = path.join(
-    tarballDir,
-    `${manifest.name.replace("@", "").replace("/", "-")}-${manifest.version}.tgz`
-  );
+  const tarball = tarballOf(manifest);
   await $`bun pm pack --filename ${tarball} --quiet`.cwd(stagedDir).quiet();
   return tarball;
 };
