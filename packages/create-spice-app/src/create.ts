@@ -34,6 +34,13 @@ interface Manifest {
 
 // Never copied from the template folder (it may have been installed and built in place).
 const SKIPPED = new Set(["node_modules", "dist", "bun.lock", ".DS_Store"]);
+// Packing leaves some files out of a published package (npm drops .gitignore, Bun drops bunfig.toml), so the
+// template ships them under these names and createApp renames them.
+const SHIPPED_AS = {
+  _gitignore: ".gitignore",
+  "_bunfig.toml": "bunfig.toml",
+} as const;
+
 const NAME_UNSAFE = /[^a-z0-9._-]+/gu;
 const NAME_EDGES = /^[._-]+|-+$/gu;
 const MAX_NAME_LENGTH = 214;
@@ -138,10 +145,10 @@ export const createApp = async ({
     filter: (from) => !SKIPPED.has(path.basename(from)),
     recursive: true,
   });
-  // npm leaves .gitignore out of published packages, so the template ships it as _gitignore.
-  await rename(
-    path.join(target, "_gitignore"),
-    path.join(target, ".gitignore")
+  await Promise.all(
+    Object.entries(SHIPPED_AS).map(([shipped, name]) =>
+      rename(path.join(target, shipped), path.join(target, name))
+    )
   );
 
   const manifestPath = path.join(target, "package.json");
