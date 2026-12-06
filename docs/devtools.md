@@ -42,7 +42,7 @@ void start();
 ```
 
 - `@usespice/devtools/install` must run before the first store is created, or the panel warns that earlier stores are missing.
-- The overlay is a launcher pill at the bottom right; Alt+Shift+D toggles a resizable drawer. It renders in a shadow root and follows the app's theme: it mirrors `<html data-theme="light" | "dark">` live and follows the OS while that attribute is absent, so an app that keeps its theme there (the starter does) needs no option. Pass `theme: "system" | "light" | "dark"` to override. Its header shows the page's current URL as the app navigates.
+- The overlay is a launcher pill at the bottom right; Alt+Shift+D toggles a resizable drawer. It renders in a shadow root and follows the app's theme: it mirrors `<html data-theme="light" | "dark">` live and follows the OS while that attribute is absent, so an app that keeps its theme there (the starter does) needs no option. Pass `theme: "system" | "light" | "dark"` to override. Its header shows the page's current URL as the app navigates, and it stays usable over a modal `<dialog>` (it moves into the dialog while it is open).
 - The collector's `measures` time publishes and RPC calls; the starter hands them to `createStores(declarations, ports, { measures })` through `boot`.
 - `connectBridge()` returns `null` when no bridge is configured, so it is safe to call in every dev build.
 
