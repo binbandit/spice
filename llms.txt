@@ -1,0 +1,49 @@
+# Spice
+
+> Spice is a framework for React 19 apps whose state lives outside React. Stores are versioned and load on demand (only while something reads them); every write is a `default` (urgent) or `transition` (interruptible) commit; the UI reaches its backend (a worker, a Rust core in Tauri, a server) through typed RPC edges; screens are files under `src/features/<feature>/<slot>/entrypoint.ts`; and devtools, including a CLI for coding agents, inspect the running app.
+
+Start an app with `bun create spice-app my-app`. Online docs live at https://binbandit.github.io/spice/. Its `AGENTS.md` states the conventions; the full version is the app-building guide below. Packages: `@usespice/core`, `@usespice/react`, `@usespice/rpc`, `@usespice/navigation`, `@usespice/deep-links`, `@usespice/scheduling`, `@usespice/devtools`, `@usespice/transport-memory`, `@usespice/transport-message-port`, `@usespice/transport-tauri`, `@usespice/transport-frames`; Rust crates `spice-edge` and `spice-edge-tauri`.
+
+## Guides
+
+- [Building an app](docs/agents/building-an-app.md): app layout, rules, adding a feature, a store, a screen, tests, inspecting the running app, pitfalls
+- [Agent skill](skills/spice/SKILL.md): the condensed workflow, conventions and recipes, installable as a skill
+- [Testing](docs/testing.md): backend, stores, components and the running app
+
+## Concepts
+
+- [Stores and commits](docs/concepts.md#stores-and-commits): `createStore`, versions, `default` vs `transition`, `batch`
+- [Observation and demand](docs/concepts.md#observation-and-demand): `onObserved`, observers vs `holdCommits`, `<Activity>`
+- [Derived stores](docs/concepts.md#derived-stores): `createDerivedStore`, dynamic dependencies, commit kinds
+- [Resources](docs/concepts.md#resources): `createResourceStore`, snapshots, `ClassifiedFailure`, `load`/`refresh`/`write`/`ingest`, Suspense
+- [Families](docs/concepts.md#families): `storeFamily`, `memberOf`, `keep`, per-member `onObserved`
+- [The registry](docs/concepts.md#the-registry): `declareStore`, `createStores`, ports, handles
+
+## API by area
+
+- [React](docs/react.md): `StoresProvider`, `useStoreValue`, `useStoreHandle`, `useMemberValue`, coupling hooks
+- [RPC edges and transports](docs/rpc.md): `declareRpcEdge`, validators, `serveEdge`, trust policies, `bridgeEdge`, failure codes, memory / MessagePort / Tauri transports, the Rust crates
+- [Navigation](docs/navigation.md): file layout, `defineEntrypoint`, links, `createSpiceApp`, `Spice.Root`, surfaces, `useAppNavigation`, leave guards, history, tilesets
+- [Deep links](docs/deep-links.md): `declareDeepLinkSurface`, `deepLinkRoute`, `createDeepLinkIntake`
+- [Scheduling](docs/scheduling.md): retry, deadline, debounce, idle, TTL, serial, boundary, cadence and frame policies, the clock seam
+- [Devtools](docs/devtools.md): overlay, standalone panel, agent bridge and the `spice-devtools` CLI
+
+## Package READMEs
+
+- [@usespice/core](packages/core/README.md)
+- [@usespice/react](packages/react/README.md)
+- [@usespice/rpc](packages/rpc/README.md)
+- [@usespice/navigation](packages/navigation/README.md)
+- [@usespice/deep-links](packages/deep-links/README.md)
+- [@usespice/scheduling](packages/scheduling/README.md)
+- [@usespice/devtools](packages/devtools/README.md)
+- [@usespice/transport-memory](packages/transport-memory/README.md)
+- [@usespice/transport-message-port](packages/transport-message-port/README.md)
+- [@usespice/transport-tauri](packages/transport-tauri/README.md)
+- [@usespice/transport-frames](packages/transport-frames/README.md)
+- [spice-edge](crates/spice-edge/README.md) and [spice-edge-tauri](crates/spice-edge-tauri/README.md)
+
+## Optional
+
+- [Starter app](templates/app): the code `bun create spice-app` generates
+- [Contributing](AGENTS.md): working on the Spice repository itself
