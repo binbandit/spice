@@ -36,10 +36,18 @@ export const NoteEditor = ({ id }: { readonly id: string }) => {
     [handle, id]
   );
 
+  // Deleted, or never there: the backend keeps notes in memory, so a reload leaves old links pointing nowhere.
   if (note === null) {
     return (
-      <div className="text-muted flex h-full items-center justify-center text-sm">
-        This note was deleted.
+      <div className="flex h-full flex-col items-center justify-center gap-3">
+        <p className="text-muted text-sm">Note not found.</p>
+        <button
+          className="border-line hover:bg-hover rounded-md border px-3 py-1.5 text-sm"
+          onClick={() => navigation.close("workspace")}
+          type="button"
+        >
+          Back to notes
+        </button>
       </div>
     );
   }
