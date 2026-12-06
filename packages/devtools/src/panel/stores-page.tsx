@@ -278,6 +278,7 @@ export const StoresPage = ({
         <label className="dd-check">
           <input
             checked={hideIdle}
+            name="hide-idle"
             onChange={(event) => setHideIdle(event.currentTarget.checked)}
             type="checkbox"
           />
