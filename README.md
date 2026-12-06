@@ -108,3 +108,7 @@ The starter wires the rest: the edge served from a web worker, screens under `sr
 - For agents: [`llms.txt`](llms.txt) and the installable skill in [`skills/spice`](skills/spice/SKILL.md).
 
 Contributing: see [AGENTS.md](AGENTS.md).
+
+## License
+
+[MIT](LICENSE)

@@ -3,6 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "Create a Spice app: bun create spice-app my-app",
+  "license": "MIT",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/binbandit/spice.git",
