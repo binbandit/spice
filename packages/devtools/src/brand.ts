@@ -22,3 +22,5 @@ export const coreFramePattern =
   /declareStore|\/packages\/core\/|@usespice\/core|node_modules\/@usespice\//u;
 /** Name shown on the overlay launcher and the panel header. */
 export const productName = "Spice";
+/** The custom property on `<html>` that holds the open drawer's height, so an app can keep its layout clear of it. */
+export const drawerInsetProperty = "--spice-devtools-inset-bottom";

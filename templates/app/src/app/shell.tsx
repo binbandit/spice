@@ -19,8 +19,9 @@ export const Shell = ({ children }: { readonly children: ReactNode }) => {
     }
   }, [theme]);
 
+  // In development the open devtools drawer sets --spice-devtools-inset-bottom, so the app ends above it.
   return (
-    <div className="bg-bg text-fg flex h-dvh">
+    <div className="bg-bg text-fg flex h-[calc(100dvh-var(--spice-devtools-inset-bottom,0px))]">
       <aside className="border-line bg-panel flex w-64 shrink-0 flex-col border-r">
         <header className="flex h-12 items-center justify-between pr-2 pl-4">
           <span className="flex items-center gap-2 text-sm font-semibold">

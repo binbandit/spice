@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { createRoot } from "react-dom/client";
 
-import { channelName, productName } from "@/brand";
+import { channelName, drawerInsetProperty, productName } from "@/brand";
 import type { DevtoolsChannel } from "@/channel/channel";
 import { memoryChannelPair } from "@/channel/memory";
 import { broadcastChannel } from "@/channel/port";
@@ -140,6 +140,18 @@ const Overlay = ({
   useEffect(() => {
     client.setWatching(open);
   }, [client, open]);
+
+  // The open drawer publishes its height on <html>, so the app can lay itself out above it instead of under it.
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    const { style } = document.documentElement;
+    style.setProperty(drawerInsetProperty, `${height}px`);
+    return () => {
+      style.removeProperty(drawerInsetProperty);
+    };
+  }, [open, height]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
