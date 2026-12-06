@@ -36,7 +36,7 @@ if (import.meta.env.DEV) {
 }
 ```
 
-Both mounts take `theme: "document" | "system" | "light" | "dark"`. The default, `document`, follows the app: it matches `<html data-theme="light">` or `"dark"`, follows changes to that attribute as they happen, and follows the OS while the attribute is absent (or holds another value). So an app that keeps its theme on `data-theme`, as the starter does, needs no option. `system` follows the OS only; `light` and `dark` force one. A launcher pill sits at the bottom right; Alt+Shift+D toggles a resizable bottom drawer. The overlay renders in a shadow root, so its styles and the app's never mix. It only watches while open.
+Both mounts take `theme: "document" | "system" | "light" | "dark"`. The default, `document`, follows the app: it matches `<html data-theme="light">` or `"dark"`, follows changes to that attribute as they happen, and follows the OS while the attribute is absent (or holds another value). So an app that keeps its theme on `data-theme`, as the starter does, needs no option. `system` follows the OS only; `light` and `dark` force one. A launcher pill sits at the bottom right; Alt+Shift+D toggles a resizable bottom drawer. The overlay renders in a shadow root, so its styles and the app's never mix. It only watches while open. A modal `<dialog>` makes the rest of the page inert, so while one is open the overlay moves into it and stays usable, then moves back when it closes.
 
 ### Standalone tab (BroadcastChannel)
 
@@ -96,7 +96,7 @@ Add `--page ID` when several pages are connected, and `--state-dir` when the bri
 
 ## Protocols
 
-**Panel protocol (v4)**, collector to panel: `hello`, `snapshot`, `snapshot-patch`, `store-commits`, `store-value` (encoded, budget-capped, `truncated` flag), `store-missing`, `measures`, `renders` (an app's render events, batched per task), `navigate-result`. Panel to collector: `connect`, `watch { watching, measuring }`, `refresh`, `read-store`, `navigate`. Types are in `src/protocol.ts`.
+**Panel protocol (v5)**, collector to panel: `hello`, `label` (the page navigated; the default label is its URL), `snapshot`, `snapshot-patch`, `store-commits`, `store-value` (encoded, budget-capped, `truncated` flag), `store-missing`, `measures`, `renders` (an app's render events, batched per task), `navigate-result`. Panel to collector: `connect`, `watch { watching, measuring }`, `refresh`, `read-store`, `navigate`. Types are in `src/protocol.ts`.
 
 Values are encoded to plain JSON: what JSON cannot express becomes a tagged node such as `{ "~spice": "map", entries }`, `date`, `set`, `instance`, `cycle`, `unreadable` or `truncated`. An object that owns a `~spice` key is itself wrapped, so values cannot forge tags.
 

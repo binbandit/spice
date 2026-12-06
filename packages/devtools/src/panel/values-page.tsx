@@ -72,6 +72,7 @@ const StoreDetail = ({ name }: { readonly name: string }) => {
         <label className="dd-check">
           <input
             checked={live}
+            name="live"
             onChange={(event) => setLive(event.currentTarget.checked)}
             type="checkbox"
           />

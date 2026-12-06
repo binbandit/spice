@@ -45,6 +45,7 @@ const NavigateForm = ({
         <input
           aria-label="Location to open"
           className="dd-search"
+          name="location"
           onChange={(event) => onLocation(event.currentTarget.value)}
           placeholder={
             example === null

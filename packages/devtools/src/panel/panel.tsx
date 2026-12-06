@@ -214,6 +214,7 @@ const Shell = ({ onClose }: { readonly onClose: (() => void) | undefined }) => {
           <input
             aria-label={`Filter ${filter}`}
             className="dd-search"
+            name="filter"
             onChange={(event) => {
               const { value } = event.currentTarget;
               setSearches((previous) => ({ ...previous, [filter]: value }));

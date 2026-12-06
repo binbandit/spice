@@ -202,6 +202,44 @@ const Overlay = ({
   );
 };
 
+/**
+ * A modal `<dialog>` makes everything outside it inert, the top layer included, so no z-index lifts the overlay
+ * above one. While a modal is open the overlay's host lives in the topmost one (the last opened), and goes back to
+ * `<body>` when it closes or is removed. The returned stop disconnects the observer.
+ */
+const followModals = (host: HTMLElement): (() => void) => {
+  let modals: HTMLDialogElement[] = [];
+  const place = () => {
+    modals = modals.filter((dialog) => dialog.matches(":modal"));
+    for (const dialog of document.querySelectorAll("dialog:modal")) {
+      if (dialog instanceof HTMLDialogElement && !modals.includes(dialog)) {
+        modals.push(dialog);
+      }
+    }
+    const parent = modals.at(-1) ?? document.body;
+    if (host.parentElement !== parent) {
+      parent.append(host);
+    }
+  };
+  // `open` flips on showModal and close; child changes only matter while the host may sit in a dialog that goes.
+  const observer = new MutationObserver((records) => {
+    if (
+      modals.length > 0 ||
+      !host.isConnected ||
+      records.some((record) => record.type === "attributes")
+    ) {
+      place();
+    }
+  });
+  observer.observe(document.body, {
+    attributeFilter: ["open"],
+    childList: true,
+    subtree: true,
+  });
+  place();
+  return () => observer.disconnect();
+};
+
 export interface OverlayOptions extends Omit<CollectorOptions, "channel"> {
   /** Open the drawer immediately instead of showing the launcher. */
   readonly open?: boolean;
@@ -235,11 +273,13 @@ export const mountDevtoolsOverlay = (
   container.className = "dd-theme";
   const stopTheme = applyTheme(container, options.theme);
   shadow.append(container);
+  const stopFollowingModals = followModals(host);
   const root = createRoot(container);
   root.render(<Overlay client={client} startOpen={options.open ?? false} />);
   return {
     collector,
     unmount: () => {
+      stopFollowingModals();
       root.unmount();
       client.close();
       collector.stop();

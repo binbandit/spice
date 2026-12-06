@@ -14,10 +14,11 @@ import { hookGlobal } from "@/brand";
 import { memoryChannelPair } from "@/channel/memory";
 import { startCollector } from "@/collector/collector";
 import { installDevtoolsHook, uninstallDevtoolsHook } from "@/collector/hub";
+import { createPanelClient } from "@/panel/client";
 import { isProcessMessage } from "@/protocol";
 import type { PanelMessage, ProcessMessage } from "@/protocol";
 
-const setup = () => {
+const setup = ({ label = "test" }: { readonly label?: string } = {}) => {
   const hub = installDevtoolsHook();
   const [processEnd, panelEnd] = memoryChannelPair<
     ProcessMessage,
@@ -33,7 +34,7 @@ const setup = () => {
   const collector = startCollector({
     channel: processEnd,
     hub,
-    label: "test",
+    ...(label === "" ? {} : { label }),
     schedule: (flush) => tasks.push(flush),
     valueBudget: 200,
   });
@@ -48,11 +49,25 @@ const setup = () => {
 
 afterEach(uninstallDevtoolsHook);
 
+// happy-dom starts at about:blank, where pushState has no origin to put a path on.
+const startAt = (url: string) => {
+  const happyDom: unknown = Reflect.get(window, "happyDOM");
+  if (
+    typeof happyDom === "object" &&
+    happyDom !== null &&
+    "setURL" in happyDom &&
+    typeof happyDom.setURL === "function"
+  ) {
+    happyDom.setURL(new URL(url, origin).href);
+  }
+};
+const origin = "http://localhost";
+
 test("an unwatched collector says hello and nothing else, however much the app writes", () => {
   const { panel, take, tasks } = setup();
   const count = createStore(0, { name: "count" });
   expect(take()).toEqual([
-    { hookMode: "early", label: "test", protocol: 4, type: "hello" },
+    { hookMode: "early", label: "test", protocol: 5, type: "hello" },
   ]);
   for (let index = 1; index <= 100; index += 1) {
     count.set(index);
@@ -198,6 +213,76 @@ test("unwatching detaches: later commits send nothing", () => {
   count.set(2);
   expect(tasks).toEqual([]);
   expect(take()).toEqual([]);
+});
+
+test("the default label follows the page URL while watched, and a given label stays put", () => {
+  startAt("/start");
+  const { panel, runTask, take, tasks } = setup({ label: "" });
+  const count = createStore(0, { name: "count" });
+  expect(take()).toMatchObject([{ label: `${origin}/start`, type: "hello" }]);
+  const labels = () =>
+    take().flatMap((message) =>
+      message.type === "label" ? [message.label] : []
+    );
+
+  // Unwatched: navigating sends nothing and listens to nothing.
+  history.pushState(null, "", "/notes/a");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(tasks).toEqual([]);
+  expect(take()).toEqual([]);
+
+  // Watching catches up first, then a navigation's commit carries the new URL.
+  panel.send({ measuring: false, type: "watch", watching: true });
+  expect(labels()).toEqual([`${origin}/notes/a`]);
+  history.pushState(null, "", "/notes/b");
+  count.set(1);
+  runTask();
+  expect(labels()).toEqual([`${origin}/notes/b`]);
+
+  // Back, forward and hash links commit nothing of their own.
+  history.pushState(null, "", "/notes/b#body");
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  runTask();
+  expect(labels()).toEqual([`${origin}/notes/b#body`]);
+  count.set(2);
+  runTask();
+  expect(labels()).toEqual([]);
+
+  panel.send({ measuring: false, type: "watch", watching: false });
+  history.pushState(null, "", "/notes/c");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  expect(tasks).toEqual([]);
+  expect(take()).toEqual([]);
+  uninstallDevtoolsHook();
+
+  const fixed = setup();
+  fixed.panel.send({ measuring: false, type: "watch", watching: true });
+  history.pushState(null, "", "/notes/d");
+  createStore(0, { name: "fixed" }).set(1);
+  fixed.runTask();
+  expect(fixed.take().filter((message) => message.type === "label")).toEqual(
+    []
+  );
+});
+
+test("a panel shows the label a page navigated to", () => {
+  startAt("/start");
+  const [processEnd, panelEnd] = memoryChannelPair<
+    ProcessMessage,
+    PanelMessage
+  >();
+  const collector = startCollector({
+    channel: processEnd,
+    hub: installDevtoolsHook(),
+    schedule: (flush) => flush(),
+  });
+  const client = createPanelClient(panelEnd, { refreshMs: 0 });
+  expect(client.state.get().connection?.label).toBe(`${origin}/start`);
+  history.pushState(null, "", "/notes/a");
+  createStore(0, { name: "count" }).set(1);
+  expect(client.state.get().connection?.label).toBe(`${origin}/notes/a`);
+  client.close();
+  collector.stop();
 });
 
 test("read-store encodes the value, cuts it at the budget, and reports a missing store", () => {

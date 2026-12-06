@@ -1,7 +1,7 @@
 import { useAppNavigation } from "@usespice/navigation";
 import { useMemberValue, useStoreHandle } from "@usespice/react";
 import { createDebouncePolicy } from "@usespice/scheduling";
-import { useMemo, useState } from "react";
+import { useId, useMemo, useState } from "react";
 
 import { notes } from "@/features/notes/store";
 
@@ -25,6 +25,7 @@ export const NoteEditor = ({ id }: { readonly id: string }) => {
     title: note?.title ?? "",
     body: note?.body ?? "",
   }));
+  const fieldId = useId();
 
   // A save still pending when the editor unmounts (switching notes) runs anyway; only deleting drops it.
   const save = useMemo(
@@ -58,9 +59,15 @@ export const NoteEditor = ({ id }: { readonly id: string }) => {
   return (
     <article className="mx-auto flex h-full max-w-2xl flex-col px-10 pt-14 pb-10">
       <div className="flex items-start gap-3">
+        <label className="sr-only" htmlFor={`${fieldId}-title`}>
+          Title
+        </label>
         <input
-          aria-label="Title"
+          // A new note opens blank: start typing its title. Only on mount, so it never steals focus later.
+          autoFocus={draft.title === "" && draft.body === ""}
           className="placeholder:text-muted min-w-0 flex-1 bg-transparent text-2xl font-semibold outline-none"
+          id={`${fieldId}-title`}
+          name="title"
           onChange={(event) => edit({ title: event.target.value })}
           placeholder="Untitled"
           value={draft.title}
@@ -73,9 +80,13 @@ export const NoteEditor = ({ id }: { readonly id: string }) => {
           Delete
         </button>
       </div>
+      <label className="sr-only" htmlFor={`${fieldId}-body`}>
+        Body
+      </label>
       <textarea
-        aria-label="Body"
         className="placeholder:text-muted mt-4 min-h-0 flex-1 resize-none bg-transparent text-[15px] leading-relaxed outline-none"
+        id={`${fieldId}-body`}
+        name="body"
         onChange={(event) => edit({ body: event.target.value })}
         placeholder="Write something…"
         value={draft.body}

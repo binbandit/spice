@@ -41,7 +41,7 @@ import type {
 
 export interface CollectorOptions {
   readonly channel: DevtoolsChannel<ProcessMessage>;
-  /** Shown by panels and the agent bridge; defaults to the page URL. */
+  /** Shown by panels and the agent bridge; defaults to the page URL, which follows the page as it navigates. */
   readonly label?: string;
   /** Defaults to the hook installed by `@usespice/devtools/install`, or a late one. */
   readonly hub?: DevtoolsHub;
@@ -242,7 +242,8 @@ export const startCollector = (options: CollectorOptions): Collector => {
   const schedule = options.schedule ?? defaultSchedule;
   const now = options.now ?? (() => performance.now());
   const valueBudget = options.valueBudget ?? 256 * 1024;
-  const label = options.label ?? defaultLabel();
+  const currentLabel = () => options.label ?? defaultLabel();
+  let label = currentLabel();
 
   const entries = new Map<number, Entry>();
   // Names are unique per collection; a repeated name gets `#N`.
@@ -270,6 +271,16 @@ export const startCollector = (options: CollectorOptions): Collector => {
 
   const send = (message: ProcessMessage) => channel.send(message);
 
+  // The default label is the page URL, which changes as the app navigates. A navigation commits a store, so a
+  // watching collector rereads it on every flush; back, forward and hash changes schedule one themselves.
+  const syncLabel = () => {
+    const next = currentLabel();
+    if (next !== label) {
+      label = next;
+      send({ label, type: "label" });
+    }
+  };
+
   const uniqueName = (collection: keyof typeof names, base: string): string => {
     const taken = names[collection];
     let name = base;
@@ -289,6 +300,7 @@ export const startCollector = (options: CollectorOptions): Collector => {
     if (!watching) {
       return;
     }
+    syncLabel();
     if (pendingCommits.size > 0) {
       send({ commits: [...pendingCommits.values()], type: "store-commits" });
       pendingCommits.clear();
@@ -595,16 +607,36 @@ export const startCollector = (options: CollectorOptions): Collector => {
     },
   });
 
+  // Moves that commit no store (back and forward elsewhere, hash links) still change the default label.
+  let stopFollowingPage: (() => void) | null = null;
+  const followPage = () => {
+    if (options.label !== undefined || typeof window === "undefined") {
+      return null;
+    }
+    const pageEvents = ["popstate", "hashchange"] as const;
+    for (const type of pageEvents) {
+      window.addEventListener(type, scheduleFlush);
+    }
+    return () => {
+      for (const type of pageEvents) {
+        window.removeEventListener(type, scheduleFlush);
+      }
+    };
+  };
+
   const setWatching = (next: boolean) => {
     if (next && !watching) {
       for (const [id, entry] of entries) {
         startWatching(id, entry);
       }
+      stopFollowingPage = followPage();
     }
     if (!next) {
       for (const id of watchReleases.keys()) {
         stopWatching(id);
       }
+      stopFollowingPage?.();
+      stopFollowingPage = null;
       pendingCommits.clear();
       pendingMeasures = [];
       pendingRenders.clear();
@@ -667,13 +699,15 @@ export const startCollector = (options: CollectorOptions): Collector => {
     }
   };
 
-  const hello = () =>
+  const hello = () => {
+    label = currentLabel();
     send({
       hookMode: hub.mode,
       label,
       protocol: protocolVersion,
       type: "hello",
     });
+  };
 
   const handle = (message: PanelMessage) => {
     switch (message.type) {
@@ -685,12 +719,14 @@ export const startCollector = (options: CollectorOptions): Collector => {
         measuring = message.watching && message.measuring;
         setWatching(message.watching);
         if (watching) {
+          syncLabel();
           send({ snapshot: snapshot(), type: "snapshot" });
         }
         return;
       }
       case "refresh": {
         if (watching) {
+          syncLabel();
           dirty.clear();
           send({ snapshot: snapshot(), type: "snapshot" });
         }
