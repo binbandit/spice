@@ -1,16 +1,18 @@
-// Proves the starter works as a user gets it: the built create-spice-app generates an app against the built
-// packages (`--local`), which then installs, type-checks, lints, passes its tests and builds for production.
+// Proves the starter works as a user gets it: create-spice-app, unpacked from the tarball that gets published,
+// generates an app against the packed packages (`--local`), which then installs, type-checks, lints, passes its
+// tests and builds for production.
 // Then, inside that app, every code sample of the public docs type-checks (snippets.ts).
 // Run after `bun run build && bun run release:verify`: `bun run release:starter`. Exits 1 on the first failure.
 /* oxlint-disable no-await-in-loop, no-console */
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 import { $ } from "bun";
 
 import { checkSnippets } from "./snippets";
-import { releaseDir, root } from "./workspace";
+import { releaseDir, root, tarballOf } from "./workspace";
+import type { Manifest } from "./workspace";
 
 // Outside the repository: inside it, the repository's .gitignore (which ignores .release/) hides the app's
 // files from its own linter.
@@ -18,13 +20,14 @@ const starterDir = path.join(
   await mkdtemp(path.join(tmpdir(), "spice-starter-")),
   "starter"
 );
-const cli = path.join(
-  releaseDir,
-  "packages",
-  "create-spice-app",
-  "dist",
-  "cli.js"
-);
+// The tarball, not the staged folder: packing can leave files out, and users only get what was packed.
+const creator: Manifest = await Bun.file(
+  path.join(releaseDir, "packages", "create-spice-app", "package.json")
+).json();
+const unpacked = path.join(path.dirname(starterDir), "create-spice-app");
+await mkdir(unpacked);
+await $`tar -xzf ${tarballOf(creator)} -C ${unpacked}`.quiet();
+const cli = path.join(unpacked, "package", "dist", "cli.js");
 
 // Packages the docs use that the starter does not depend on.
 const docsOnly = ["deep-links", "transport-tauri"].map((name) => {

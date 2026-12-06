@@ -29,6 +29,8 @@ const IMPORT =
 // A relative path to a `.ts` file points into the package's own sources, which are not published. Bare names
 // such as "entrypoint.ts" are conventions for the user's files and stay allowed.
 const TYPESCRIPT_PATH = /["'`]\.{1,2}\/[^"'`\s]*\.tsx?["'`]/gu;
+// Every file in a tarball sits under `package/`.
+const TARBALL_ROOT = /^package\//u;
 
 interface Packed {
   readonly manifest: Manifest;
@@ -137,6 +139,17 @@ const runAttw = async (tarball: string, manifest: Manifest) => {
 const pack = async (stagedDir: string, manifest: Manifest): Promise<string> => {
   const tarball = tarballOf(manifest);
   await $`bun pm pack --filename ${tarball} --quiet`.cwd(stagedDir).quiet();
+  // The packer leaves some files out without saying so (Bun drops bunfig.toml, npm drops .gitignore).
+  const listing = await $`tar -tzf ${tarball}`.text();
+  const packed = new Set(
+    listing.split("\n").map((entry) => entry.replace(TARBALL_ROOT, ""))
+  );
+  for (const file of await filesUnder(stagedDir)) {
+    const relative = path.relative(stagedDir, file);
+    if (!packed.has(relative)) {
+      report(manifest.name, `${relative} is staged but packing left it out`);
+    }
+  }
   return tarball;
 };
 

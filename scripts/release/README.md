@@ -44,7 +44,7 @@ For each built package:
 
 1. **Imports**: every bare import in `dist` (JS and declarations) is declared in `dependencies`, `peerDependencies` or `optionalDependencies` (`node:*` and `bun` are allowed), and no JS refers to a relative `.ts` path (sources are not published).
 2. **publint** (strict) on the staged package.
-3. **`bun pm pack`** into `.release/tarballs`, then **arethetypeswrong** on the tarball with the ESM-only profile (CommonJS resolutions ignored).
+3. **`bun pm pack`** into `.release/tarballs`. Every staged file must be in the tarball: packers leave some out without saying so (Bun drops `bunfig.toml`, npm drops `.gitignore`), so the starter template ships those as `_bunfig.toml` and `_gitignore`, and `create-spice-app` renames them. Then **arethetypeswrong** on the tarball with the ESM-only profile (CommonJS resolutions ignored).
 
 Then one consumer in `.release/consumer` installs every tarball (inter-package dependencies overridden to the tarballs, peers and their `@types` from the root's ranges), and:
 
@@ -57,7 +57,7 @@ Any problem exits 1 with the package and the reason.
 
 Proves `bun create spice-app` gives a working app, against the packages as they would publish:
 
-1. The built `create-spice-app` generates an app in a temporary directory with `--local <repo>`, which points every `@usespice/*` dependency at its tarball in `.release/tarballs` (tarballs, not folders, so the app gets one copy of `@usespice/core`).
+1. `create-spice-app`, unpacked from its tarball (what npm gets, not the staged folder), generates an app in a temporary directory with `--local <repo>`, which points every `@usespice/*` dependency at its tarball in `.release/tarballs` (tarballs, not folders, so the app gets one copy of `@usespice/core`).
 2. In the app: `bun install`, `bun run check` (tsc, Ultracite, `bun test`) and `bun run build`.
 3. **Doc samples** (`snippets.ts`): every `ts`/`tsx` block in `README.md`, `docs/**` and `skills/spice/SKILL.md` type-checks as its own module inside that app, so `@/...` imports resolve to the starter's real files and the app's registered ports apply. A block marked `ts file=src/<path>` is written into the app first (a walkthrough's new files) and removed after its document; a block marked `ts fragment` is skipped and counted.
 
