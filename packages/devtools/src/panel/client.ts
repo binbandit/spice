@@ -171,6 +171,17 @@ export const createPanelClient = (
         syncRefreshing();
         return;
       }
+      case "label": {
+        update((previous) =>
+          previous.connection === null
+            ? previous
+            : {
+                ...previous,
+                connection: { ...previous.connection, label: message.label },
+              }
+        );
+        return;
+      }
       case "snapshot": {
         update((previous) => ({ ...previous, snapshot: message.snapshot }));
         return;

@@ -233,6 +233,10 @@ export const startBridge = async (
         }
         return;
       }
+      case "label": {
+        page.label = message.label;
+        return;
+      }
       case "snapshot": {
         page.snapshot = message.snapshot;
         for (const wake of page.snapshotWaiters) {

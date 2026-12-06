@@ -96,7 +96,7 @@ Add `--page ID` when several pages are connected, and `--state-dir` when the bri
 
 ## Protocols
 
-**Panel protocol (v4)**, collector to panel: `hello`, `snapshot`, `snapshot-patch`, `store-commits`, `store-value` (encoded, budget-capped, `truncated` flag), `store-missing`, `measures`, `renders` (an app's render events, batched per task), `navigate-result`. Panel to collector: `connect`, `watch { watching, measuring }`, `refresh`, `read-store`, `navigate`. Types are in `src/protocol.ts`.
+**Panel protocol (v5)**, collector to panel: `hello`, `label` (the page navigated; the default label is its URL), `snapshot`, `snapshot-patch`, `store-commits`, `store-value` (encoded, budget-capped, `truncated` flag), `store-missing`, `measures`, `renders` (an app's render events, batched per task), `navigate-result`. Panel to collector: `connect`, `watch { watching, measuring }`, `refresh`, `read-store`, `navigate`. Types are in `src/protocol.ts`.
 
 Values are encoded to plain JSON: what JSON cannot express becomes a tagged node such as `{ "~spice": "map", entries }`, `date`, `set`, `instance`, `cycle`, `unreadable` or `truncated`. An object that owns a `~spice` key is itself wrapped, so values cannot forge tags.
 

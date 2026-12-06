@@ -3,7 +3,7 @@ import type { CommitKind, MeasureEntry, RenderEvent } from "@usespice/core";
 
 import type { EncodedValue } from "@/collector/encode";
 
-export const protocolVersion = 4;
+export const protocolVersion = 5;
 
 /**
  * `early`: the hook was installed before the app created its stores, so every target is visible.
@@ -102,6 +102,8 @@ export type ProcessMessage =
       readonly hookMode: HookMode;
       readonly label: string;
     }
+  /** The label changed after `hello`: the page navigated, and the default label is its URL. */
+  | { readonly type: "label"; readonly label: string }
   | { readonly type: "snapshot"; readonly snapshot: Snapshot }
   | { readonly type: "snapshot-patch"; readonly patch: SnapshotPatch }
   | { readonly type: "store-commits"; readonly commits: readonly StoreCommit[] }
@@ -226,6 +228,7 @@ export const isPanelMessage = (value: unknown): value is PanelMessage => {
 
 const processTypes = new Set<string>([
   "hello",
+  "label",
   "snapshot",
   "snapshot-patch",
   "store-commits",
