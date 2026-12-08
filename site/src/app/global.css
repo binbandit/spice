@@ -1,0 +1,281 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "../styles/home.css";
+@import "../styles/docs.css";
+
+/*
+ * Melange. Dark first: a warm near-black, copper and sand from the mark, and the wordmark's blue for the one
+ * ornament, the diamond grain. Light is the same system on warm paper. The landing (home.css) and the docs
+ * (docs.css) both read these tokens; fumadocs' own tokens are mapped onto them below.
+ */
+@theme {
+  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-page: #f6f4f2;
+  --bg-surface: #ffffff;
+  --bg-code: #ede9e6;
+  --bg-terminal: #ede9e6;
+  --bg-chip: #e6e1de;
+  --bg-icon: #e6e1de;
+  --bg-icon-hover: #dcd6d2;
+  --bg-pill: #e6e1de;
+  --bg-pill-on: #efeae7;
+  --bg-push: #efeae7;
+  --bg-strip: #f2eeeb;
+
+  --ink-primary: #181414;
+  --ink-strong: #000000;
+  --ink-summary: #2e2828;
+  --ink-subtitle: #5e5756;
+  --ink-body: #4e4847;
+  --ink-footer: #5e5756;
+  --ink-line-num: #8d8b8a;
+  --ink-mono-label: #6e6766;
+  --ink-chip: #241f1f;
+  --ink-icon: #4e4847;
+  --ink-pill: #241f1f;
+  --ink-push: #241f1f;
+  --ink-section-num: var(--brand-rust);
+
+  --brand-rust: #8f3a17;
+  --brand-copper: #c46432;
+  --brand-sand: #e8a775;
+  --brand-amber: #ffb066;
+  --brand-blue: #2f5bd3;
+  --brand-blue-light: #7fa6ff;
+
+  --code-text: #443e3d;
+  --code-kw: #6b6362;
+  --code-str: #8f5c14;
+  --code-fn: #5b3fd1;
+  --code-type: #1e6e58;
+  --code-comment: color-mix(in oklab, var(--code-text) 62%, var(--bg-code));
+  --code-border: #e2dcd8;
+
+  --store-border: #d8d2ce;
+  --store-rule: #e2dcd8;
+  --store-label: #6e6766;
+  --store-val: #181414;
+  --store-strip-ink: #4e4847;
+  --store-ready-border: #3b2a20;
+  --store-ready-ink: #c0825a;
+  --push-border: #6b3a22;
+  --pill-border: #d5cfcb;
+  --pill-dot: #a49a9a;
+
+  --trace-bg: #f2eeeb;
+  --trace-grid: #dfd9d5;
+  --trace-axis: #5a5252;
+  --trace-transition: #9a6a48;
+  --trace-default: #b0704a;
+  --trace-swatch: #c27d55;
+  --trace-legend: #b5714c;
+
+  --diag-frame: #e8e3df;
+  --diag-cell: #f2eeeb;
+  --diag-frame-rule: #d5cfcb;
+  --diag-cell-rule: #dfd9d5;
+  --diag-link: #4a3f3f;
+  --diag-node-border: #cfc8c4;
+  --diag-loop: #3d3535;
+  --diag-quiet: #8d8b8a;
+
+  --graph-frame: #f0ece9;
+  --graph-grid: #e2dcd8;
+  --graph-border: #d5cfcb;
+  --graph-border-label: #6e6766;
+  --graph-dl-bg: #e7e2df;
+  --graph-dl-border: #cfc8c4;
+  --graph-line: #5a4e50;
+  --graph-node-border: #dedbda;
+  --graph-node-face: #ffffff;
+  --graph-node-ink: #151314;
+  --graph-node-sub: #4a4444;
+
+  --tree-rule: #cfc8c4;
+  --term-text: #241f1f;
+  --term-glyph: #6e6766;
+  --term-out: #554e4d;
+
+  --footer-rule: #dcd6d2;
+  --footer-bottom: #555353;
+}
+
+.dark {
+  --bg-page: #0a0808;
+  --bg-surface: #09090b;
+  --bg-code: #141111;
+  --bg-terminal: #151111;
+  --bg-chip: #1c1a1a;
+  --bg-icon: #1d1a1a;
+  --bg-icon-hover: #262222;
+  --bg-pill: #201d1d;
+  --bg-pill-on: #251d1a;
+  --bg-push: #1e1b1b;
+  --bg-strip: #171515;
+
+  --ink-primary: #e9e7e6;
+  --ink-strong: #ffffff;
+  --ink-summary: #e5e3e2;
+  --ink-subtitle: #8f8d8c;
+  --ink-body: #92908f;
+  --ink-footer: #92918f;
+  --ink-mono-label: #93908f;
+  --ink-chip: #d5d3d2;
+  --ink-icon: #aaaaaa;
+  --ink-pill: #d8d5d4;
+  --ink-push: #c9c5c4;
+  --ink-section-num: var(--brand-copper);
+
+  --code-text: #a8a29e;
+  --code-kw: #c5beb9;
+  --code-str: #d6b36c;
+  --code-fn: #a78bfa;
+  --code-type: #86bba8;
+  --code-comment: #76706c;
+  --code-border: #1e1919;
+
+  --store-border: #1b1818;
+  --store-rule: #272323;
+  --store-label: #a5a1a0;
+  --store-val: #d7d3d2;
+  --store-strip-ink: #b9b4b3;
+  --pill-border: #2e2929;
+  --pill-dot: #5a5454;
+
+  --trace-bg: #151111;
+  --trace-grid: #292424;
+
+  --diag-frame: #1a1717;
+  --diag-cell: #1d1919;
+  --diag-frame-rule: #2c2626;
+  --diag-cell-rule: #292424;
+  --diag-node-border: #2a2424;
+  --diag-quiet: #757270;
+
+  --graph-frame: #1c1818;
+  --graph-grid: #252020;
+  --graph-border: #3a3232;
+  --graph-border-label: #a49a9a;
+  --graph-dl-bg: #242124;
+  --graph-dl-border: #332c33;
+
+  --tree-rule: #3a3434;
+  --term-text: #c9c6c5;
+  --term-glyph: #a39d9b;
+  --term-out: #96918e;
+
+  --footer-rule: #242121;
+}
+
+/* fumadocs' tokens, in both schemes (its own .dark block, and the sidebar's, would otherwise win). */
+:root,
+.dark,
+.dark #nd-sidebar {
+  --color-fd-background: var(--bg-page);
+  --color-fd-foreground: var(--ink-primary);
+  --color-fd-muted: var(--bg-chip);
+  --color-fd-muted-foreground: var(--ink-body);
+  --color-fd-popover: var(--bg-surface);
+  --color-fd-popover-foreground: var(--ink-primary);
+  --color-fd-card: var(--bg-surface);
+  --color-fd-card-foreground: var(--ink-primary);
+  --color-fd-border: var(--store-rule);
+  --color-fd-primary: var(--brand-rust);
+  --color-fd-primary-foreground: #ffffff;
+  --color-fd-secondary: var(--bg-chip);
+  --color-fd-secondary-foreground: var(--ink-primary);
+  --color-fd-accent: var(--bg-pill);
+  --color-fd-accent-foreground: var(--ink-primary);
+  --color-fd-ring: var(--brand-copper);
+  --color-fd-overlay: rgb(10 8 8 / 0.3);
+}
+
+/* Rust is too dark to read on the night page; copper carries links and the active page there. */
+.dark,
+.dark #nd-sidebar {
+  --color-fd-primary: var(--brand-copper);
+  --color-fd-primary-foreground: var(--bg-page);
+  --color-fd-overlay: rgb(0 0 0 / 0.55);
+}
+
+body {
+  background: var(--bg-page);
+}
+
+::selection {
+  background: color-mix(in oklab, var(--brand-copper) 32%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-fd-ring);
+  outline-offset: 2px;
+}
+
+/* The search field sits in a bordered bar that already shows focus. */
+[data-fd-search-dialog-input]:focus-visible {
+  outline: none;
+}
+
+/* The scroll mark sheds spice: hovering whatever holds it lifts grains off the lower curl, one after another, and
+   the wind carries them up and away, turning as they go. Each grain's delay is set where it is drawn (mark.tsx). */
+.spice-mark {
+  color: var(--brand-copper);
+}
+
+.spice-mark-grain {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(a, button):hover .spice-mark-grain {
+    animation: mark-shed 1.35s ease-out infinite;
+  }
+}
+
+@keyframes mark-shed {
+  20% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: translate(20px, -46px) rotate(90deg);
+  }
+}
+
+/* The wordmark's tittle: a grain of spice, blue within blue. The outer blue holds up against the page; the inner
+   one is the glint. */
+.spice-wordmark {
+  color: var(--ink-primary);
+}
+
+.spice-wordmark-tittle {
+  fill: var(--brand-blue);
+}
+
+.spice-wordmark-tittle-core,
+.dark .spice-wordmark-tittle {
+  fill: var(--brand-blue-light);
+}
+
+.dark .spice-wordmark-tittle-core {
+  fill: var(--brand-blue);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

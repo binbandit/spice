@@ -1,0 +1,1228 @@
+/*
+ * The landing. Everything is scoped under .home so none of it reaches the docs; the colors are the tokens in
+ * global.css. Entrances run only for people who allow motion; scroll reveals wait on [data-reveal="waiting"],
+ * which the Reveal component sets only on what starts below the fold.
+ */
+.home {
+  background-color: var(--bg-page);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  /* The design sets a line height wherever it wants one; elsewhere text keeps the font's own, not preflight's 1.5. */
+  line-height: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  /* Its own stacking context, so the hero's glow (z-index -1) paints over this background and under everything. */
+  isolation: isolate;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+.home a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.home button {
+  background: none;
+  border: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+
+.home .home-container {
+  margin: 0 auto;
+  max-width: 1066px; /* 1018px + 24px * 2 */
+  padding-left: 24px;
+  padding-right: 24px;
+  width: 100%;
+}
+
+/* Navigation */
+.home .site-nav {
+  align-items: center;
+  display: flex;
+  height: 48px;
+  justify-content: space-between;
+  position: relative;
+  z-index: 10;
+}
+
+.home .brand-link {
+  align-items: center;
+  color: var(--ink-primary);
+  display: inline-flex;
+  gap: 8px;
+}
+
+.home .nav-center {
+  align-items: center;
+  display: flex;
+  gap: 20px;
+  left: 50%;
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.home .nav-link {
+  color: var(--ink-primary);
+  font-size: 13px;
+  line-height: 18px;
+  transition: color 150ms ease;
+}
+
+.home .nav-link:hover {
+  color: var(--ink-strong);
+}
+
+.home .nav-right {
+  align-items: center;
+  display: flex;
+}
+
+.home .icon-btn {
+  align-items: center;
+  background-color: var(--bg-icon);
+  border-radius: 4px;
+  color: var(--ink-icon);
+  display: inline-flex;
+  height: 24px;
+  justify-content: center;
+  transition:
+    color 150ms ease,
+    background-color 150ms ease;
+  width: 24px;
+}
+
+.home .icon-btn:hover {
+  background-color: var(--bg-icon-hover);
+  color: var(--ink-primary);
+}
+
+.home .nav-right .icon-btn + .icon-btn {
+  margin-left: 8px;
+}
+
+.home .theme-icon-sun {
+  display: none;
+}
+
+.dark .home .theme-icon-sun {
+  display: block;
+}
+
+.dark .home .theme-icon-moon {
+  display: none;
+}
+
+.home .github-icon-link {
+  align-items: center;
+  color: var(--ink-primary);
+  display: inline-flex;
+  height: 24px;
+  justify-content: center;
+  margin-left: 10px;
+  transition: color 150ms ease;
+  width: 24px;
+}
+
+.home .github-icon-link:hover {
+  color: var(--ink-strong);
+}
+
+/* Hero */
+.home .hero {
+  padding-bottom: 112px;
+  padding-top: 131px;
+  position: relative;
+}
+
+/* The dust thins out toward the top and bottom of the hero rather than ending in a line. */
+.home .hero-dust-canvas {
+  height: 100%;
+  inset: 0;
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 64px,
+    #000 calc(100% - 160px),
+    transparent
+  );
+  pointer-events: none;
+  position: absolute;
+  width: 100%;
+  z-index: 0;
+}
+
+.home .hero-inner {
+  position: relative;
+  z-index: 2;
+}
+
+.home .hero-headline-mask {
+  overflow: hidden;
+}
+
+.home .hero-headline {
+  color: var(--ink-primary);
+  font-size: 40px;
+  font-weight: 400;
+  letter-spacing: -1.1px;
+  line-height: 46px;
+}
+
+.home .hero-summary {
+  color: var(--ink-summary);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+  margin-top: 19px;
+  max-width: 680px;
+}
+
+.home .hero-chip-row {
+  margin-top: 23px;
+}
+
+.home .cmd-chip {
+  align-items: center;
+  background-color: var(--bg-chip);
+  border: 1px solid transparent;
+  border-radius: 7px;
+  color: var(--ink-chip);
+  display: inline-flex;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  gap: 12px;
+  justify-content: space-between;
+  line-height: 19px;
+  padding: 7px 10px;
+  transition:
+    border-color 150ms ease,
+    background-color 150ms ease;
+}
+
+.home .cmd-chip:hover {
+  border-color: var(--diag-frame-rule);
+}
+
+.home .cmd-chip .copy-btn {
+  align-items: center;
+  color: var(--ink-icon);
+  display: inline-flex;
+  height: 22px;
+  justify-content: center;
+  transition:
+    color 180ms ease,
+    transform 180ms ease;
+  width: 22px;
+}
+
+.home .cmd-chip:hover .copy-btn {
+  color: var(--ink-chip);
+}
+
+.home .cmd-chip.copied .copy-btn,
+.home .code-copy-btn.copied {
+  color: var(--ink-section-num);
+}
+
+.home .copy-icon-check {
+  display: none;
+}
+
+.home .copied .copy-icon-default {
+  display: none;
+}
+
+.home .copied .copy-icon-check {
+  display: inline-flex;
+}
+
+.home .hero-links {
+  align-items: center;
+  display: flex;
+  gap: 31px;
+  margin-top: 16px;
+}
+
+.home .arrow-link {
+  align-items: center;
+  color: var(--ink-primary);
+  display: inline-flex;
+  font-size: 13px;
+  gap: 6px;
+  line-height: 18px;
+  transition: color 150ms ease;
+}
+
+.home .arrow-link:hover {
+  color: var(--ink-strong);
+}
+
+.home .arrow-link .arrow-glyph {
+  display: inline-block;
+  transition: transform 150ms ease;
+}
+
+.home .arrow-link:hover .arrow-glyph {
+  transform: translateX(3px);
+}
+
+/* Hero code panel and the pointer's glow */
+.home .hero-code-wrap {
+  margin-top: 50px;
+  max-width: 100%;
+  position: relative;
+  width: 526px;
+}
+
+/* A disc that has faded out by the edge of its own square, so nothing ever clips it. hero.tsx moves it: it rests
+   behind the code panel and follows the pointer over the hero. It sits under every section's content. */
+.home .hero-glow {
+  background: radial-gradient(
+    closest-side,
+    rgb(255 176 102 / 0.22) 0%,
+    rgb(196 100 50 / 0.14) 32%,
+    rgb(143 58 23 / 0.06) 62%,
+    rgb(10 8 8 / 0) 100%
+  );
+  height: 520px;
+  left: 0;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transition: opacity 400ms ease;
+  width: 520px;
+  will-change: transform;
+  z-index: -1;
+}
+
+.home .hero-glow.active {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home .hero-headline {
+    animation: headline-uncover 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .home .hero-sub-group {
+    animation: fade-in 400ms ease 120ms both;
+  }
+
+  .home .hero-code-wrap {
+    animation: panel-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) 300ms both;
+  }
+}
+
+@keyframes headline-uncover {
+  from {
+    opacity: 0;
+    transform: translateY(100%);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes panel-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+.home .code-panel {
+  background-color: var(--bg-code);
+  border: 1px solid var(--code-border);
+  border-radius: 8px;
+  color: var(--code-text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  position: relative;
+  z-index: 1;
+}
+
+/* The code scrolls inside the panel on narrow screens; the copy button stays put above it. */
+.home .code-scroll {
+  overflow-x: auto;
+  padding: 16px 18px;
+}
+
+.home .code-copy-btn {
+  align-items: center;
+  /* Masks a long first line that scrolls under it. */
+  background-color: var(--bg-code);
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px var(--bg-code);
+  color: var(--ink-icon);
+  display: inline-flex;
+  height: 22px;
+  justify-content: center;
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  transition:
+    color 180ms ease,
+    transform 180ms ease;
+  width: 22px;
+  z-index: 2;
+}
+
+.home .code-copy-btn:hover {
+  color: var(--ink-chip);
+}
+
+.home .code-table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.home .code-table td {
+  padding: 0;
+  vertical-align: top;
+}
+
+.home .code-ln {
+  color: var(--ink-line-num);
+  padding-right: 16px !important;
+  text-align: right;
+  user-select: none;
+  width: 28px;
+}
+
+.home .code-line {
+  white-space: pre;
+}
+
+/* Sections */
+.home .doc-section {
+  min-height: 700px;
+  padding-bottom: 60px;
+  padding-top: 45px;
+}
+
+.home .doc-section.last-section {
+  min-height: 690px;
+}
+
+.home .section-head {
+  align-items: center;
+  display: flex;
+}
+
+.home .section-diamond {
+  align-items: center;
+  display: inline-flex;
+  flex-shrink: 0;
+  height: 10px;
+  justify-content: center;
+  margin-right: 8px;
+  width: 10px;
+}
+
+.home .section-num {
+  color: var(--ink-section-num);
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  margin-right: 16px;
+}
+
+.home .section-title {
+  color: var(--ink-primary);
+  font-size: 21px;
+  font-weight: 400;
+  letter-spacing: -0.3px;
+  line-height: 26px;
+}
+
+.home .section-subtitle {
+  color: var(--ink-subtitle);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 19px;
+  margin-top: 15px;
+  max-width: 780px;
+}
+
+.home .section-subtitle.lg-sub {
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.home .section-body {
+  margin-top: 46px;
+}
+
+.home .two-col {
+  align-items: start;
+  display: grid;
+  gap: 40px;
+  grid-template-columns: 340px 1fr;
+}
+
+.home .two-col.store-col {
+  gap: 38px;
+  grid-template-columns: 340px 636px;
+}
+
+/* Grid items may shrink below their content, so wide code and diagrams scroll or scale inside their column. */
+.home :is(.two-col, .screens-grid) > * {
+  min-width: 0;
+}
+
+.home .body-copy {
+  color: var(--ink-body);
+  font-size: 14px;
+  line-height: 21px;
+}
+
+.home .body-copy p + p {
+  margin-top: 18px;
+}
+
+/* README sentences keep their code spans as <code>, set in the sentence's own type. */
+.home code {
+  font: inherit;
+}
+
+.home .chip-stack {
+  align-items: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.home .chip-stack .cmd-chip {
+  min-width: 248px;
+}
+
+.home .chip-reveal {
+  transition:
+    opacity 300ms ease,
+    transform 300ms ease;
+}
+
+.home [data-reveal="waiting"] .chip-reveal {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.home .sample-label {
+  color: var(--ink-mono-label);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  margin-bottom: 12px;
+}
+
+.home .sample-code-478 {
+  max-width: 100%;
+  width: 478px;
+}
+
+.home .package-line {
+  color: var(--ink-mono-label);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+
+.home .package-line.mt-20 {
+  margin-top: 20px;
+}
+
+/* 02: the live store model */
+.home .store-model-wrap {
+  max-width: 100%;
+  transition: opacity 400ms ease;
+  width: 636px;
+}
+
+.home .store-model-wrap[data-reveal="waiting"] {
+  opacity: 0;
+}
+
+.home .store-model {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--store-border);
+  border-radius: 8px;
+  overflow: hidden;
+  padding-bottom: 16px;
+}
+
+.home .store-control-row {
+  align-items: center;
+  border-bottom: 1px solid var(--store-rule);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 10px 20px;
+}
+
+.home .pill-switch {
+  align-items: center;
+  background-color: var(--bg-pill);
+  border: 1px solid var(--pill-border);
+  border-radius: 20px;
+  color: var(--ink-pill);
+  display: inline-flex;
+  font-size: 12px;
+  gap: 8px;
+  height: 22px;
+  line-height: 1;
+  padding: 4px 12px;
+  transition:
+    background-color 150ms ease,
+    border-color 150ms ease;
+}
+
+.home .pill-switch .pill-dot {
+  background-color: var(--pill-dot);
+  border-radius: 50%;
+  height: 7px;
+  transition: background-color 150ms ease;
+  width: 7px;
+}
+
+.home .pill-switch[aria-pressed="true"] {
+  background-color: var(--bg-pill-on);
+  border-color: var(--store-ready-border);
+}
+
+.home .pill-switch[aria-pressed="true"] .pill-dot {
+  background-color: var(--store-ready-ink);
+}
+
+.home .push-btn {
+  align-items: center;
+  background-color: var(--bg-push);
+  border: 1px solid var(--push-border);
+  border-radius: 32px;
+  color: var(--ink-push);
+  display: inline-flex;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  height: 32px;
+  line-height: 16px;
+  padding: 8px 16px;
+  transition:
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.home .push-btn:enabled:hover {
+  border-color: var(--store-ready-ink);
+  color: var(--ink-strong);
+}
+
+.home .push-btn:enabled:active {
+  transform: translateY(1px);
+}
+
+/* Pushes only arrive while something watches the store. */
+.home .push-btn:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.home .store-info-row {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  justify-content: space-between;
+  min-height: 58px;
+  padding: 14px 20px;
+}
+
+.home .store-name {
+  color: var(--ink-primary);
+  font-size: 20px;
+  font-weight: 400;
+  line-height: 24px;
+}
+
+.home .store-role {
+  color: var(--ink-mono-label);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  margin-top: 4px;
+}
+
+.home .store-readouts {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 35px;
+}
+
+.home .readout {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home .readout-label {
+  color: var(--store-label);
+  font-size: 11px;
+  line-height: 15px;
+}
+
+.home .readout-val {
+  color: var(--store-val);
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.home .readout-val.is-ready {
+  border: 1px solid var(--store-ready-border);
+  border-radius: 5px;
+  color: var(--store-ready-ink);
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  /* 16px plus its border is the 18px of a plain value, so the column doesn't move when the pill appears. */
+  line-height: 16px;
+  padding: 0 6px;
+}
+
+.home .store-status-strip {
+  align-items: center;
+  background-color: var(--bg-strip);
+  border-radius: 6px;
+  color: var(--store-strip-ink);
+  display: flex;
+  flex-wrap: wrap;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  gap: 12px;
+  justify-content: space-between;
+  line-height: 16px;
+  margin: 6px 20px 0;
+  min-height: 41px;
+  padding: 10px 14px;
+}
+
+/* A readout that just changed dips and comes back. */
+@media (prefers-reduced-motion: no-preference) {
+  .home .swap {
+    animation: swap-in 150ms ease;
+  }
+}
+
+@keyframes swap-in {
+  from {
+    opacity: 0.25;
+  }
+}
+
+/* The commit trace */
+.home .trace-block {
+  margin-top: 46px;
+  max-width: 100%;
+  width: 636px;
+}
+
+.home .trace-frame {
+  background-color: var(--trace-bg);
+  border: 1px solid var(--store-border);
+  border-radius: 8px;
+  height: 144px;
+  overflow: hidden;
+  width: 100%;
+}
+
+.home .trace-frame svg {
+  display: block;
+  height: 100%;
+  width: 100%;
+}
+
+.home .trace-grid {
+  stroke: var(--trace-grid);
+}
+
+.home .trace-axis {
+  fill: var(--trace-axis);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.home .trace-default {
+  stroke: var(--trace-default);
+}
+
+.home .trace-transition {
+  stroke: var(--trace-transition);
+}
+
+.home .trace-pushed {
+  stroke: var(--store-ready-ink);
+}
+
+.home .trace-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.home .trace-label.trace-default {
+  fill: var(--trace-default);
+  stroke: none;
+}
+
+.home .trace-label.trace-transition {
+  fill: var(--trace-transition);
+  stroke: none;
+}
+
+/* A commit draws its line in. A solid line (pathLength="1") runs its one dash out; a dashed wave can't use that
+   trick, so it wipes in from the left. */
+@media (prefers-reduced-motion: no-preference) {
+  /* Each line sets its own animation-duration where it is drawn (store-model.tsx). */
+  .home .trace-draw-solid {
+    animation: trace-draw 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    stroke-dasharray: 1;
+  }
+
+  .home .trace-draw-wipe {
+    animation: trace-wipe 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+}
+
+@keyframes trace-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes trace-wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+.home .trace-legend {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.home .trace-swatch {
+  background-color: var(--trace-swatch);
+  border-radius: 2px;
+  height: 8px;
+  width: 14px;
+}
+
+.home .trace-legend-text {
+  color: var(--trace-legend);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 14px;
+}
+
+/* 03: the transport diagram */
+.home .transport-wrap {
+  margin-top: 46px;
+  max-width: 100%;
+  width: 636px;
+}
+
+.home .transport-frame {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--diag-frame-rule);
+  border-radius: 8px;
+  overflow-x: auto;
+  padding: 12px;
+}
+
+/* Below its drawn size a diagram scrolls instead of shrinking, so its 10px labels stay readable on a phone. */
+.home .transport-svg {
+  display: block;
+  height: auto;
+  min-width: 560px;
+  width: 100%;
+}
+
+.home .diag-cell {
+  fill: var(--diag-cell);
+  stroke: var(--diag-cell-rule);
+}
+
+.home .diag-node {
+  fill: var(--bg-terminal);
+  stroke: var(--diag-node-border);
+}
+
+.home .diag-heading {
+  fill: var(--ink-subtitle);
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.home .diag-name {
+  fill: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.home .diag-detail {
+  fill: var(--ink-mono-label);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.home .diag-quiet {
+  fill: var(--diag-quiet);
+}
+
+.home .diag-link {
+  stroke: var(--diag-link);
+  stroke-width: 1.25;
+}
+
+.home .diag-loop {
+  stroke: var(--diag-loop);
+  stroke-dasharray: 4 3;
+  stroke-width: 1.25;
+}
+
+.home .diag-draw-line {
+  stroke-dasharray: 220;
+  stroke-dashoffset: 0;
+  transition: stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home .transport-wrap[data-reveal="waiting"] .diag-draw-line {
+  stroke-dashoffset: 220;
+}
+
+/* 04: the folder tree and the screen graph */
+.home .screens-grid {
+  align-items: start;
+  display: grid;
+  gap: 40px;
+  grid-template-columns: 340px 1fr;
+}
+
+.home .folder-tree {
+  color: var(--ink-body);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 19px;
+  padding-top: 8px;
+}
+
+.home .tree-row {
+  align-items: center;
+  display: flex;
+  white-space: pre;
+}
+
+.home .tree-rule {
+  color: var(--tree-rule);
+}
+
+.home .tree-file-tsx {
+  color: var(--ink-chip);
+}
+
+.home .screen-graph-frame {
+  background-color: var(--graph-frame);
+  border: 1px solid var(--graph-border);
+  border-radius: 8px;
+  max-width: 636px;
+  overflow-x: auto;
+  width: 100%;
+}
+
+.home .screen-graph-svg {
+  display: block;
+  height: auto;
+  min-width: 580px;
+  width: 100%;
+}
+
+.home .graph-grid {
+  stroke: var(--graph-grid);
+}
+
+.home .graph-deep-link {
+  fill: var(--graph-dl-bg);
+  stroke: var(--graph-dl-border);
+}
+
+.home .graph-group {
+  stroke: var(--graph-border);
+}
+
+.home .graph-group-tab {
+  fill: var(--graph-frame);
+  stroke: var(--graph-border);
+}
+
+.home .graph-label {
+  fill: var(--graph-border-label);
+  font-family: var(--font-mono);
+}
+
+.home .graph-url {
+  fill: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.home .graph-node {
+  fill: var(--graph-node-face);
+  stroke: var(--graph-node-border);
+}
+
+.home .graph-node-id {
+  fill: var(--graph-node-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.home .graph-node-sub {
+  fill: var(--graph-node-sub);
+  font-family: var(--font-mono);
+  font-size: 10px;
+}
+
+.home .graph-draw-line {
+  stroke: var(--graph-line);
+  stroke-dasharray: 180;
+  stroke-dashoffset: 0;
+  stroke-width: 1.5;
+  transition: stroke-dashoffset 400ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home .screen-graph-frame[data-reveal="waiting"] .graph-draw-line {
+  stroke-dashoffset: 180;
+}
+
+/* 05: the terminal */
+.home .terminal-panel {
+  background-color: var(--bg-terminal);
+  border: 1px solid var(--store-border);
+  border-radius: 8px;
+  color: var(--term-text);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  max-width: 636px;
+  min-height: 310px;
+  overflow-x: auto;
+  padding: 16px 18px;
+  width: 100%;
+}
+
+.home .term-block + .term-block {
+  margin-top: 18px;
+}
+
+.home .term-cmd {
+  color: var(--term-text);
+  display: flex;
+  gap: 8px;
+}
+
+.home .term-prompt {
+  color: var(--term-glyph);
+  user-select: none;
+}
+
+.home .term-out {
+  color: var(--term-out);
+  margin-top: 6px;
+  transition: opacity 250ms ease;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.home .terminal-panel[data-reveal="waiting"] .term-out {
+  opacity: 0;
+}
+
+/* 06: the starter */
+.home .starter-actions {
+  margin-top: 20px;
+}
+
+.home .starter-links {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 31px;
+  margin-top: 20px;
+}
+
+/* Footer */
+.home .site-footer {
+  border-top: 1px solid var(--footer-rule);
+  padding-bottom: 35px;
+  padding-top: 62px;
+}
+
+.home .footer-top {
+  align-items: flex-start;
+  display: flex;
+  gap: 24px;
+  justify-content: space-between;
+}
+
+.home .footer-tagline {
+  color: var(--ink-footer);
+  font-size: 14px;
+  line-height: 21px;
+  margin-top: 10px;
+}
+
+.home .footer-right {
+  align-items: flex-end;
+  display: flex;
+  flex-direction: column;
+}
+
+.home .footer-links {
+  align-items: center;
+  display: flex;
+  gap: 20px;
+}
+
+.home .footer-github {
+  color: var(--ink-primary);
+  display: inline-flex;
+  margin-top: 18px;
+  transition: color 150ms ease;
+}
+
+.home .footer-github:hover {
+  color: var(--ink-strong);
+}
+
+.home .footer-bottom {
+  color: var(--footer-bottom);
+  font-size: 13px;
+  line-height: 18px;
+  margin-top: 35px;
+}
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .home .two-col.store-col {
+    grid-template-columns: 340px 1fr;
+  }
+
+  .home :is(.store-model-wrap, .trace-block, .transport-wrap) {
+    width: 100%;
+  }
+}
+
+@media (max-width: 800px) {
+  .home .hero {
+    padding-bottom: 65px;
+    padding-top: 70px;
+  }
+
+  .home .hero-headline {
+    font-size: 31px;
+    letter-spacing: -0.7px;
+    line-height: 37px;
+  }
+
+  .home :is(.two-col, .two-col.store-col, .screens-grid) {
+    gap: 30px;
+    grid-template-columns: 1fr;
+  }
+
+  .home :is(.hero-code-wrap, .sample-code-478) {
+    width: 100%;
+  }
+
+  .home .store-readouts {
+    gap: 16px;
+  }
+
+  .home .store-control-row {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .home :is(.doc-section, .doc-section.last-section) {
+    min-height: auto;
+    padding-bottom: 72px;
+  }
+
+  .home .footer-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .home .footer-right {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 700px) {
+  .home .home-container {
+    padding-left: 20px;
+    padding-right: 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .home .nav-center {
+    gap: 14px;
+    margin-left: auto;
+    margin-right: 12px;
+    position: static;
+    transform: none;
+  }
+
+  .home .hero-headline {
+    font-size: 27px;
+    line-height: 33px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home :is(.diag-draw-line, .graph-draw-line) {
+    stroke-dashoffset: 0 !important;
+  }
+
+  .home [data-reveal="waiting"] :is(.chip-reveal, .term-out),
+  .home .store-model-wrap[data-reveal="waiting"] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
