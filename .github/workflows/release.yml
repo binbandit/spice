@@ -1,0 +1,51 @@
+name: Release
+
+# Pushing a `v<version>` tag (`v0.2.0`, or `v0.3.0-beta.1` for a prerelease) runs CI on the tagged commit, then
+# publishes every package at that version to npm and creates the GitHub release. npm trusts this workflow by its
+# file name (trusted publishing), so no npm token is stored anywhere. See scripts/release/README.md.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Publish to npm
+    needs: ci
+    runs-on: ubuntu-latest
+    concurrency:
+      group: release
+    permissions:
+      contents: write # creates the GitHub release
+      id-token: write # signs in to npm (trusted publishing) and signs provenance
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      # Trusted publishing needs npm 11.5.1 or later; Node 22's npm is older.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - run: bun install --frozen-lockfile
+      - name: Take the version from the tag
+        run: echo "RELEASE_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Build and verify packages
+        run: bun run release:check
+      - name: Publish to npm
+        run: bun run release:publish
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ contains(github.ref_name, '-') }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "release $GITHUB_REF_NAME already exists"
+          else
+            gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --prerelease="$PRERELEASE"
+          fi
