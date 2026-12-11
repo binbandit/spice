@@ -28,6 +28,7 @@ Run from the repo root unless noted.
 | Command | What it does |
 | --- | --- |
 | `bun install` | Install the workspace. |
+| `bun run test` | Conformance plus package tests (`bun test packages conformance`). Skips `templates/`, which `release:check` covers. |
 | `bun run test:conformance` | The conformance suite against the workspace packages. This is the main test run. |
 | `bun run test:transports` | The RPC conformance suite over every real transport (memory, MessagePort, Tauri with a fake core). |
 | `bun test packages` | Package-local tests (codecs, bridge, CLI, transports). |
@@ -37,7 +38,7 @@ Run from the repo root unless noted.
 | `cd crates && cargo fmt --all --check && cargo clippy --all-targets --workspace -- -D warnings && cargo test --workspace` | Rust checks. `spice-edge` runs the golden frame fixtures from `packages/transport-frames/fixtures`. |
 | `bun run release:starter` | Just the starter and doc-sample step (after `bun run build && bun run release:verify`). The template cannot be checked in place: the packages export their sources, which use their own `@/` aliases. |
 
-CI runs type-check, lint, `test:conformance`, `test:transports`, package tests and `release:check` on Linux and macOS (`release:check` on Linux only), plus the Rust checks. Keep all of it green; fix flaky tests when you see them, even when they are not yours.
+CI runs type-check, lint, `bun run test`, `test:transports` and `release:check` on Linux and macOS (`release:check` on Linux only), plus the Rust checks. Keep all of it green; fix flaky tests when you see them, even when they are not yours.
 
 Releases are tags: pushing `v<version>` runs CI on that commit and publishes every package at that version to npm through trusted publishing (`.github/workflows/release.yml`, `scripts/release/README.md`). Never publish from a laptop.
 
