@@ -36,12 +36,10 @@ jobs:
         run: bunx tsc -b
       - name: Lint and format
         run: bunx ultracite check
-      - name: Conformance suite
-        run: bun run test:conformance
+      - name: Tests (conformance and packages)
+        run: bun run test
       - name: Conformance suite over every transport
         run: bun run test:transports
-      - name: Package tests
-        run: bun test packages
       # Packing does not depend on the OS, so one runner is enough.
       - name: Build and verify packages
         if: runner.os == 'Linux'
