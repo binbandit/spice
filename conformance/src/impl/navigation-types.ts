@@ -3,7 +3,6 @@
 // types structurally. One exception to property signatures: members that take values the implementation itself made
 // (its catalog, app, runtime commands, history records, layouts) use method syntax, because method parameters compare
 // bivariantly; an implementation's richer types for those values still satisfy the contract's minimal ones.
-/* oxlint-disable typescript/method-signature-style -- bivariant parameters for implementation-made values, see above */
 import type { StandardSchemaV1 } from "@standard-schema/spec";
 import type {
   AnchorHTMLAttributes,

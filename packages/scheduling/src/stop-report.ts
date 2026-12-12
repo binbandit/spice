@@ -17,7 +17,6 @@ export const stopReportOf = (
 
 /** The default report: one console warning, which names no message, so nothing private leaks into logs. */
 export const warnStopped = (report: StopReport): void => {
-  // oxlint-disable-next-line no-console -- the default for policies whose owner passed no `report`
   console.warn(
     `[scheduling] ${report.policyName} stopped: ${report.reason} (${report.errorClass})`
   );

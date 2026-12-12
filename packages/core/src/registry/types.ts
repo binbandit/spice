@@ -29,7 +29,6 @@ export interface StoreDeclaration<
  * }
  * ```
  */
-// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type -- filled by module augmentation
 export interface Register {}
 
 /** The ports of a register: its `ports`, or `unknown` while nothing is registered. */

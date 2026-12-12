@@ -28,7 +28,6 @@ type ElectronStylePort = EventEmitter & EmitterPort & { peer?: EventEmitter };
 
 const electronStylePort = (): ElectronStylePort => {
   // Electron's MessagePortMain is an EventEmitter, so this stand-in is one too.
-  // oxlint-disable-next-line unicorn/prefer-event-target
   const port = new EventEmitter() as ElectronStylePort;
   Object.assign(port, {
     postMessage: (message: unknown) => {

@@ -15,7 +15,6 @@ import type { LinkPolicy } from "@/react/link-policy";
 import type { NavigationActions } from "@/runtime/runtime";
 
 /** `Link` is both the link value type and the component that opens one, as the public API names them. */
-// oxlint-disable-next-line eslint/no-redeclare -- a type and a value sharing one public name is deliberate
 export type Link<P = unknown> = LinkValue<P>;
 
 export type LinkProps = {

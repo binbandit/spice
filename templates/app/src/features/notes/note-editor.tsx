@@ -72,6 +72,7 @@ export const NoteEditor = ({ id }: { readonly id: string }) => {
         </label>
         <input
           // A new note opens blank: start typing its title. Only on mount, so it never steals focus later.
+          // oxlint-disable-next-line jsx-a11y/no-autofocus
           autoFocus={draft.title === "" && draft.body === ""}
           className="placeholder:text-muted min-w-0 flex-1 bg-transparent text-2xl font-semibold outline-none"
           id={`${fieldId}-title`}

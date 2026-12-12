@@ -11,7 +11,6 @@ import type { DefaultSurfaces, Surfaces } from "@/catalog/surfaces";
  * }
  * ```
  */
-// oxlint-disable-next-line typescript/no-empty-interface, typescript/no-empty-object-type -- filled by module augmentation
 export interface Register {}
 
 /** The slots of a register's app, or just `workspace` and `overlay` while nothing is registered. */

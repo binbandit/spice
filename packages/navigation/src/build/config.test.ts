@@ -20,9 +20,9 @@ const appWith = async (config: string | null) => {
 };
 
 afterEach(async () => {
-  for (const dir of dirs.splice(0)) {
-    await rm(dir, { force: true, recursive: true });
-  }
+  await Promise.all(
+    dirs.splice(0).map((dir) => rm(dir, { force: true, recursive: true }))
+  );
 });
 
 test("an app's id and telemetry flag become defines", async () => {
@@ -34,7 +34,9 @@ test("an app's id and telemetry flag become defines", async () => {
 });
 
 test("telemetry: false stamps the flag and no id", async () => {
-  const dir = await appWith('export default { app: { id: "notes" }, telemetry: false };');
+  const dir = await appWith(
+    'export default { app: { id: "notes" }, telemetry: false };'
+  );
   expect(await spiceDefines(dir)).toEqual({ __SPICE_TELEMETRY__: "false" });
 });
 

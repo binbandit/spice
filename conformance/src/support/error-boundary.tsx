@@ -11,7 +11,6 @@ interface BoundaryState {
 }
 
 /** Shows `caught: <message>` for the first error thrown below it and keeps the error for assertions. */
-// oxlint-disable-next-line react/prefer-function-component -- error boundaries can only be classes
 export class ErrorBoundary extends Component<BoundaryProps, BoundaryState> {
   constructor(props: BoundaryProps) {
     super(props);

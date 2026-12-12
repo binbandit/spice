@@ -2,7 +2,6 @@ import { CONFIG_FILE, PRODUCT } from "@/brand";
 
 /** The app id was read from a build that was not stamped with one. */
 export class SpiceAppIdNotStampedError extends Error {
-  // oxlint-disable-next-line unicorn/custom-error-definition -- the product name comes from brand.ts, like the class's
   override readonly name = `${PRODUCT}AppIdNotStampedError`;
 
   constructor() {

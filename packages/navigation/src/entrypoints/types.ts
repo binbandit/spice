@@ -101,7 +101,6 @@ export type PreloadedOf<D extends AnyEntrypoint> = NonNullable<
  * The options as the runtime holds them, erased. Method syntax keeps their parameters bivariant, so a typed
  * declaration's loader stands in for an erased one.
  */
-/* oxlint-disable typescript/method-signature-style -- method syntax is what keeps these parameters bivariant */
 export interface EntrypointShape {
   readonly id?: unknown;
   readonly index?: unknown;
@@ -120,4 +119,3 @@ export interface EntrypointShape {
     }
   ): unknown;
 }
-/* oxlint-enable typescript/method-signature-style */

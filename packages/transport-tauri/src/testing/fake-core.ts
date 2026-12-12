@@ -15,7 +15,6 @@ export class FakeChannel {
 
 /** Tauri rejects a failed `invoke` with the command's error string, not an `Error`. */
 export const tauriRejection = (message: string): Promise<never> =>
-  // oxlint-disable-next-line prefer-promise-reject-errors
   Promise.reject(message);
 
 /**

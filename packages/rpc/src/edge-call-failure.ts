@@ -1,5 +1,4 @@
 /** A failed edge call, on either side: `code` is machine-readable, `detail` is for people. */
-// oxlint-disable-next-line unicorn/custom-error-definition -- EdgeCallFailure is the public error name
 export class EdgeCallFailure extends Error {
   readonly code: string;
   readonly detail: string;

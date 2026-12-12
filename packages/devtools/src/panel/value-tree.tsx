@@ -13,7 +13,10 @@ type Shape =
   | {
       readonly kind: "branch";
       readonly summary: ReactNode;
-      readonly entries: readonly (readonly [ReactNode, EncodedValue])[];
+      readonly entries: readonly {
+        readonly label: ReactNode;
+        readonly value: EncodedValue;
+      }[];
       /** Shown after the last entry: a cut list or object. */
       readonly more: number;
     };
@@ -64,26 +67,16 @@ const splitCut = (
 };
 
 const fieldEntries = (fields: Fields) =>
-  Object.entries(fields).map(
-    ([key, item]) =>
-      [
-        <span className="sd-key" key={key}>
-          {key}
-        </span>,
-        item,
-      ] as const
-  );
+  Object.entries(fields).map(([key, value]) => ({
+    label: <span className="sd-key">{key}</span>,
+    value,
+  }));
 
 const indexEntries = (items: readonly EncodedValue[]) =>
-  items.map(
-    (item, index) =>
-      [
-        <span className="sd-faint" key={index}>
-          {index}
-        </span>,
-        item,
-      ] as const
-  );
+  items.map((value, index) => ({
+    label: <span className="sd-faint">{index}</span>,
+    value,
+  }));
 
 const branchSummary = (label: string, size: number): ReactNode => (
   <span className="sd-summary">
@@ -136,12 +129,12 @@ const taggedShape = (tag: string, value: Fields): Shape => {
     case "map": {
       const { items, more } = splitCut(listOf(value.entries));
       return {
-        entries: items.map((pair, index) => {
+        entries: items.map((pair) => {
           const [key, item] = listOf(pair);
-          return [
-            <span key={index}>{inline(key ?? null)}</span>,
-            item ?? null,
-          ] as const;
+          return {
+            label: <span>{inline(key ?? null)}</span>,
+            value: item ?? null,
+          };
         }),
         kind: "branch",
         more,
@@ -274,10 +267,15 @@ const TreeNode = ({
       </button>
       {open ? (
         <ul>
-          {shape.entries.map(([key, item], index) => (
-            // Entries have no identity beyond their position in this read.
-            // oxlint-disable-next-line react/no-array-index-key
-            <TreeNode depth={depth + 1} key={index} label={key} value={item} />
+          {shape.entries.map(({ label: entryLabel, value: item }, index) => (
+            <TreeNode
+              depth={depth + 1}
+              // Entries have no identity beyond their position in this read.
+              // oxlint-disable-next-line react/no-array-index-key
+              key={index}
+              label={entryLabel}
+              value={item}
+            />
           ))}
           {shape.more > 0 ? (
             <li>

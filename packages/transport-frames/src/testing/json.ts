@@ -3,5 +3,4 @@
  * deliberately not `structuredClone`, which would keep both.
  */
 export const throughJson = (value: unknown): unknown =>
-  // oxlint-disable-next-line unicorn/prefer-structured-clone
   JSON.parse(JSON.stringify(value));

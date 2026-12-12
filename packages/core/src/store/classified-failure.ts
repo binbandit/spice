@@ -4,7 +4,6 @@ export interface Failure {
 }
 
 /** The only error a resource turns into UI state (`failed` or `unavailable`); anything else is a bug and rethrows. */
-// oxlint-disable-next-line unicorn/custom-error-definition -- ClassifiedFailure is the public error name
 export class ClassifiedFailure extends Error {
   readonly failure: Failure;
 

@@ -147,7 +147,6 @@ describe("frame policy", () => {
     try {
       const policy = createFramePolicy({ name: "test.warns" });
       const loop = arm(policy, () => {
-        // oxlint-disable-next-line no-throw-literal -- a thrown non-Error is reported by its typeof
         throw "not an error";
       });
       stage.frame(0);

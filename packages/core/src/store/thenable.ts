@@ -22,7 +22,6 @@ export class Thenable<T> implements SuspenseThenable<T> {
     onFulfilled?: ((value: T) => A | PromiseLike<A>) | null,
     onRejected?: ((reason: unknown) => B | PromiseLike<B>) | null
   ): Promise<A | B> {
-    // oxlint-disable-next-line promise/prefer-catch -- this implements PromiseLike.then, which takes both handlers
     return this.#promise.then(onFulfilled, onRejected);
   }
 

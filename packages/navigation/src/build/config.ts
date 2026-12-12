@@ -20,7 +20,8 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
 
 /** Reads a config module's default export, refusing anything but an app id slug and an optional boolean. */
 const configOf = (file: string, exported: unknown): SpiceConfig => {
-  const config = isRecord(exported) && "default" in exported ? exported.default : undefined;
+  const config =
+    isRecord(exported) && "default" in exported ? exported.default : undefined;
   if (!isRecord(config) || !isRecord(config.app)) {
     throw new SpiceConfigError(file, "must default-export { app: { id } }");
   }
@@ -48,7 +49,9 @@ const exists = async (file: string): Promise<boolean> => {
 };
 
 /** The app config in `dir`, or null when the app has none. */
-export const loadSpiceConfig = async (dir: string): Promise<SpiceConfig | null> => {
+export const loadSpiceConfig = async (
+  dir: string
+): Promise<SpiceConfig | null> => {
   const file = path.join(dir, CONFIG_FILE);
   if (!(await exists(file))) {
     return null;

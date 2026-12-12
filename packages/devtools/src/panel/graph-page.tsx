@@ -173,7 +173,6 @@ export const GraphPage = ({
           </defs>
           <Edges focused={focused} layout={layout} near={near} />
           {layout.nodes.map((node) => (
-            // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
             <g
               aria-label={node.name}
               className="sd-node"
