@@ -35,7 +35,7 @@ jobs:
       - name: Type-check
         run: bunx tsc -b
       - name: Lint and format
-        run: bunx ultracite check
+        run: bun run check
       - name: Conformance suite
         run: bun run test:conformance
       - name: Conformance suite over every transport

@@ -2,7 +2,7 @@
 // those files. A version npm already has is skipped, so a release that failed halfway can be run again. The
 // release workflow runs it after `bun run release:check`, signed in to npm by trusted publishing (no token):
 // `bun run release:publish`.
-/* oxlint-disable no-await-in-loop, no-console */
+/* oxlint-disable no-await-in-loop */
 import path from "node:path";
 
 import { $ } from "bun";

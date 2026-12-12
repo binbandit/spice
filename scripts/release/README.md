@@ -58,7 +58,7 @@ Any problem exits 1 with the package and the reason.
 Proves `bun create spice-app` gives a working app, against the packages as they would publish:
 
 1. `create-spice-app`, unpacked from its tarball (what npm gets, not the staged folder), generates an app in a temporary directory with `--local <repo>`, which points every `@usespice/*` dependency at its tarball in `.release/tarballs` (tarballs, not folders, so the app gets one copy of `@usespice/core`).
-2. In the app: `bun install`, `bun run check` (tsc, Ultracite, `bun test`) and `bun run build`.
+2. In the app: `bun install`, `bun run check` (tsc, Oxfmt + Oxlint, `bun test`) and `bun run build`.
 3. **Doc samples** (`snippets.ts`): every `ts`/`tsx` block in `README.md`, `docs/**` and `skills/spice/SKILL.md` type-checks as its own module inside that app, so `@/...` imports resolve to the starter's real files and the app's registered ports apply. A block marked `ts file=src/<path>` is written into the app first (a walkthrough's new files) and removed after its document; a block marked `ts fragment` is skipped and counted.
 
 The app stays on disk when a step fails, and the failure names it.
@@ -86,4 +86,4 @@ A new package needs two things before its first release, since npm can only trus
 
 ## CI
 
-`.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and first in every release, on Ubuntu and macOS: `bun install --frozen-lockfile`, `bunx tsc -b`, `bunx ultracite check`, `bun run test:conformance`, `bun run test:transports`, `bun test packages`, and `bun run release:check` (Ubuntu only, since packing does not depend on the OS; it includes the starter and the doc samples). A Rust job runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test` in `crates/` (Linux installs Tauri's WebKitGTK libraries first).
+`.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and first in every release, on Ubuntu and macOS: `bun install --frozen-lockfile`, `bunx tsc -b`, `bun run check`, `bun run test:conformance`, `bun run test:transports`, `bun test packages`, and `bun run release:check` (Ubuntu only, since packing does not depend on the OS; it includes the starter and the doc samples). A Rust job runs `cargo fmt --check`, `cargo clippy --all-targets -D warnings` and `cargo test` in `crates/` (Linux installs Tauri's WebKitGTK libraries first).

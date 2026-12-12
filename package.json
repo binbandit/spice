@@ -9,8 +9,11 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc -b",
-    "check": "ultracite check",
-    "fix": "ultracite fix",
+    "check": "oxfmt --check && oxlint --deny-warnings --report-unused-disable-directives",
+    "fix": "oxfmt && oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "lint": "oxlint --deny-warnings --report-unused-disable-directives",
     "test:conformance": "bun test conformance",
     "test:transports": "bun run --filter './packages/transport-*' test:conformance",
     "build": "bun scripts/release/build.ts",
@@ -34,7 +37,6 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsdown": "^0.23.10",
-    "typescript": "^7.0.2",
-    "ultracite": "8.3.2"
+    "typescript": "^7.0.2"
   }
 }

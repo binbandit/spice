@@ -9,9 +9,9 @@
     "preview": "vite preview",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "lint": "ultracite check",
-    "fix": "ultracite fix",
-    "check": "tsc --noEmit && ultracite check && bun test"
+    "lint": "oxfmt --check && oxlint --deny-warnings --report-unused-disable-directives",
+    "fix": "oxfmt && oxlint --fix",
+    "check": "tsc --noEmit && bun run lint && bun test"
   },
   "dependencies": {
     "@usespice/core": "workspace:*",
@@ -37,7 +37,6 @@
     "oxlint": "^1.97.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.0.2",
-    "ultracite": "8.3.2",
     "vite": "^8.4.2"
   }
 }

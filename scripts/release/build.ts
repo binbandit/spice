@@ -3,7 +3,7 @@
 // next to the package.json, README and data directories it publishes. Every package is built at the version in
 // its package.json, or at `RELEASE_VERSION` when that is set (the release workflow sets it from its tag).
 // Run: `bun run build`.
-/* oxlint-disable no-await-in-loop, no-console */
+/* oxlint-disable no-await-in-loop */
 import { cp, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 

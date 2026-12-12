@@ -3,7 +3,7 @@
 // tests and builds for production.
 // Then, inside that app, every code sample of the public docs type-checks (snippets.ts).
 // Run after `bun run build && bun run release:verify`: `bun run release:starter`. Exits 1 on the first failure.
-/* oxlint-disable no-await-in-loop, no-console */
+/* oxlint-disable no-await-in-loop */
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";

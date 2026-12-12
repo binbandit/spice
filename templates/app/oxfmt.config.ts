@@ -1,6 +1,16 @@
 import { defineConfig } from "oxfmt";
-import ultracite from "ultracite/oxfmt";
 
 export default defineConfig({
-  ...ultracite,
+  printWidth: 80,
+  proseWrap: "never",
+  trailingComma: "es5",
+  sortImports: {
+    ignoreCase: true,
+    newlinesBetween: true,
+    order: "asc",
+  },
+  sortTailwindcss: {
+    functions: ["clsx", "cva", "tw", "twMerge", "cn", "twJoin", "tv"],
+  },
+  ignorePatterns: ["**/node_modules", "**/dist", "**/bun.lock"],
 });

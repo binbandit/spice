@@ -3,7 +3,7 @@
 // its output, then `bun pm pack`. Then a consumer installs the tarballs, type-checks an import of every
 // entry against them (`nodenext` and `bundler`, declarations checked too), and imports every entry at
 // runtime. Run after `bun run build`: `bun run release:verify`. Exits 1 on any problem.
-/* oxlint-disable no-await-in-loop, no-console */
+/* oxlint-disable no-await-in-loop */
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
