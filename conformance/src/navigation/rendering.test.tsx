@@ -515,19 +515,22 @@ describe("leave guards", () => {
       </Spice.Root>
     );
     await openInAct(() => actions.open(editor.link()));
-    const first: { outcome?: Promise<unknown> } = {};
+    const opens: Promise<unknown>[] = [];
     await act(async () => {
-      first.outcome = actions.open(away.link());
+      opens.push(actions.open(away.link()));
       await flushMicrotasks();
     });
     expect(asked).toEqual(["first"]);
     await act(async () => {
-      actions.open(away.link());
+      opens.push(actions.open(away.link()));
       await flushMicrotasks();
     });
     expect(signals[0]?.aborted).toBe(true);
-    pendingConfirm.resolve(false);
-    await expect(first.outcome).resolves.toBe("dropped");
+    await act(async () => {
+      pendingConfirm.resolve(false);
+      await expect(Promise.all(opens)).resolves.toEqual(["dropped", "dropped"]);
+    });
+    expect(asked).toEqual(["first", "first"]);
   });
 });
 

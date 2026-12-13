@@ -14,6 +14,7 @@ import type {
 import type {
   Clock,
   ErrorClass,
+  Measures,
   ReadableStore,
   StoreRegistry,
   Unsubscribe,
@@ -390,7 +391,7 @@ export interface TileActions {
   readonly resizeSplit: (path: readonly (0 | 1)[], ratio: number) => void;
   readonly closePane: (
     paneId: string,
-    options?: { readonly remember?: boolean }
+    options?: { readonly remember?: boolean; readonly history?: HistoryMode }
   ) => void;
   readonly focusPane: (
     paneId: string,
@@ -406,6 +407,7 @@ export interface TileActions {
     index: number,
     options?: {
       readonly successor?: TilesetRouteConfig["close"] | number;
+      readonly history?: HistoryMode;
       readonly remember?: boolean;
     }
   ) => void;
@@ -620,7 +622,49 @@ export type AppNavigation = Omit<NavigationActions, "rekey"> & {
   readonly cause: NavCause;
 };
 
+export interface TileTrace {
+  readonly kind: "open" | "activate";
+  readonly tilesetId: string;
+  readonly link: string;
+  readonly boundary: string;
+  readonly startMs: number;
+  readonly commitMs: number;
+  readonly presentedMs: number;
+}
+
+export interface RpcTrace {
+  readonly rpc: readonly {
+    readonly edge: string;
+    readonly method: string;
+    readonly ok: boolean;
+    readonly failureCode: string | null;
+    readonly startMs: number;
+    readonly durationMs: number;
+  }[];
+  readonly dropped: number;
+}
+
 export interface NavigationApi {
+  readonly createTileTraceSink: (options: {
+    readonly onTrace: (trace: TileTrace) => void;
+    readonly tileActivations?: boolean;
+    readonly requestFrame?: ((callback: FrameRequestCallback) => void) | null;
+  }) => RenderTracing;
+  readonly createRpcMeasureTap: (options: {
+    readonly clock?: Clock;
+    readonly quietMs: number;
+    readonly onTrace: (trace: RpcTrace) => void;
+  }) => Measures & {
+    readonly active: boolean;
+    readonly start: () => void;
+    readonly touch: () => void;
+    readonly finish: () => void;
+  };
+  readonly installRenderTraceHookStub: (
+    host: object | undefined,
+    sampleRate: number
+  ) => void;
+  readonly renderTraceHookStubKey: string;
   readonly redirect: (
     link: Link,
     options?: { readonly history?: HistoryMode }
@@ -719,6 +763,9 @@ export interface NavigationApi {
   readonly workspaceIsHome: (link: Link | null | undefined) => boolean;
 
   readonly RedirectLimitError: ErrorClass;
+  readonly RedirectTargetFailedError: ErrorClass;
+  readonly RedirectTargetUnavailableError: ErrorClass;
+  readonly RetargetDeclinedError: ErrorClass;
   readonly HomeAndIndexError: ErrorClass;
   readonly SlotNotDeclaredError: ErrorClass;
   readonly CatalogValidationError: ErrorClass;

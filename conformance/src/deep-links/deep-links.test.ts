@@ -115,6 +115,19 @@ describe("parsing", () => {
     );
   });
 
+  test("canonical expansion past maxUrlLength is rejected as over-length", () => {
+    const tight = declareDeepLinkSurface({
+      authority: "app",
+      maxUrlLength: 32,
+      routes: { open: deepLinkRoute("/v1/open", { id: routeString() }) },
+      schemes: ["spice-canonical-app", "s"],
+    });
+    expect(tight.parse("s://app/v1/open?id=123456")).toEqual({
+      ok: false,
+      reason: "over-length",
+    });
+  });
+
   test("isDeepLink accepts exactly the values parse produces", () => {
     const parsed = surface.parse("spice-app://app/v1/open?id=a1");
     expect(parsed.ok && surface.isDeepLink(parsed.parsed.link)).toBe(true);
@@ -277,14 +290,14 @@ describe("intake", () => {
     expect(log[0]).toBe("focus");
   });
 
-  test("40. the same URL twice within 2 s is dropped as duplicate, and accepted again after", () => {
+  test("40. the same URL twice within 2 s is dropped as duplicate (including at 2000 ms), and accepted at 2001 ms", () => {
     const { clock, intake, log } = intakeHarness();
     intake.markRendererReady();
     intake.handleCandidate(link(1), "a");
-    clock.advance(1999);
+    clock.advance(2000);
     expect(intake.handleCandidate(`${link(1)}`, "b")).toBe(false);
     expect(log.at(-1)).toBe("dropped:duplicate");
-    clock.advance(2);
+    clock.advance(1);
     expect(intake.handleCandidate(link(1), "c")).toBe(true);
   });
 
@@ -310,11 +323,17 @@ describe("intake", () => {
     expect(intake.handleCandidate(link(99), "url")).toBe(true);
   });
 
-  test("a link queued before ready makes a second copy a duplicate", () => {
-    const { intake, log } = intakeHarness();
+  test("a link queued before ready stays deduplicated past 2 s and across markRendererNotReady", () => {
+    const { clock, dispatched, intake, log } = intakeHarness();
     intake.handleCandidate(link(1), "argv");
+    clock.advance(5000);
     expect(intake.handleCandidate(link(1), "argv")).toBe(false);
     expect(log.at(-1)).toBe("dropped:duplicate");
+    intake.markRendererNotReady();
+    expect(intake.hasPendingActivation()).toBe(true);
+    expect(intake.handleCandidate(link(1), "argv")).toBe(false);
+    intake.markRendererReady();
+    expect(dispatched.map((parsed) => parsed.link.id)).toEqual(["n1"]);
   });
 
   test("focus is requested only when no link was accepted in the last 2 s", () => {

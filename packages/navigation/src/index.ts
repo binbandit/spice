@@ -61,6 +61,9 @@ export {
   MAX_REDIRECT_HOPS,
   RedirectLimitError,
 } from "@/runtime/redirect-limit-error";
+export { RedirectTargetFailedError } from "@/runtime/redirect-target-failed-error";
+export { RedirectTargetUnavailableError } from "@/runtime/redirect-target-unavailable-error";
+export { RetargetDeclinedError } from "@/runtime/retarget-declined-error";
 export type { EntrypointError } from "@/runtime/errors";
 export type { NavOutcome } from "@/runtime/context";
 export type { LeaveGuard } from "@/runtime/guards";

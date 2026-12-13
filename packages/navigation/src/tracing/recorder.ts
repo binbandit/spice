@@ -35,6 +35,7 @@ const measureOverBudget = (event: RenderEvent): void => {
  */
 export class RenderRecorder {
   readonly budgets: RenderBudgets;
+  readonly tileCommit: RenderSink["tileCommit"];
   readonly #sinks = new Set<(event: RenderEvent) => void>();
   readonly #measures: boolean;
   /** When the runtime was made: what `first-presented` measures from. */
@@ -43,7 +44,11 @@ export class RenderRecorder {
   #fallbacks = 0;
   #presented = false;
 
-  constructor(budgets: RenderBudgets = noBudgets) {
+  constructor(
+    budgets: RenderBudgets = noBudgets,
+    tileCommit?: RenderSink["tileCommit"]
+  ) {
+    this.tileCommit = tileCommit;
     this.budgets = budgets;
     this.#measures = Object.keys(budgets).length > 0;
   }

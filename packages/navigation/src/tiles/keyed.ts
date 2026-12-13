@@ -110,7 +110,8 @@ const showWhenCurrent = (
 export const keyedOpen = (
   core: TilesCore,
   link: Link,
-  options: OpenOptions
+  options: OpenOptions,
+  signal: AbortSignal
 ): Promise<NavOutcome> | null => {
   const tab = core.canBeTab(link);
   const route = tab === null ? null : core.routeEntryFor(tab);
@@ -125,23 +126,36 @@ export const keyedOpen = (
   const known = core.keyedRowOf(route.id, key);
   const id = known ?? rowForKey(core, route, key, [link]);
   if (known !== null) {
-    core.write(
-      id,
-      (current) =>
-        withPanes(
-          current,
-          updatePane(current.layout.panes, current.focus, (pane) =>
-            insertTab(pane, link, {
-              activate: options.activate ?? true,
-              ...(options.index === undefined ? {} : { index: options.index }),
-              ...(options.preview === undefined
-                ? {}
-                : { preview: options.preview }),
-            })
-          )
-        ),
-      options.history === undefined ? {} : { history: options.history }
-    );
+    return core
+      .write(
+        id,
+        (current) =>
+          withPanes(
+            current,
+            updatePane(current.layout.panes, current.focus, (pane) =>
+              insertTab(pane, link, {
+                activate: options.activate ?? true,
+                ...(options.index === undefined
+                  ? {}
+                  : { index: options.index }),
+                ...(options.preview === undefined
+                  ? {}
+                  : { preview: options.preview }),
+              })
+            )
+          ),
+        {
+          ...(options.history === undefined
+            ? {}
+            : { history: options.history }),
+          signal,
+        }
+      )
+      .then((written) =>
+        written && !signal.aborted
+          ? showWhenCurrent(core, route, key, id, options)
+          : "dropped"
+      );
   }
   return showWhenCurrent(core, route, key, id, options);
 };
@@ -215,7 +229,7 @@ export const rekeyRow = (
     core.persist();
     return nothing;
   }
-  core.write(toId, (current) => merged(current, fromRow));
+  void core.write(toId, (current) => merged(current, fromRow));
   const remembered = core.store
     .getCanonicalSnapshot()
     .follow[route.surface]?.find(([key]) => key === change.from)?.[1];

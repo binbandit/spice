@@ -1,6 +1,6 @@
 # @usespice/navigation
 
-File-based navigation for React apps built on `@usespice/core`. Entrypoints are folders (`entrypoint.ts`, `view.tsx`, optionally `layout.tsx`, `loading.tsx`, `error.tsx`). A catalog discovers them, and a runtime opens them into named slots (`workspace`, `overlay`, and any you declare). Every open goes through one pipeline: resolve hook, availability, loader, leave guards, then a transition commit. History, per-key follow memory and tilesets (panes of tabs) all live in one canonical state.
+File-based navigation for React apps built on `@usespice/core`. Entrypoints are folders (`entrypoint.ts`, `view.tsx`, optionally `layout.tsx`, `loading.tsx`, `error.tsx`). A catalog discovers them, and a runtime opens them into named slots (`workspace`, `overlay`, and any you declare). Opens check availability before calling `resolve`, including tabs joining a tileset. A slot open then runs the loader, checks availability again, asks leave guards and commits as a transition. A superseded resolver cannot send a URL to `openExternal`. History, per-key follow memory and tilesets (panes of tabs) all live in one canonical state.
 
 - **Links are identities.** A link's canonical text is `<slot>:<entrypointId>[?<params JSON>]`, with sorted keys, no `undefined`, `-0` as `0`, and frozen params. Only links this package made (a catalog's `link()`, `parseLocation`, the codecs) have one.
 - **Every async step re-checks its ticket.** A newer navigation over the same slot supersedes an older one: its signal aborts, the loader runs it owned are let go, and it resolves `dropped` once its loader settles. It never commits.
@@ -24,11 +24,17 @@ File-based navigation for React apps built on `@usespice/core`. Entrypoints are 
 | `Spice.Root`, `Spice.Workspace`, `Spice.Overlay`, `Spice.Slot`, `Spice.Tile` | Rendering: slots as `<Activity>` layers (retained recents hidden), tiles kept alive per `keep`. |
 | `Link`, `useAppNavigation`, `useNavigationActions`, `useNavigationRuntime`, `useLeaveGuard`, `useMountedTiles`, `usePaneTransition`, `PaneTransition`, `EntrypointBoundary` | React surface. |
 | `loadTranscriptCard(card)`, `useTranscriptCard(card)` | A discovered transcript card's view component (`TranscriptCardProps`: `{ entry }`), as a promise or suspending. |
-| `spice({ root? })` from `@usespice/navigation/vite` | Vite plugin: `import { modules } from "virtual:spice/catalog"`. |
+| `spice({ root?, configDir?, preloadGroups? })` from `@usespice/navigation/vite` | Vite plugin: `import { modules } from "virtual:spice/catalog"`. |
 
 ### Actions
 
 `open(link, { history, disposition, pane, side, activate, index, preview, reveal })`, `replace`, `prepare(link, { cause })` (returns its cancel), `invalidate`, `push` / `pop` (stack slots; pushes run one after another), `close`, `dismiss` (goes back when the entry was opened over the slot), `back` / `forward` / `goTo(steps | key)` and `rekey(slot, { from, to })`. Then the tile actions: `split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `restoreFocus` and `setPanes`. On `actions` they act on the focused tileset; `tileset(id)` and `tilesetOn(slot)` scope them. Last, `createTileset`, `createTilesetAt`, `closeTileset`, `closeTabs`, `retargetTabs` and `reopenClosedTab`.
+
+`closeTab(paneId, index, { history?, remember?, successor? })` and `closePane(paneId, { history?, remember? })` default to replacing the current focus in history. On a shown route recording tab focus, `history: "push"` adds an entry when focus changes and the row survives. Closing the whole route still replaces the entry. Only accepted closes enter reopen memory. Pass `remember: false` to skip it.
+
+A mounted tile whose loader returns or throws `redirect(target)` shows its loading fallback while the runtime checks every live row containing that source. Copies share one guarded operation. A compatible tab replaces the source in place, including recorded focus. Otherwise the runtime confirms departure and opens the target before removing the source tabs. This replacement defaults to `"replace"` and honors `redirect(target, { history: "push" })`. Leaving the last participating mount cancels pending work.
+
+The source error view can retry a failed handoff. The package exports `RedirectTargetUnavailableError` for a missing or unavailable target, `RetargetDeclinedError` for a veto and `RedirectTargetFailedError` for a failed replacement. Each carries `target`. Self redirects and chains past `MAX_REDIRECT_HOPS` produce `RedirectLimitError` with `hops`.
 
 ## Example
 
@@ -131,11 +137,19 @@ declare module "virtual:spice/catalog" {
 
 Without Vite, pass the same records yourself, for example from `import.meta.glob` or a hand-written list of `{ path, module }`.
 
+To emit an optional `spice.preload.json` manifest, pass `preloadGroups` to `spice()`. A `PreloadGroups` map names each group's chunk names or entry module paths. The build includes each chunk's static JS dependencies and CSS. In the browser, `preloadGroups(["editor"], { timeoutMs: 500 })` from `@usespice/navigation/browser` resolves the manifest and assets from `document.baseURI`, adds each normalized URL once as a module or style preload, and returns the manifest. Missing, malformed or slow manifests yield `{}`. `PreloadOptions` accepts a document, a fetch implementation and a timeout in milliseconds (default 1000).
+
 ## App identity
 
 An app names itself in `spice.config.mjs` at its root: `export default { app: { id: "notes" }, telemetry: true }` (telemetry defaults to true). The `spice()` plugin stamps that into the build as defines. Other bundlers spread `await spiceDefines(import.meta.dirname)` from `@usespice/navigation/build` into their `define`. At runtime, `telemetryEnabled()` reads the flag and `appId()` the id, which render tracing uses as its service name. A `telemetry: false` app is stamped without an id, so check `telemetryEnabled()` first. `appId()` throws `SpiceAppIdNotStampedError` in a build that carries no id.
 
 ## Render tracing
+
+The following opt-in helpers are exported from `@usespice/navigation/tracing`.
+
+- `createTileTraceSink({ onTrace, tileActivations?, requestFrame?, sink? })` produces a `RenderSink` for one runtime. It matches a `TileFocusChange` to the exact tile view commit. A new tab requires a mount. With `tileActivations: true`, an existing or kept tab can also match an update or reveal. Each `TileTrace` contains `kind` (`"open"` or `"activate"`), `tilesetId`, canonical `link`, `boundary`, `startMs`, `commitMs` and `presentedMs`. Presentation uses the next animation frame or the commit time when no frame scheduler exists. Pass `requestFrame: null` for commit time or `sink` to forward ordinary events, and pass `otlp.recordTileTrace` as `onTrace` to export tile spans in the same OTLP batch.
+- `createRpcMeasureTap({ quietMs, onTrace, clock? })` returns a `RpcMeasureTap` usable as a client's `measures`. Call `start()` at the beginning of a trace, `touch()` on non-RPC activity and `finish()` to end early. Inactivity also finishes the trace. RPCs never reset the timer. A `RpcTrace` has `rpc` (up to 64 entries with only `edge`, `method`, `ok`, `failureCode`, `startMs`, `durationMs`) and `dropped` (excess count). While idle, `active` is false and `now()` skips the clock. Pass `otlp.recordRpcTrace` as `onTrace` to include those RPC spans in the OTLP batch.
+- Before loading React, `installRenderTraceHookStub(globalThis, sampleRate)` sets a frozen session record and installs a minimal fiber hook only if no hook exists. The hook is marked with `RENDER_TRACE_HOOK_STUB` (`Symbol.for(RENDER_TRACE_HOOK_STUB_KEY)`). The rate must be in (0, 1]. A host that already sampled can set `sampled: true` or `false` on its `RenderTraceSession` to reuse the decision.
 
 Every entrypoint view and `layout.tsx` sits in a `<Profiler>`, and a `loading.tsx` fallback is timed: an insertion effect stamps when it appears and a layout cleanup when it leaves. Give the app a sink to get the events:
 

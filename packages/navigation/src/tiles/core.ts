@@ -7,6 +7,7 @@ import type { EntryRecord } from "@/catalog/records";
 import { slotNames } from "@/catalog/surfaces";
 import { detach } from "@/detach";
 import type { ResolvedRouteConfig } from "@/entrypoints/tileset-config";
+import { locationText, sameLink } from "@/links/link";
 import type { Link } from "@/links/link";
 import type { HistoryMode } from "@/links/outcomes";
 import { entryOf } from "@/runtime/context";
@@ -38,17 +39,9 @@ import type { PaneNode, TileLayout, TileRow } from "@/tiles/types";
 
 export interface WriteOptions {
   readonly history?: HistoryMode;
+  readonly signal?: AbortSignal;
+  readonly onAccept?: (id: string, row: TileRow) => void;
 }
-
-/** What a row write takes away: the tabs it closes or hides (slot contents stay as they are). */
-const departureOf = (
-  current: TileRow,
-  change: (row: TileRow) => TileRow | null
-) => ({
-  after: {},
-  before: {},
-  tabs: departingTabs(current, change(current)),
-});
 
 /** Routes with `rows: "per-key"`: one row per follow key of their slot. */
 const isPerKey = (route: EntryRecord | null): boolean =>
@@ -58,7 +51,11 @@ const isPerKey = (route: EntryRecord | null): boolean =>
  * The tileset rows behind tileset routes: their stores, the guarded write path every tile action goes through,
  * the closing policies' memory, and persistence.
  */
-export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
+export const createTilesCore = (
+  context: RuntimeContext,
+  host: TilesHost,
+  rowsChanged: () => void
+) => {
   const { catalog, store } = context;
   const rows = new Map<string, Store<TileRow | null>>();
   const index = createStore<readonly string[]>([], {
@@ -210,6 +207,7 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
     row.set(null);
     index.set(index.get().filter((known) => known !== id));
     memory.forget(id);
+    rowsChanged();
     persist();
   };
 
@@ -252,74 +250,110 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
     );
   };
 
+  const traceFocus = (
+    id: string,
+    previous: TileRow | null,
+    next: TileRow | null
+  ) => {
+    if (host.tileFocus === undefined) {
+      return;
+    }
+    const link = focusedTileTab(next);
+    if (sameLink(focusedTileTab(previous), link)) {
+      return;
+    }
+    const text = locationText(link);
+    if (link === null || text === null) {
+      host.tileFocus(id, null);
+      return;
+    }
+    const existed =
+      previous !== null &&
+      listTilePanes(previous.layout.panes).some((pane) =>
+        pane.tabs.some((tab) => sameLink(tab, link))
+      );
+    host.tileFocus(id, {
+      link: text,
+      boundary: `${link.entrypointId}#${text}`,
+      kind:
+        existed || keep.mounted(link.surface).get().includes(text)
+          ? "activate"
+          : "open",
+    });
+  };
+
   const commitRow = (
     id: string,
     next: TileRow,
     options: WriteOptions
   ): void => {
+    if (host.tileFocus !== undefined && shownTilesets().has(id)) {
+      traceFocus(id, rowOf(id), next);
+    }
     rowStore(id).set(next);
     memory.notice(id, next);
+    rowsChanged();
     persist();
     recordFocus(id, options.history);
     closeBelowMinimum(id, next);
   };
 
-  const applyChange = (
+  const commitChange = (
     id: string,
     current: TileRow,
-    change: (row: TileRow) => TileRow | null,
-    options: WriteOptions
-  ): void => {
-    const result = change(current);
+    result: TileRow | null,
+    options: WriteOptions = {}
+  ): boolean => {
+    if (
+      rowOf(id) !== current ||
+      result === current ||
+      options.signal?.aborted === true
+    ) {
+      return false;
+    }
+    options.onAccept?.(id, current);
     if (result === null && isPerKey(routeOfRow(current))) {
       // A per-key row stays while its key has no tab: it keeps one empty pane.
       commitRow(id, emptied(current), options);
     } else if (result === null) {
       closeTileset(id);
-    } else if (result !== current) {
+    } else {
       commitRow(id, result, options);
     }
+    return true;
   };
 
-  const writeAfterGuards = async (
-    id: string,
-    row: TileRow,
-    change: (row: TileRow) => TileRow | null,
-    options: WriteOptions
-  ): Promise<void> => {
-    const attempt = context.attempts.begin([`tileset:${id}`]);
-    try {
-      const allowed = await context.guards.allow(
-        () => departureOf(rowOf(id) ?? row, change),
-        attempt.signal
-      );
-      const current = rowOf(id);
-      if (allowed && attempt.current && current !== null) {
-        applyChange(id, current, change, options);
-      }
-    } finally {
-      attempt.end();
-    }
-  };
-
-  /**
-   * Writes a row through the leave guards of the tabs it would close: when one asks, the write waits for its
-   * answer and then applies `change` to the row as it is by then.
-   */
-  const write = (
+  /** Guard the exact change that was proposed. A later edit must never close a different tab at the same index. */
+  const write = async (
     id: string,
     change: (row: TileRow) => TileRow | null,
     options: WriteOptions = {}
-  ): void => {
+  ): Promise<boolean> => {
     const row = rowOf(id);
-    if (row === null || change(row) === row) {
-      return;
+    if (row === null) {
+      return false;
     }
-    if (context.guards.wouldAsk(departureOf(row, change))) {
-      void writeAfterGuards(id, row, change, options);
-    } else {
-      applyChange(id, row, change, options);
+    const next = change(row);
+    if (next === row) {
+      return false;
     }
+    const departure = { after: {}, before: {}, tabs: departingTabs(row, next) };
+    if (context.guards.wouldAsk(departure)) {
+      const attempt = context.attempts.begin([`tileset:${id}`]);
+      try {
+        const signal =
+          options.signal === undefined
+            ? attempt.signal
+            : AbortSignal.any([attempt.signal, options.signal]);
+        const allowed = await context.guards.allow(() => departure, signal);
+        if (!allowed || signal.aborted) {
+          return false;
+        }
+      } finally {
+        attempt.end();
+      }
+    }
+    return commitChange(id, row, next, options);
   };
 
   const remember = (
@@ -470,6 +504,7 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
     addRow,
     canBeTab,
     closeTileset,
+    commitChange,
     configOf,
     enforceMaxRows,
     finishLoading,
@@ -492,6 +527,7 @@ export const createTilesCore = (context: RuntimeContext, host: TilesHost) => {
     rowStore,
     shownTilesets,
     store,
+    traceFocus,
     withoutPane,
     withoutTab,
     write,

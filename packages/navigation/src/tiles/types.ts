@@ -106,7 +106,7 @@ export interface TileActions {
   readonly resizeSplit: (path: readonly (0 | 1)[], ratio: number) => void;
   readonly closePane: (
     paneId: string,
-    options?: { readonly remember?: boolean }
+    options?: { readonly remember?: boolean; readonly history?: HistoryMode }
   ) => void;
   readonly focusPane: (
     paneId: string,
@@ -122,6 +122,7 @@ export interface TileActions {
     index: number,
     options?: {
       readonly successor?: TilesetRouteConfig["close"] | number;
+      readonly history?: HistoryMode;
       readonly remember?: boolean;
     }
   ) => void;

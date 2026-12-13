@@ -63,24 +63,39 @@ export const subjectOf = (
 export const TracedView = ({
   children,
   presents = false,
+  tile = false,
   subject,
 }: {
   readonly subject: RenderSubject;
   /** A workspace view or home: its first commit is the app's first presentation. */
   readonly presents?: boolean;
+  readonly tile?: boolean;
   readonly children: ReactNode;
 }) => {
   const { renders } = useRoot("TracedView").internals;
+  const mounted = useRef(false);
   const onRender = useCallback<ProfilerOnRenderCallback>(
-    (_id, phase, actualMs, baseMs, startMs) => {
+    (_id, phase, actualMs, baseMs, startMs, commitMs) => {
       if (renders.active) {
         renders.render(subject, phase, startMs, actualMs, baseMs);
+        if (tile) {
+          renders.tileCommit?.(subject, phase, commitMs);
+        }
       }
     },
-    [renders, subject]
+    [renders, subject, tile]
   );
   // A layout effect runs in the commit that shows the view, and its cleanup in the one that hides or removes it.
   useLayoutEffect(() => {
+    // Activity reveals and non-profiling builds can commit without a Profiler callback.
+    if (tile && renders.tileCommit !== undefined) {
+      renders.tileCommit(
+        subject,
+        mounted.current ? "update" : "mount",
+        performance.now()
+      );
+      mounted.current = true;
+    }
     if (presents && !renders.presented) {
       renders.presentedFirst(subject, performance.now());
     }
@@ -89,7 +104,7 @@ export const TracedView = ({
         renders.viewDismissed(subject, performance.now());
       }
     };
-  }, [presents, renders, subject]);
+  }, [presents, renders, subject, tile]);
   return (
     <Profiler id={subject.boundary} onRender={onRender}>
       {children}

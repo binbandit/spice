@@ -1,4 +1,12 @@
-import { Suspense, memo, use, useLayoutEffect } from "react";
+import {
+  Suspense,
+  memo,
+  use,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useState,
+} from "react";
 import type { ComponentType, ReactNode } from "react";
 
 import type { Catalog } from "@/catalog/catalog";
@@ -7,6 +15,7 @@ import { recordById } from "@/catalog/records";
 import type { EntryRecord } from "@/catalog/records";
 import type { EntrypointDeclaration } from "@/entrypoints/types";
 import type { Link } from "@/links/link";
+import type { Redirect } from "@/links/outcomes";
 import { ScopeContext, useRoot } from "@/react/context";
 import { EntrypointBoundary } from "@/react/entrypoint-boundary";
 import type { ErrorViewProps } from "@/react/props";
@@ -64,25 +73,78 @@ const loadingOf = (
   return null;
 };
 
+const TileHandoff = ({
+  link,
+  redirect,
+  fallback,
+}: {
+  readonly link: Link;
+  readonly redirect: Redirect;
+  readonly fallback: ReactNode;
+}) => {
+  const { redirects } = useRoot("EntrypointView").internals;
+  const id = useId();
+  const [error, setError] = useState<Error | null>(null);
+  useEffect(
+    () => redirects.join(link, redirect, id, setError),
+    [redirects, link, redirect, id]
+  );
+  if (error !== null) {
+    phases.set(error, "preload");
+    throw error;
+  }
+  return fallback;
+};
+
 const ViewContent = ({
   entry,
+  fallback,
+  tile,
   link,
   revision,
 }: {
   readonly entry: EntryRecord;
+  readonly fallback: ReactNode;
+  readonly tile: boolean;
   readonly link: Link;
   readonly revision: number;
 }) => {
   const { internals } = useRoot("EntrypointView");
   const View = useTracked(entry.view.load(), "chunk_load");
-  const preloaded = useTracked(
-    internals.loaders.read(link, revision),
-    "preload"
+  const outcome = useTracked(internals.loaders.read(link, revision), "preload");
+  const { loaders, redirects } = internals;
+  useLayoutEffect(() => {
+    if (tile && outcome.kind === "value") {
+      redirects.settle(link);
+    }
+    return loaders.view(link);
+  }, [loaders, redirects, tile, link, outcome]);
+  if (outcome.kind === "redirect") {
+    if (tile) {
+      return (
+        <TileHandoff
+          fallback={fallback}
+          link={link}
+          redirect={outcome.redirect}
+        />
+      );
+    }
+    const error = new Error(
+      "The loader redirected while its view was rendering outside a tile"
+    );
+    phases.set(error, "preload");
+    throw error;
+  }
+  return (
+    <TracedView
+      presents={!tile && link.surface === "workspace"}
+      subject={subjectOf(entry, link, { part: "view", tile })}
+      tile={tile}
+    >
+      {/* oxlint-disable-next-line react/static-components -- a module's component, loaded once and stable */}
+      <View params={link.params} preloaded={outcome.value} />
+    </TracedView>
   );
-  const { loaders } = internals;
-  useLayoutEffect(() => loaders.view(link), [loaders, link]);
-  // oxlint-disable-next-line react/static-components -- a module's component, loaded once and stable; not created here
-  return <View params={link.params} preloaded={preloaded} />;
 };
 
 const LayoutContent = ({
@@ -115,6 +177,9 @@ const LinkEntrypoint = ({
     return null;
   }
   const report = (error: unknown) => {
+    if (scope.kind === "tile") {
+      internals.redirects.settle(link);
+    }
     const phase = phaseOf(error);
     internals.report({
       entrypointId: entry.id,
@@ -142,18 +207,20 @@ const LinkEntrypoint = ({
       failed="view"
       onCaught={report}
       onRetry={() => {
+        internals.redirects.settle(link);
         internals.loaders.retry(link);
         entry.view.retry();
       }}
       resetKey={link}
     >
       <Suspense fallback={fallback}>
-        <TracedView
-          presents={scope.kind === "slot" && scope.surface === "workspace"}
-          subject={subject}
-        >
-          <ViewContent entry={entry} link={link} revision={revision} />
-        </TracedView>
+        <ViewContent
+          entry={entry}
+          fallback={fallback}
+          tile={tile}
+          link={link}
+          revision={revision}
+        />
       </Suspense>
     </EntrypointBoundary>
   );

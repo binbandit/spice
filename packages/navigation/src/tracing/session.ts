@@ -4,12 +4,14 @@ import { portSink } from "@/tracing/port-sink";
 import type { RenderSink } from "@/tracing/types";
 
 /**
- * What a host sets as `globalThis[Symbol.for("spice.render-trace.session")]` before the app loads, to collect its
+ * What a host sets as `globalThis[RENDER_TRACE_SESSION]` before the app loads, to collect its
  * render traces without the app opting in: a port to post events to, a collector to send spans to, or both.
  */
 export interface RenderTraceSession {
   /** The share of app loads that trace, in (0, 1]. */
   readonly sampleRate: number;
+  /** A host that already made the sampling decision supplies its result here. */
+  readonly sampled?: boolean;
   readonly port?: MessageTarget;
   /** An OTLP/HTTP traces URL; the spans' service is `serviceName`, or the stamped app id. */
   readonly endpoint?: string;
@@ -36,8 +38,11 @@ const isHeaders = (value: unknown): value is Record<string, string> =>
   value !== null &&
   Object.values(value).every((header) => typeof header === "string");
 
-const sampled = (rate: unknown): rate is number =>
-  typeof rate === "number" && rate > 0 && rate <= 1;
+export function validateSampleRate(rate: unknown): asserts rate is number {
+  if (typeof rate !== "number" || !(rate > 0 && rate <= 1)) {
+    throw new RenderTraceSessionError("is not a sampled session");
+  }
+}
 
 /**
  * The sink a session asks for, or null when this load is sampled out; a malformed session throws
@@ -56,8 +61,10 @@ export const sessionTracing = (
   const endpoint = field("endpoint");
   const serviceName = field("serviceName");
   const headers = field("headers");
-  if (!sampled(sampleRate)) {
-    throw new RenderTraceSessionError("is not a sampled session");
+  validateSampleRate(sampleRate);
+  const sampled = field("sampled");
+  if (sampled !== undefined && typeof sampled !== "boolean") {
+    throw new RenderTraceSessionError("has a non-boolean sampling decision");
   }
   if (port !== undefined && !isTarget(port)) {
     throw new RenderTraceSessionError("has a port that cannot postMessage");
@@ -71,7 +78,7 @@ export const sessionTracing = (
   if (headers !== undefined && !isHeaders(headers)) {
     throw new RenderTraceSessionError("has headers that are not all strings");
   }
-  if (random() >= sampleRate) {
+  if (!(sampled ?? random() < sampleRate)) {
     return null;
   }
   const sinks: readonly RenderSink[] = [

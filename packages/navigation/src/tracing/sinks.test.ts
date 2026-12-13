@@ -214,3 +214,87 @@ test("a session traces only the loads its sample rate picks", () => {
   );
   expect(() => sessionTracing(true)).toThrow(TypeError);
 });
+
+test("tile and RPC traces encode into the same OTLP batch", async () => {
+  const posts: Uint8Array[] = [];
+  const sink = otlpSink({
+    endpoint: "http://collector/v1/traces",
+    fetch: Object.assign(
+      (_url: string | URL | Request, init?: RequestInit) => {
+        if (init?.body instanceof Uint8Array) {
+          posts.push(init.body);
+        }
+        return Promise.resolve(new Response());
+      },
+      { preconnect: fetch.preconnect }
+    ),
+    serviceName: "notes",
+  });
+  sink.recordTileTrace({
+    boundary: 'view:tab#workspace:view:tab?{"id":"a"}',
+    commitMs: 14,
+    kind: "open",
+    link: 'workspace:view:tab?{"id":"a"}',
+    presentedMs: 20,
+    startMs: 10,
+    tilesetId: "row",
+  });
+  sink.recordRpcTrace({
+    dropped: 2,
+    rpc: [
+      {
+        durationMs: 7,
+        edge: "notes",
+        failureCode: "notes/missing",
+        method: "get",
+        ok: false,
+        startMs: 11,
+      },
+    ],
+  });
+  await sink.flush();
+  expect(posts).toHaveLength(1);
+  const scopeSpans = one(one(posts[0] ?? new Uint8Array(), 1), 2);
+  const spans = all(scopeSpans, 2);
+  expect(spans).toHaveLength(2);
+  expect(text(one(spans[0] ?? new Uint8Array(), 5))).toBe(
+    'tile open view:tab#workspace:view:tab?{"id":"a"}'
+  );
+  expect(
+    Object.fromEntries(all(spans[0] ?? new Uint8Array(), 9).map(attributeOf))
+  ).toEqual({
+    "spice.boundary": 'view:tab#workspace:view:tab?{"id":"a"}',
+    "spice.commit_ms": 14,
+    "spice.presented_ms": 20,
+    "spice.tile.action": "open",
+    "spice.tileset_id": "row",
+  });
+  expect(text(one(spans[1] ?? new Uint8Array(), 5))).toBe("rpc notes.get");
+  expect(
+    Object.fromEntries(all(spans[1] ?? new Uint8Array(), 9).map(attributeOf))
+  ).toEqual({
+    "spice.rpc.dropped": 2,
+    "spice.rpc.edge": "notes",
+    "spice.rpc.failure_code": "notes/missing",
+    "spice.rpc.method": "get",
+    "spice.rpc.ok": false,
+  });
+});
+
+test("a host's sampling decision is final, otherwise the session draws exactly once", () => {
+  let draws = 0;
+  const random = () => {
+    draws += 1;
+    return 0.9;
+  };
+  expect(
+    sessionTracing({ sampleRate: 0.1, sampled: true }, random)
+  ).not.toBeNull();
+  expect(sessionTracing({ sampleRate: 1, sampled: false }, random)).toBeNull();
+  expect(draws).toBe(0);
+  expect(sessionTracing({ sampleRate: 0.1 }, random)).toBeNull();
+  expect(draws).toBe(1);
+  expect(() => sessionTracing({ sampleRate: 1, sampled: 1 })).toThrow(
+    TypeError
+  );
+});

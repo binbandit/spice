@@ -2,6 +2,10 @@ import path from "node:path";
 
 import { BRAND } from "@/brand";
 import { spiceDefines } from "@/build/config";
+import { emitPreloadGroups } from "@/vite/preload";
+import type { PreloadGroups } from "@/vite/preload";
+
+export type { PreloadGroups } from "@/vite/preload";
 
 /** The module an app imports its catalog records from. */
 export const CATALOG_MODULE = `virtual:${BRAND}/catalog`;
@@ -16,12 +20,15 @@ export interface SpicePluginOptions {
   readonly root?: string;
   /** The folder holding the app config (default the Vite root). */
   readonly configDir?: string;
+  /** Emit static JS and CSS dependencies by group, given chunk names or entry module paths. */
+  readonly preloadGroups?: PreloadGroups;
 }
 
 /** The part of Vite's plugin interface this plugin uses; Vite takes it as is, so the package needs no Vite. */
 export interface SpicePlugin {
   readonly name: string;
   readonly enforce: "pre";
+  readonly generateBundle?: ReturnType<typeof emitPreloadGroups>;
   /** Stamps the app's identity from its config into `define`. */
   readonly config: (config: {
     readonly root?: string;
@@ -61,6 +68,9 @@ export const spice = (options: SpicePluginOptions = {}): SpicePlugin => {
       ),
     }),
     enforce: "pre",
+    ...(options.preloadGroups === undefined
+      ? {}
+      : { generateBundle: emitPreloadGroups(options.preloadGroups) }),
     load: (id) => (id === RESOLVED ? catalogModuleSource(root) : null),
     name: BRAND,
     resolveId: (id) => (id === CATALOG_MODULE ? RESOLVED : null),

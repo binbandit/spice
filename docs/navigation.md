@@ -38,6 +38,30 @@ import { defineConfig } from "vite";
 export default defineConfig({ plugins: [react(), spice()] });
 ```
 
+### Optional preload groups
+
+Name groups of chunks or entry module paths in the plugin options. The build writes `spice.preload.json` with the static imports and CSS for each group. Without `preloadGroups`, the plugin emits no manifest.
+
+```ts
+import { spice } from "@usespice/navigation/vite";
+
+export const plugin = spice({
+  preloadGroups: { editor: ["src/features/notes/workspace/view.tsx"] },
+});
+```
+
+When the user is likely to open that screen, request its group in the browser.
+
+```ts
+import { preloadGroups } from "@usespice/navigation/browser";
+
+export const warmEditor = () => preloadGroups(["editor"], { timeoutMs: 500 });
+```
+
+The browser resolves paths against `document.baseURI`, deduplicates normalized URLs, and inserts `modulepreload` for JS and `preload` with `as="style"` for CSS. Hints do not apply styles. The promise resolves with the `PreloadGroups` manifest or `{}` if missing, invalid or slow. `PreloadOptions` lets you supply `document`, `fetch` and `timeoutMs` (default 1000).
+
+### App identity and discovery
+
 The plugin also stamps the app's identity from `spice.config.mjs` (`export default { app: { id: "notes" } }`, plus `telemetry: false` to opt out) into the build. Read it with `appId()` and `telemetryEnabled()` from `@usespice/navigation`. Other bundlers get the same defines from `await spiceDefines(import.meta.dirname)` (`@usespice/navigation/build`).
 
 `import { modules } from "virtual:spice/catalog"` is that list (declare the module once in `src/env.d.ts`, as the starter does). Without Vite, build the same list yourself (`{ path, module }`, with `view.tsx` and `layout.tsx` as lazy `() => import(...)` loaders) and pass it to `createSpiceApp` or `buildCatalogFromModules`.
@@ -85,7 +109,7 @@ Options (all optional):
 | `index: true` | The slot's idle screen: shown when nothing else is open, and what `close` returns to. No params, loader, availability or children. |
 | `loader(link, { signal, deps, cause })` | Data the view needs before it shows. Returns a value (the view's `preloaded` prop), or a `redirect(...)` (returned or thrown). Must honor `signal`. |
 | `preload(link, { signal, deps, cause })` | Fire-and-forget warming, in parallel with the loader. `cause` is `open`, `restore`, `prepare` or `intent` (hover/focus on a `Link`). |
-| `resolve(link, { signal, deps, disposition })` | Runs before anything else: return `redirect(link)`, `external(url)`, `handled()`, or nothing to continue. |
+| `resolve(link, { signal, deps, disposition })` | Runs after availability, before tile placement or loading. Return `redirect(link)`, `external(url)`, `handled()`, or nothing to continue. |
 | `availability(facts, link)` | `available()`, `hidden()` (openable, not advertised), `retained(reason)` (stays if open, cannot be opened anew) or `unavailable(reason)` (blocked, and closed when facts change). |
 | `tileset` | `true` for screens that open as tabs in panes; `"route"` or `{ role: "route", ... }` for the screen that hosts a tileset. |
 | `viewBoundary` | Share one error boundary between screens. |
@@ -227,6 +251,39 @@ export const app = createSpiceApp(modules, {
 
 A render or loading wait past its budget is flagged `overBudget` and measured on the performance timeline as `spice.over-budget:<budgetId>`. React reports renders only in development and profiling builds; loading waits, `view-dismissed` and `first-presented` (the first workspace view or home on screen) are reported in every build. Without a `tracing` option, a host can still collect traces by setting `globalThis[Symbol.for("spice.render-trace.session")] = { sampleRate: 1, port }` before the app loads; only then does the app load its sink module. With nothing listening, tracing costs nothing. Devtools show the events on the app target (`watchRenders`, `budgets`).
 
+### Measuring tile presentation and RPCs
+
+Give each app its own `createTileTraceSink` as its `tracing` option. It matches a focus change to the exact canonical link and view boundary, so a layout or another tab of the same entrypoint cannot finish the trace. A new tab needs a mount. An existing or kept tab can finish on an update or reveal when `tileActivations` is enabled (default false).
+
+```ts
+import { createTileTraceSink } from "@usespice/navigation/tracing";
+
+export const tracing = createTileTraceSink({
+  tileActivations: true,
+  onTrace: ({ kind, startMs, presentedMs }) => {
+    performance.measure(kind, { start: startMs, end: presentedMs });
+  },
+});
+```
+
+Each `TileTrace` reports `kind` (`"open"` or `"activate"`), `tilesetId`, `link`, `boundary`, `startMs`, `commitMs` and `presentedMs`. Presentation uses the next animation frame when available, otherwise the commit time. Supply `requestFrame` to use your own scheduler or `null` to use commit time. Pass `sink` to forward ordinary render events.
+
+Pass a `createRpcMeasureTap` result to an RPC client's `measures` option. Call `start()` for each trace, `touch()` for non-RPC work that resets the quiet window, and `finish()` to flush early. Starting a new trace also flushes the previous one.
+
+```ts
+import { createRpcMeasureTap } from "@usespice/navigation/tracing";
+import type { RpcTrace } from "@usespice/navigation/tracing";
+
+export const measureCalls = (onTrace: (trace: RpcTrace) => void) =>
+  createRpcMeasureTap({ quietMs: 200, onTrace });
+```
+
+The tap accepts an optional `clock`. It reports `active === false` and skips clock reads when idle. Each `RpcTrace` holds up to 64 completed calls in `rpc` and counts the excess in `dropped`. Only `edge`, `method`, `ok`, `failureCode`, `startMs` and `durationMs` are captured. RPCs never extend the quiet window. To ship tile and RPC spans alongside render spans in one OTLP batch, pass `otlp.recordTileTrace` and `otlp.recordRpcTrace` as the `onTrace` callbacks of an `otlpSink(...)`.
+
+### Early host setup
+
+Before importing React, a host can call `installRenderTraceHookStub(globalThis, sampleRate)` from `@usespice/navigation/tracing`. The first argument defaults to `globalThis` when passed `undefined`. The helper validates the rate in (0, 1], places a frozen `{ sampleRate }` at `RENDER_TRACE_SESSION`, and preserves any existing React DevTools hook. Otherwise it installs a fiber hook marked by `RENDER_TRACE_HOOK_STUB`, the symbol for `RENDER_TRACE_HOOK_STUB_KEY`. To supply a port or endpoint, replace the session record before creating the app. Set `sampled` on the new `RenderTraceSession` when the host already made the sampling decision. True traces the load, false skips it, and omitting the flag lets the session draw once.
+
 ## Surfaces
 
 `workspace` and `overlay` always exist (both `single`). `declareSurfaces(kinds, options)` adds more:
@@ -274,7 +331,7 @@ Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a gu
 
 | Action | Effect |
 | --- | --- |
-| `open(link, { history?, disposition?, pane? })` | Resolve, check availability, load, ask leave guards, commit. `history: "replace"` rewrites the current entry. |
+| `open(link, { history?, disposition?, pane? })` | Check availability, resolve, load, ask leave guards and commit. `history: "replace"` rewrites the current entry. |
 | `replace(link)` | `open` with `history: "replace"`. |
 | `prepare(link)` | Warm a screen (code, loader, preload); returns a cancel. |
 | `invalidate(link)` | Drop a cached loader result. |
@@ -282,7 +339,7 @@ Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a gu
 | `push(link)`, `pop(slot)` | Stack slots. |
 | `back()`, `forward()`, `goTo(delta or key)` | History. At most 50 entries, never two equal ones in a row. |
 
-Every step of an open re-checks a per-slot ticket, so a superseded open never commits. Redirects stop after `MAX_REDIRECT_HOPS` (5) with a `RedirectLimitError` reported to `onEntrypointError`.
+Unavailable links never call `resolve`, even when a tab would join an existing tileset. A resolver that returns `external(url)` can only call `openExternal` while its ticket is current. A slot open checks availability again after loading and after any pending leave confirmation. Every step of an open re-checks a per-slot ticket, so a superseded open never commits. Redirects stop after `MAX_REDIRECT_HOPS` (5) with a `RedirectLimitError` reported to `onEntrypointError`.
 
 ## Leave guards
 
@@ -342,6 +399,8 @@ export const disconnect = connectBrowserHistory(app.runtime, {
 
 ## History persistence
 
+For multiple windows, call `createSpiceApp` once per root with the same module declarations and separate history providers. Each runtime retains its own links, loaders, guards and tile rows. Unmounting one root releases its views independently. If using browser history, also call that window's disconnect function.
+
 `navigation.history` takes `load()` and `save(history)`. `encodeHistory(catalog, history)` gives versioned JSON; `decodeHistory(catalog, raw)` never throws: it re-validates every link against the current catalog and returns what survived plus typed `dropped` entries. Renaming a screen or changing its params schema just drops old entries.
 
 ## Tilesets: panes and tabs
@@ -350,7 +409,28 @@ A screen with `tileset: true` can open as a tab. A **tileset route** (`tileset: 
 
 Route options: `close` (`"neighbour"`, `"recent"`, `"row-recent"`: which tab activates after a close), `history` (`"location"`, `"tab"`, `{ tab: "shown" }`: whether tab focus creates history entries), `minPanes`, `maxRows`, `rows: "per-key"`, `reopen: { max }`, `reveal: "existing"`, `join`.
 
+### Closing tabs and panes
+
+`closeTab(paneId, index, { history?, remember?, successor? })` and `closePane(paneId, { history?, remember? })` rewrite focus in place by default. On a shown row with tab history, `history: "push"` records a new focus when it changes. Closing a background tab with unchanged focus adds nothing. `history: "replace"` updates the current entry. A retained empty pane can record an empty focus. Closing the entire route still replaces the entry. Reopen memory records accepted closes only and `remember: false` skips it.
+
 `closeTabs(link)` closes every tab showing `link` in every tileset: emptied panes close, and a tileset left without tabs closes, taking its route out of the slot. Closing the focused pane focuses the pane beside it (with `close: "row-recent"`, the one focused before it). `createTileset` names a tileset `Split <n>` and `createTilesetAt` names it `Tileset <n>` unless given a `name`. `createTilesetAt` refuses a route with `minPanes` above 1, since one tab makes one pane.
+
+### Redirects from mounted tiles
+
+A tile loader can return or throw `redirect(target)` after the tile mounts. The source shows its loading fallback during the handoff. All mounted copies of the same source and target share one operation. If every affected route can host the target tab, the runtime confirms departure once and retargets all copies, including background rows and recorded focus.
+
+For an incompatible target, the runtime confirms departure before opening the replacement. It removes source tabs only after success and rechecks row identity before writing. This open defaults to replacing history. Use `redirect(target, { history: "push" })` to request a push. A later navigation can supersede the open, and removing the last participant cancels pending work. A successful handoff invalidates the source loader.
+
+The source error view can call `retry()` after a failure. Import these errors from `@usespice/navigation`.
+
+| Error | Cause |
+| --- | --- |
+| `RedirectTargetUnavailableError` | The target is unknown or unavailable. |
+| `RetargetDeclinedError` | A leave guard declined the change. |
+| `RedirectTargetFailedError` | The replacement open failed. The source tab remains. |
+| `RedirectLimitError` | A self redirect or more than `MAX_REDIRECT_HOPS` hops. |
+
+The first three errors carry the target link as `target`. A limit error carries `hops`.
 
 ### Per-key rows
 

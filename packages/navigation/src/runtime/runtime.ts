@@ -217,6 +217,7 @@ export function createNavigationRuntime<Facts, Deps>(
   };
   const tiles = createTiles(context, {
     clock,
+    tileFocus: extra.tracing?.tileFocus,
     open: (link: Link, openOptions?: OpenOptions) =>
       actions.open(link, openOptions),
     ...(options.tilesets === undefined
@@ -291,13 +292,14 @@ export function createNavigationRuntime<Facts, Deps>(
   const pushes = new SerialQueues();
 
   const openNow = (link: Link, openOptions: OpenOptions): Promise<NavOutcome> =>
-    tiles.routeOpen(link, openOptions) ??
     openLink(context, link, {
       cause: "open",
       command: "open",
       disposition: openOptions.disposition ?? "here",
       history: openOptions.history ?? "push",
       hops: 0,
+      routeTile: (target, signal) =>
+        tiles.routeOpen(target, openOptions, signal),
     });
 
   // Saved tilesets decide where a tab opens, so opens during boot wait for them.
@@ -459,7 +461,7 @@ export function createNavigationRuntime<Facts, Deps>(
     });
   }
 
-  const renders = new RenderRecorder(extra.budgets);
+  const renders = new RenderRecorder(extra.budgets, extra.tracing?.tileCommit);
   const { tracing } = extra;
   if (tracing !== undefined) {
     renders.add((event) => tracing.record(event));
@@ -492,6 +494,7 @@ export function createNavigationRuntime<Facts, Deps>(
     clock,
     guards,
     keep: tiles.keep,
+    redirects: tiles.redirects,
     renders,
     urls: { current: null },
     loaders,

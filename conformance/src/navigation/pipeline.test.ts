@@ -198,6 +198,83 @@ describe("loader failures", () => {
 });
 
 describe("resolve", () => {
+  test("an unavailable target never runs its resolver", async () => {
+    let calls = 0;
+    const locked = entrypoint("/features/locked/workspace", {
+      availability: () => unavailable("locked"),
+      resolve: () => {
+        calls += 1;
+      },
+    });
+    const { actions } = runtimeOf([locked]);
+    expect(await actions.open(locked.declaration.link())).toBe("dropped");
+    expect(calls).toBe(0);
+  });
+
+  test.each([true, false])(
+    "a superseded resolver cannot open an external URL (next available: %p)",
+    async (allowed) => {
+      const gate = deferred<undefined>();
+      const opened: string[] = [];
+      const slow = entrypoint("/features/slow/workspace", {
+        resolve: async () => {
+          await gate.promise;
+          return external("https://example.org/stale");
+        },
+      });
+      const next = entrypoint("/features/next/workspace", {
+        availability: () =>
+          allowed ? navigation.available() : unavailable("locked"),
+      });
+      const { actions } = runtimeOf([slow, next], {
+        runtime: { openExternal: (url) => opened.push(url) },
+      });
+      const first = actions.open(slow.declaration.link());
+      await actions.open(next.declaration.link());
+      gate.resolve(undefined);
+      expect(await first).toBe("dropped");
+      expect(opened).toEqual([]);
+    }
+  );
+
+  test("availability and resolve run before a tab joins a shown route", async () => {
+    const route = entrypoint<{ readonly tilesetId: string }>(
+      "/features/grid/workspace",
+      {
+        params: paramsSchema(type({ tilesetId: "string" })),
+        tileset: "route",
+      }
+    );
+    const seed = entrypoint("/features/seed/workspace", { tileset: true });
+    const calls: string[] = [];
+    const tab = entrypoint<{ readonly id: string }>("/features/tab/workspace", {
+      availability: (_facts, link) =>
+        (link.params as { id: string }).id === "locked"
+          ? unavailable("locked")
+          : navigation.available(),
+      params: idParams,
+      resolve: (link) => {
+        calls.push(link.params.id);
+        return link.params.id === "handled" ? navigation.handled() : undefined;
+      },
+      tileset: true,
+    });
+    const { actions, runtime } = runtimeOf([route, seed, tab]);
+    actions.createTilesetAt(
+      route.declaration.link({ tilesetId: "row" }),
+      seed.declaration.link()
+    );
+    await flushMicrotasks();
+    const open = (id: string) => actions.open(tab.declaration.link({ id }));
+    expect(await open("locked")).toBe("dropped");
+    expect(await open("handled")).toBe("presented");
+    expect(await open("pass")).toBe("presented");
+    expect(calls).toEqual(["handled", "pass"]);
+    expect(runtime.tilesets.row("row").get()?.layout.panes).toMatchObject({
+      tabs: [seed.declaration.link(), tab.declaration.link({ id: "pass" })],
+    });
+  });
+
   test("17. resolve returning external(url) calls openExternal and commits nothing", async () => {
     const opened: unknown[] = [];
     const outbound = entrypoint("/features/outbound/workspace", {

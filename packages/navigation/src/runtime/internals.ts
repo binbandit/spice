@@ -4,6 +4,7 @@ import type { Link } from "@/links/link";
 import type { ReportEntrypointError } from "@/runtime/errors";
 import type { LeaveGuards } from "@/runtime/guards";
 import type { LoaderCache } from "@/runtime/loaders";
+import type { TileRedirects } from "@/runtime/tile-redirects";
 import type { PresentedState } from "@/state/presented";
 import type { KeepAlive } from "@/tiles/keep";
 import type { RenderRecorder } from "@/tracing/recorder";
@@ -23,6 +24,7 @@ export interface UrlMapping {
 /** What the React layer needs from a runtime beyond its public surface. */
 export interface RuntimeInternals {
   readonly loaders: LoaderCache;
+  readonly redirects: TileRedirects;
   readonly guards: LeaveGuards;
   readonly keep: KeepAlive;
   readonly report: ReportEntrypointError;

@@ -31,6 +31,8 @@ interface Registered {
   readonly read: () => LeaveGuard;
 }
 
+export type Confirmations = Set<Registered>;
+
 const textsOf = (links: readonly Link[]): Set<string | null> =>
   new Set(links.map((link) => locationText(link)));
 
@@ -78,9 +80,9 @@ export class LeaveGuards {
    */
   async allow(
     departure: () => Departure,
-    signal: AbortSignal
+    signal: AbortSignal,
+    asked: Confirmations = new Set()
   ): Promise<boolean> {
-    const asked = new Set<Registered>();
     for (;;) {
       const current = departure();
       const asking = [...this.#guards].filter(

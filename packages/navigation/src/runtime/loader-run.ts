@@ -26,22 +26,7 @@ const isPromiseLike = (value: unknown): value is PromiseLike<unknown> =>
   "then" in value &&
   typeof value.then === "function";
 
-/** Why a view's value is missing when its run ended in something other than a value. */
-const readFailure = (outcome: LoadOutcome, signal: AbortSignal): unknown => {
-  switch (outcome.kind) {
-    case "rejected": {
-      return outcome.error;
-    }
-    case "aborted": {
-      return signal.reason;
-    }
-    default: {
-      return new Error(
-        "The loader redirected while its view was rendering; redirects take effect when a link opens"
-      );
-    }
-  }
-};
+export type ViewLoad = Extract<LoadOutcome, { kind: "value" | "redirect" }>;
 
 /**
  * One run of an entrypoint's loader. Owners (opens and prepares) keep an in-flight run alive: when the last one
@@ -50,7 +35,7 @@ const readFailure = (outcome: LoadOutcome, signal: AbortSignal): unknown => {
 export class LoaderRun {
   readonly controller = new AbortController();
   /** What a view reads with `use`. */
-  readonly value = new Tracked<unknown>();
+  readonly value = new Tracked<ViewLoad>();
   readonly settled: Promise<LoadOutcome>;
   outcome: LoadOutcome | null = null;
   #owners = 0;
@@ -108,10 +93,14 @@ export class LoaderRun {
 
   #settle(outcome: LoadOutcome): LoadOutcome {
     this.outcome = outcome;
-    if (outcome.kind === "value") {
-      this.value.fulfil(outcome.value);
+    if (outcome.kind === "value" || outcome.kind === "redirect") {
+      this.value.fulfil(outcome);
     } else {
-      this.value.fail(readFailure(outcome, this.controller.signal));
+      this.value.fail(
+        outcome.kind === "rejected"
+          ? outcome.error
+          : this.controller.signal.reason
+      );
     }
     return outcome;
   }

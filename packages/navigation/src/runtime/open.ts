@@ -10,6 +10,7 @@ import type { Attempt } from "@/runtime/attempt";
 import { entryOf, preloadChunks } from "@/runtime/context";
 import type { NavOutcome, RuntimeContext } from "@/runtime/context";
 import { departureOf } from "@/runtime/departure";
+import type { Confirmations } from "@/runtime/guards";
 import type { LoadOutcome } from "@/runtime/loader-run";
 import {
   MAX_REDIRECT_HOPS,
@@ -27,6 +28,17 @@ export interface OpenRequest {
   readonly disposition: Disposition;
   readonly cause: PreloadCause;
   readonly hops: number;
+  /** A mounted redirect owns only its replacement ticket, including any subsequent redirect. */
+  readonly handoff?: {
+    readonly attach: (attempt: Attempt) => void;
+    readonly valid: () => boolean;
+    readonly asked: Confirmations;
+  };
+  /** Ordinary opens can join a tileset once the resolver lets the link through. */
+  readonly routeTile?: (
+    link: Link,
+    signal: AbortSignal
+  ) => Promise<NavOutcome> | null;
 }
 
 const isPromiseLike = (value: unknown): value is PromiseLike<unknown> =>
@@ -38,6 +50,7 @@ const isPromiseLike = (value: unknown): value is PromiseLike<unknown> =>
 type Resolved =
   | { readonly kind: "continue" }
   | { readonly kind: "done" }
+  | { readonly kind: "external"; readonly url: string }
   | { readonly kind: "redirect"; readonly redirect: Redirect }
   | { readonly kind: "failed"; readonly error: unknown };
 
@@ -65,11 +78,7 @@ const cancelPending = (
   });
 };
 
-const settleResolve = (
-  outcome: unknown,
-  context: RuntimeContext,
-  disposition: Disposition
-): Resolved => {
+const settleResolve = (outcome: unknown): Resolved => {
   if (outcome === undefined) {
     return { kind: "continue" };
   }
@@ -77,8 +86,7 @@ const settleResolve = (
     return { kind: "redirect", redirect: outcome };
   }
   if (isExternal(outcome)) {
-    context.openExternal(outcome.url, { disposition });
-    return { kind: "done" };
+    return { kind: "external", url: outcome.url };
   }
   if (isHandled(outcome)) {
     return { kind: "done" };
@@ -89,18 +97,14 @@ const settleResolve = (
 /** Runs the entry's `resolve` hook; a slow one shows as a resolving pending open on the slot. */
 const runResolve = async (
   context: RuntimeContext,
-  entry: EntryRecord,
+  resolve: NonNullable<EntryRecord["shape"]["resolve"]>,
   link: Link,
   attempt: Attempt,
   disposition: Disposition
 ): Promise<Resolved> => {
-  const { shape } = entry;
-  if (shape.resolve === undefined) {
-    return { kind: "continue" };
-  }
   let outcome: unknown;
   try {
-    outcome = shape.resolve(link, {
+    outcome = resolve(link, {
       deps: context.deps,
       disposition,
       signal: attempt.signal,
@@ -109,7 +113,7 @@ const runResolve = async (
     return { error, kind: "failed" };
   }
   if (!isPromiseLike(outcome)) {
-    return settleResolve(outcome, context, disposition);
+    return settleResolve(outcome);
   }
   context.store.dispatch({
     kind: "open-pending",
@@ -118,7 +122,7 @@ const runResolve = async (
     ticket: attempt.ticket,
   });
   try {
-    return settleResolve(await outcome, context, disposition);
+    return settleResolve(await outcome);
   } catch (error) {
     return { error, kind: "failed" };
   }
@@ -220,11 +224,16 @@ const guardedCommit = async (
   context: RuntimeContext,
   attempt: Attempt,
   command: NavigationCommand,
-  stillValid: () => boolean
+  stillValid: () => boolean,
+  asked?: Confirmations
 ): Promise<boolean> => {
   const departure = () => departureOf(context.store, command);
   if (context.guards.wouldAsk(departure())) {
-    const allowed = await context.guards.allow(departure, attempt.signal);
+    const allowed = await context.guards.allow(
+      departure,
+      attempt.signal,
+      asked
+    );
     if (!(allowed && attempt.current && stillValid())) {
       return false;
     }
@@ -262,7 +271,7 @@ const followRedirect = (
 };
 
 /**
- * The open pipeline: resolve, availability, a pending ticket on the slot, chunks and loader, leave guards, then
+ * The open pipeline: availability, resolve, a pending ticket on the slot, chunks and loader, leave guards, then
  * a transition commit. Every async step re-checks that this is still the newest navigation over the slot; a
  * superseded open resolves `dropped` once its loader settles and never commits.
  */
@@ -280,15 +289,32 @@ export const openLink = async (
     slot,
     ...coveringSlots(context.catalog.surfaces, slot),
   ]);
+  const { handoff } = request;
+  if (handoff !== undefined) {
+    handoff.attach(attempt);
+    attempt.own(() => cancelPending(context, slot, attempt));
+  }
+  const current = () => attempt.current && (handoff?.valid() ?? true);
   try {
-    const resolved = await runResolve(
-      context,
-      entry,
-      link,
-      attempt,
-      request.disposition
-    );
-    if (!attempt.current) {
+    if (!isOpenable(context.gate.of(link))) {
+      return "dropped";
+    }
+    // A tab with no resolver joins immediately, so successive opens in one turn can both place tabs.
+    const { resolve } = entry.shape;
+    const resolved: Resolved =
+      resolve === undefined
+        ? { kind: "continue" }
+        : await runResolve(
+            context,
+            resolve,
+            link,
+            attempt,
+            request.disposition
+          );
+    if (
+      !current() ||
+      (resolve !== undefined && !isOpenable(context.gate.of(link)))
+    ) {
       return "dropped";
     }
     if (resolved.kind !== "continue") {
@@ -296,14 +322,21 @@ export const openLink = async (
         reportFor(context, link)(resolved.error, "resolve");
         return "dropped";
       }
+      if (resolved.kind === "external") {
+        context.openExternal(resolved.url, {
+          disposition: request.disposition,
+        });
+        return "presented";
+      }
       if (resolved.kind === "done") {
         return "presented";
       }
       cancelPending(context, slot, attempt);
       return await followRedirect(context, link, resolved.redirect, request);
     }
-    if (!isOpenable(context.gate.of(link))) {
-      return "dropped";
+    const routed = request.routeTile?.(link, attempt.signal);
+    if (routed) {
+      return await routed;
     }
     context.store.dispatch({
       kind: "open-pending",
@@ -326,7 +359,7 @@ export const openLink = async (
         Promise.resolve<LoadOutcome>({ kind: "value", value: undefined }),
       settledEitherWay(view),
     ]);
-    if (!attempt.current) {
+    if (!current()) {
       return "dropped";
     }
     if (outcome.kind === "redirect") {
@@ -339,7 +372,7 @@ export const openLink = async (
       }
       return "dropped";
     }
-    const stillOpenable = () => isOpenable(context.gate.of(link));
+    const stillOpenable = () => current() && isOpenable(context.gate.of(link));
     if (!stillOpenable()) {
       return "dropped";
     }
@@ -347,7 +380,8 @@ export const openLink = async (
       context,
       attempt,
       commandFor(link, request),
-      stillOpenable
+      stillOpenable,
+      handoff?.asked
     );
     return committed ? "presented" : "dropped";
   } finally {

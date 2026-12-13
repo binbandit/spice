@@ -12,12 +12,10 @@ import {
   updatePane,
 } from "@/tiles/panes";
 import { withPanes } from "@/tiles/rows";
-import { scopedTileActions } from "@/tiles/tile-actions";
+import { activateInRow, splitInRow } from "@/tiles/tile-actions";
 import type { OpenOptions, TileRow } from "@/tiles/types";
 
-const presented: Promise<NavOutcome> = Promise.resolve("presented");
-
-export interface ShownTileset {
+interface ShownTileset {
   readonly id: string;
   readonly row: TileRow;
   readonly config: ResolvedRouteConfig;
@@ -94,23 +92,28 @@ const adding =
  * Puts a tab into a shown tileset: a new pane (`pane: "new"`, `disposition: "side"`), the pane already holding it
  * (`reveal`), the active tab replaced (`pane: "replace"`), or a tab in the target pane.
  */
-export const placeTab = (
+const placeTab = (
   core: TilesCore,
   shown: ShownTileset,
   link: Link,
-  options: OpenOptions
-): void => {
+  options: OpenOptions,
+  signal: AbortSignal
+): Promise<boolean> => {
   const { config, id, row } = shown;
-  const tiles = scopedTileActions(core, () => id);
-  const history =
-    options.history === undefined ? {} : { history: options.history };
+  const writeOptions = {
+    ...(options.history === undefined ? {} : { history: options.history }),
+    signal,
+  };
   if (options.pane === "new" || options.disposition === "side") {
-    tiles.split("row", {
-      side: options.side ?? "right",
-      tab: link,
-      ...history,
-    });
-    return;
+    return core.write(
+      id,
+      (current) =>
+        splitInRow(current, "row", {
+          side: options.side ?? "right",
+          tab: link,
+        }),
+      writeOptions
+    );
   }
   const reveals = options.reveal === "existing" || config.reveal === "existing";
   const holder = reveals
@@ -119,31 +122,36 @@ export const placeTab = (
       )
     : undefined;
   if (holder !== undefined) {
-    tiles.activateTab(holder.id, tabIndex(holder, link), history);
-    return;
+    return core.write(
+      id,
+      (current) => activateInRow(current, holder.id, tabIndex(holder, link)),
+      writeOptions
+    );
   }
   const target = paneFor(options, row);
-  core.write(
+  return core.write(
     id,
     options.pane === "replace"
       ? replacingActive(target, link)
       : adding(target, link, options),
-    history
+    writeOptions
   );
 };
 
 /**
  * Routes an open into tiles: a tab of a per-key route lands in its key's row, a bare per-key route resolves to
  * the current key's row, and a tab joins the tileset its slot shows. Null when the open is no tile write, so it
- * goes through the open pipeline instead.
+ * continues through the slot loader and commit instead.
  */
 export const routeOpen = (
   core: TilesCore,
   link: Link,
-  options: OpenOptions
+  options: OpenOptions,
+  signal: AbortSignal
 ): Promise<NavOutcome> | null => {
   const keyed =
-    keyedOpen(core, link, options) ?? keyedRouteOpen(core, link, options);
+    keyedOpen(core, link, options, signal) ??
+    keyedRouteOpen(core, link, options);
   if (keyed !== null) {
     return keyed;
   }
@@ -152,6 +160,7 @@ export const routeOpen = (
     return null;
   }
   core.context.loaders.start(link, "open");
-  placeTab(core, shown, link, options);
-  return presented;
+  return placeTab(core, shown, link, options, signal).then((written) =>
+    written ? "presented" : "dropped"
+  );
 };

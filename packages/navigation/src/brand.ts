@@ -49,3 +49,8 @@ export const RENDER_TRACE_MESSAGE = `${BRAND}.render-trace`;
 
 /** The performance-timeline measure an over-budget render or loading wait gets, followed by its budget id. */
 export const OVER_BUDGET_MEASURE = `${BRAND}.over-budget:`;
+
+export const RENDER_TRACE_HOOK_STUB_KEY = `${BRAND}.render-trace.hook-stub`;
+export const RENDER_TRACE_HOOK_STUB = Symbol.for(RENDER_TRACE_HOOK_STUB_KEY);
+
+export const PRELOAD_MANIFEST = `${BRAND}.preload.json`;

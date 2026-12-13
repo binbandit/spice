@@ -209,6 +209,16 @@ describe("tabs", () => {
     expect(await focusAfterClosingP2("recent", closePane)).toBe("p3");
   });
 
+  test("back-to-back tab opens without resolvers both join the shown row", async () => {
+    const { actions, tabs } = await tilesetOf(pane("p1", [tab("a")]));
+    const results = await Promise.all([
+      actions.open(tab("b")),
+      actions.open(tab("c")),
+    ]);
+    expect(results).toEqual(["presented", "presented"]);
+    expect(tabs("p1").tabs).toEqual([docText("a"), docText("b"), docText("c")]);
+  });
+
   test("openInPane adds a tab and activates it unless asked not to", async () => {
     const { scoped, tabs } = await tilesetOf(pane("p1", [tab("a")]));
     scoped.openInPane(tab("b"), "p1");
@@ -397,6 +407,25 @@ describe("tileset actions", () => {
     ).toBe(false);
   });
 
+  test("retargeting a preview preserves the preview class and rewrites previous focus", async () => {
+    const { actions, state, tabs, tilesetId } = await tilesetOf(
+      pane("p1", [tab("a")]),
+      { history: "tab" }
+    );
+    await actions.open(tab("draft"), { preview: "peek" });
+    await actions.open(tab("other"), { history: "push" });
+    actions.retargetTabs(tab("draft"), tab("saved"));
+    expect(state().history.entries.at(-2)?.tiles).toMatchObject({
+      [tilesetId]: { tab: docText("saved"), preview: "peek" },
+    });
+    await actions.open(tab("next"), { preview: "peek" });
+    expect(tabs("p1").tabs).toEqual([
+      docText("a"),
+      docText("next"),
+      docText("other"),
+    ]);
+  });
+
   test("retargetTabs replaces every tab equal to one link with another, in the tilesets named or all of them", async () => {
     const { first, harness, panesOf, second } = await twoTilesets();
     harness.actions.retargetTabs(tab("a"), tab("x"), { tilesets: [first] });
@@ -422,5 +451,96 @@ describe("tileset actions", () => {
     await flushMicrotasks();
     expect(summary(harness)).toEqual([]);
     expect(harness.state().surfaces.workspace?.committed).toBeNull();
+  });
+});
+
+describe("close history", () => {
+  test("a background close keeps focus, replace rewrites it and push records a new active tab", async () => {
+    const { scoped, state, tabs } = await tilesetOf(
+      pane("p1", [tab("a"), tab("b"), tab("c"), tab("d")]),
+      { history: "tab" }
+    );
+    scoped.activateTab("p1", 1);
+    const count = state().history.entries.length;
+    scoped.closeTab("p1", 3, { history: "push" });
+    expect(tabs("p1").active).toBe(1);
+    expect(state().history.entries).toHaveLength(count);
+    scoped.closeTab("p1", 1, { history: "replace" });
+    expect(state().history.entries).toHaveLength(count);
+    scoped.closeTab("p1", 1, { history: "push" });
+    expect(state().history.entries).toHaveLength(count + 1);
+    expect(tabs("p1")).toEqual({ active: 0, tabs: [docText("a")] });
+  });
+
+  test("a row-recent close records the selected pane even across a split", async () => {
+    const { scoped, state, row, tilesetId } = await tilesetOf(
+      {
+        children: [
+          pane("left", [tab("a")]),
+          pane("right", [tab("b"), tab("c")]),
+        ],
+        direction: "row",
+        kind: "split",
+      },
+      { close: "row-recent", history: "tab" }
+    );
+    scoped.focusPane("right");
+    const count = state().history.entries.length;
+    scoped.closeTab("right", 0, { history: "push" });
+    expect(row()?.focus).toBe("left");
+    expect(state().history.entries.at(-1)?.tiles).toMatchObject({
+      [tilesetId]: { pane: "left", tab: docText("a") },
+    });
+    scoped.closePane("left", { history: "push" });
+    expect(row()?.focus).toBe("right");
+    expect(state().history.entries).toHaveLength(count + 2);
+    scoped.closePane("right", { history: "push" });
+    expect(row()).toBeNull();
+    expect(state().surfaces.workspace?.committed).toBeNull();
+    expect(state().history.entries.length).toBeLessThanOrEqual(count + 2);
+  });
+
+  test("closing the final tab can record the surviving empty pane", async () => {
+    const { scoped, state, tabs, tilesetId } = await tilesetOf(
+      pane("p1", [tab("a")]),
+      { history: "tab" }
+    );
+    const count = state().history.entries.length;
+    scoped.closeTab("p1", 0, { history: "push" });
+    expect(tabs("p1").tabs).toEqual([]);
+    expect(state().history.entries).toHaveLength(count + 1);
+    expect(state().history.entries.at(-1)?.tiles).toMatchObject({
+      [tilesetId]: { pane: "p1", tab: null },
+    });
+  });
+
+  test("closing the last pane on a keyed route retains an empty row and honors replace", async () => {
+    const panel = entrypoint<{ readonly tilesetId: string }>(
+      "/features/panel/rhs",
+      {
+        params: paramsSchema(type({ tilesetId: "string" })),
+        tileset: { history: "tab", role: "route", rows: "per-key" },
+      }
+    );
+    const page = entrypoint("/features/page/rhs", { tileset: true });
+    const { actions, runtime, state } = runtimeOf([plain, page, panel], {
+      runtime: { follow: { rhs: locationText } },
+      surfaces: navigation.declareSurfaces(
+        { rhs: "single" },
+        { follow: { rhs: "workspace" } }
+      ),
+    });
+    await actions.open(plain.declaration.link());
+    await actions.open(page.declaration.link());
+    const id = runtime.tilesets.focused.get() ?? "";
+    const count = state().history.entries.length;
+    actions.tileset(id).closePane("p1", { history: "replace" });
+    expect(state().history.entries).toHaveLength(count);
+    expect(runtime.tilesets.row(id).get()?.layout.panes).toMatchObject({
+      tabs: [],
+    });
+    expect(state().history.entries.at(-1)?.tiles).toMatchObject({
+      [id]: { tab: null },
+    });
   });
 });

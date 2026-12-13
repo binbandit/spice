@@ -2,6 +2,8 @@ import type { RenderEvent } from "@usespice/core";
 
 import { TRACE_ATTRIBUTE_PREFIX } from "@/brand";
 import { ProtoWriter } from "@/tracing/proto-writer";
+import type { RpcTrace } from "@/tracing/rpc-measure-tap";
+import type { TileTrace } from "@/tracing/tile-trace";
 
 // OTLP trace protobuf field numbers (opentelemetry/proto/trace/v1 and common/v1).
 const REQUEST_RESOURCE_SPANS = 1;
@@ -128,18 +130,58 @@ const encodeSpan = (span: SpanShape): ProtoWriter => {
   return writer;
 };
 
+const tileSpanOf = (trace: TileTrace): SpanShape => ({
+  attributes: [
+    [named("tile.action"), trace.kind],
+    [named("tileset_id"), trace.tilesetId],
+    [named("boundary"), trace.boundary],
+    [named("commit_ms"), trace.commitMs],
+    [named("presented_ms"), trace.presentedMs],
+  ],
+  endMs: Math.max(trace.startMs, trace.presentedMs),
+  name: `tile ${trace.kind} ${trace.boundary}`,
+  startMs: trace.startMs,
+});
+
+const rpcSpansOf = (trace: RpcTrace): SpanShape[] =>
+  trace.rpc.map((call, index) => ({
+    attributes: [
+      [named("rpc.edge"), call.edge],
+      [named("rpc.method"), call.method],
+      [named("rpc.ok"), call.ok],
+      ...optional("rpc.failure_code", call.failureCode),
+      ...(index === 0 && trace.dropped > 0
+        ? [[named("rpc.dropped"), trace.dropped] as const]
+        : []),
+    ],
+    endMs: call.startMs + Math.max(0, call.durationMs),
+    name: `rpc ${call.edge}.${call.method}`,
+    startMs: call.startMs,
+  }));
+
+export interface OtlpExtraTraces {
+  readonly tileTraces?: readonly TileTrace[];
+  readonly rpcTraces?: readonly RpcTrace[];
+}
+
 /**
- * Render events as an OTLP `ExportTraceServiceRequest` (protobuf): one span per render, dismissed fallback and
- * first presentation, under a resource named `serviceName`. Null when no event makes a span.
+ * Render events (and optional tile and RPC traces) as an OTLP `ExportTraceServiceRequest` (protobuf): one span
+ * per render, dismissed fallback, first presentation, tile trace and RPC call, under `serviceName`. Null when
+ * nothing makes a span.
  */
 export const encodeOtlpTraces = (
   events: readonly RenderEvent[],
-  serviceName: string
+  serviceName: string,
+  extra?: OtlpExtraTraces
 ): Uint8Array<ArrayBuffer> | null => {
-  const spans = events.flatMap((event) => {
-    const span = spanOf(event);
-    return span === null ? [] : [span];
-  });
+  const spans = [
+    ...events.flatMap((event) => {
+      const span = spanOf(event);
+      return span === null ? [] : [span];
+    }),
+    ...(extra?.tileTraces ?? []).map(tileSpanOf),
+    ...(extra?.rpcTraces ?? []).flatMap(rpcSpansOf),
+  ];
   if (spans.length === 0) {
     return null;
   }

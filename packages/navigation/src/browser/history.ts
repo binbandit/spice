@@ -181,3 +181,7 @@ export const connectBrowserHistory = <S extends Surfaces>(
     }
   };
 };
+
+export { preloadGroups } from "@/browser/preload";
+export type { PreloadOptions } from "@/browser/preload";
+export type { PreloadGroups } from "@/vite/preload";

@@ -374,11 +374,19 @@ export const replaceTabs = (
   mapPanes(panes, (pane) => {
     let changed = false;
     const tabs: Link[] = [];
-    let { active } = pane;
+    let { active, previews } = pane;
     for (const [index, tab] of pane.tabs.entries()) {
       const next = replace(tab);
       if (next !== tab) {
         changed = true;
+        const preview = previewClassOf(pane, tab);
+        if (preview !== null) {
+          const text = locationText(next);
+          previews =
+            text === null
+              ? withoutPreview(previews, textOf(tab))
+              : { ...previews, [preview]: text };
+        }
       }
       if (next === null) {
         if (index < pane.active) {
@@ -388,5 +396,5 @@ export const replaceTabs = (
         tabs.push(next);
       }
     }
-    return changed ? paneWith(pane, tabs, active, pane.previews) : pane;
+    return changed ? paneWith(pane, tabs, active, previews) : pane;
   });

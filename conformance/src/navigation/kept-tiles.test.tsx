@@ -53,7 +53,7 @@ const doc = defineEntrypoint<{ readonly id: string }>({
 });
 const grid = defineEntrypoint<{ readonly tilesetId: string }>({
   params: paramsSchema(type({ tilesetId: "string" })),
-  tileset: { role: "route" },
+  tileset: { reopen: { existing: "activate", max: 2 }, role: "route" },
 });
 const tab = (id: string) => doc.link({ id });
 const idOf = (key: string) =>
@@ -139,7 +139,7 @@ const keptTiles = async (ids: readonly string[], active = 0) => {
     ).flatMap((pane) =>
       pane.tabs.map((link) => (link.params as { readonly id: string }).id)
     );
-  return { clock, scoped, tabIds };
+  return { actions: app.runtime.actions, clock, scoped, tabIds };
 };
 
 /** Whether a hidden `<Activity>` hides the element (it sets display: none on the subtree's top nodes). */
@@ -147,6 +147,26 @@ const isHidden = (element: HTMLElement) =>
   element.closest('[style*="display: none"]') !== null;
 
 describe("kept tiles", () => {
+  test("an intercepted open reports a guard veto as dropped", async () => {
+    const { actions, tabIds } = await keptTiles(["g"]);
+    guards.allow = false;
+    const outcomes: string[] = [];
+    await actOn(() =>
+      actions.open(tab("b")).then((outcome) => outcomes.push(outcome))
+    );
+    expect(outcomes).toEqual(["dropped"]);
+    expect(tabIds()).toEqual(["g"]);
+  });
+
+  test("vetoed tab and pane closes leave reopen memory untouched", async () => {
+    const { actions, scoped, tabIds } = await keptTiles(["g", "b"]);
+    guards.allow = false;
+    await step(() => scoped.closeTab("p1", 0, { history: "push" }));
+    await step(() => scoped.closePane("p1", { history: "push" }));
+    expect(tabIds()).toEqual(["g", "b"]);
+    expect(actions.reopenClosedTab()).toBe(false);
+  });
+
   test("35. keep { max, idleMs } holds hidden tiles mounted with their state, evicts past max and drops them when idle", async () => {
     const { clock, scoped } = await keptTiles(["a", "b", "c"]);
     expect(mounted()).toBe("a");

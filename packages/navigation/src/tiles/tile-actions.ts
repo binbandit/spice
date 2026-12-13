@@ -16,6 +16,54 @@ import {
 import { restoredFocus, sideOf, withPanes } from "@/tiles/rows";
 import type { PaneNode, TileActions, TileRow } from "@/tiles/types";
 
+export const activateInRow = (row: TileRow, paneId: string, at: number) =>
+  withPanes(
+    row,
+    updatePane(row.layout.panes, paneId, (pane) => activateTab(pane, at)),
+    paneId
+  );
+
+export const splitInRow = (
+  row: TileRow,
+  direction: "row" | "column",
+  options: NonNullable<Parameters<TileActions["split"]>[1]>
+): TileRow => {
+  const sourceId = options.paneId ?? row.focus;
+  const source = findPane(row.layout.panes, sourceId);
+  if (source === null) {
+    return row;
+  }
+  const moving = options.with;
+  let { panes } = row.layout;
+  if (moving !== undefined) {
+    const at = tabIndex(source, moving);
+    if (at !== -1) {
+      panes = updatePane(panes, sourceId, (pane) =>
+        removeTab(pane, at, Math.min(at, pane.tabs.length - 2))
+      );
+    }
+  }
+  const tabs = [options.tab, moving].filter((tab) => tab !== undefined);
+  const inserted: PaneNode = {
+    active: 0,
+    id: options.newPaneId ?? nextPaneId(panes),
+    kind: "pane",
+    tabs,
+    window: source.window,
+  };
+  const split = splitPane(
+    panes,
+    sourceId,
+    options.side ?? sideOf(direction),
+    inserted
+  );
+  return withPanes(
+    row,
+    split,
+    options.focus === false ? row.focus : inserted.id
+  );
+};
+
 /** Tile actions over the tileset `resolve` names when called (the focused one, a fixed id, a slot's). */
 export const scopedTileActions = (
   core: TilesCore,
@@ -28,51 +76,52 @@ export const scopedTileActions = (
   ) => {
     const id = resolve();
     if (id !== null) {
-      write(id, (row) => change(id, row), options);
+      void write(id, (row) => change(id, row), options);
     }
   };
+  const closeOptions = (
+    paneId: string,
+    options: {
+      readonly history?: WriteOptions["history"];
+      readonly remember?: boolean;
+    },
+    index?: number
+  ): WriteOptions => ({
+    ...(options.history === undefined ? {} : { history: options.history }),
+    onAccept: (id, row) => {
+      const pane = findPane(row.layout.panes, paneId);
+      if (pane !== null && options.remember !== false) {
+        remember(
+          id,
+          pane,
+          index === undefined ? pane.tabs.map((_tab, at) => at) : [index]
+        );
+      }
+    },
+  });
   return {
     activateTab: (paneId, at, options) =>
+      on((_id, row) => activateInRow(row, paneId, at), options),
+    closePane: (paneId, options = {}) =>
       on(
-        (_id, row) =>
-          withPanes(
-            row,
-            updatePane(row.layout.panes, paneId, (pane) =>
-              activateTab(pane, at)
-            ),
-            paneId
-          ),
-        options
+        (id, row) =>
+          findPane(row.layout.panes, paneId) === null
+            ? row
+            : withoutPane(id, row, paneId, configOf(id)?.close ?? "neighbour"),
+        closeOptions(paneId, options)
       ),
-    closePane: (paneId, { remember: remembers = true } = {}) =>
-      on((id, row) => {
-        const pane = findPane(row.layout.panes, paneId);
-        if (pane === null) {
-          return row;
-        }
-        if (remembers) {
-          remember(
+    closeTab: (paneId, at, options = {}) =>
+      on(
+        (id, row) =>
+          withoutTab(
             id,
-            pane,
-            pane.tabs.map((_tab, at) => at)
-          );
-        }
-        return withoutPane(id, row, paneId, configOf(id)?.close ?? "neighbour");
-      }),
-    closeTab: (paneId, at, { remember: remembers = true, successor } = {}) =>
-      on((id, row) => {
-        const pane = findPane(row.layout.panes, paneId);
-        if (pane !== null && remembers) {
-          remember(id, pane, [at]);
-        }
-        return withoutTab(
-          id,
-          row,
-          paneId,
-          at,
-          successor ?? configOf(id)?.close ?? "neighbour"
-        );
-      }),
+            row,
+            paneId,
+            at,
+            options.successor ?? configOf(id)?.close ?? "neighbour"
+          ),
+        closeOptions(paneId, options, at)
+      ),
     focusPane: (paneId, options) =>
       on(
         (_id, row) =>
@@ -146,42 +195,7 @@ export const scopedTileActions = (
         options
       ),
     split: (direction, options = {}) =>
-      on((_id, row) => {
-        const sourceId = options.paneId ?? row.focus;
-        const source = findPane(row.layout.panes, sourceId);
-        if (source === null) {
-          return row;
-        }
-        const moving = options.with;
-        let { panes } = row.layout;
-        if (moving !== undefined) {
-          const at = tabIndex(source, moving);
-          if (at !== -1) {
-            panes = updatePane(panes, sourceId, (pane) =>
-              removeTab(pane, at, Math.min(at, pane.tabs.length - 2))
-            );
-          }
-        }
-        const tabs = [options.tab, moving].filter((tab) => tab !== undefined);
-        const inserted: PaneNode = {
-          active: 0,
-          id: options.newPaneId ?? nextPaneId(panes),
-          kind: "pane",
-          tabs,
-          window: source.window,
-        };
-        const split = splitPane(
-          panes,
-          sourceId,
-          options.side ?? sideOf(direction),
-          inserted
-        );
-        return withPanes(
-          row,
-          split,
-          options.focus === false ? row.focus : inserted.id
-        );
-      }, options),
+      on((_id, row) => splitInRow(row, direction, options), options),
     swapPanes: (a, b) =>
       on((_id, row) => {
         const panes = swapPanes(row.layout.panes, a, b);

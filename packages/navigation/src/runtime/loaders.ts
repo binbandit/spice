@@ -3,6 +3,7 @@ import type { PreloadCause } from "@/entrypoints/types";
 import { locationText } from "@/links/link";
 import type { Link } from "@/links/link";
 import { entryOf } from "@/runtime/context";
+import type { ViewLoad } from "@/runtime/loader-run";
 import { LoaderRun } from "@/runtime/loader-run";
 import { Tracked } from "@/tracked";
 
@@ -11,7 +12,10 @@ interface Shown {
   readonly run: LoaderRun;
 }
 
-const nothingToLoad = Tracked.fulfilled<unknown>(undefined);
+const nothingToLoad = Tracked.fulfilled<ViewLoad>({
+  kind: "value",
+  value: undefined,
+});
 
 /**
  * Loader runs per link text. An open or prepare reuses a run only while it is in flight; a settled run stays for
@@ -57,7 +61,7 @@ export class LoaderCache {
   }
 
   /** What a view at `revision` of its slot reads: the same thenable until the revision moves. */
-  read(link: Link, revision: number): Tracked<unknown> {
+  read(link: Link, revision: number): Tracked<ViewLoad> {
     const key = this.#keyOf(link);
     const shown = this.#shown.get(key);
     if (shown !== undefined && shown.revision === revision) {

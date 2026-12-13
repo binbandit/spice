@@ -1,10 +1,10 @@
 import type { ReadableStore } from "@usespice/core";
 import type { Clock } from "@usespice/scheduling";
 
-import { locationText, sameLink } from "@/links/link";
 import type { Link } from "@/links/link";
 import { entryOf } from "@/runtime/context";
 import type { NavOutcome, RuntimeContext } from "@/runtime/context";
+import { TileRedirects } from "@/runtime/tile-redirects";
 import { topOf } from "@/state/committed";
 import type { Committed } from "@/state/committed";
 import { sameFocus } from "@/state/history";
@@ -18,10 +18,8 @@ import {
   focusedTileTab,
   insertTab,
   listTilePanes,
-  replaceTabs,
   tabIndex,
   updatePane,
-  withoutEmptyPanes,
 } from "@/tiles/panes";
 import { routeOpen } from "@/tiles/route-open";
 import {
@@ -31,6 +29,7 @@ import {
   routeLinkFor,
   withPanes,
 } from "@/tiles/rows";
+import { changeTabs } from "@/tiles/tab-changes";
 import { scopedTileActions } from "@/tiles/tile-actions";
 import type {
   OpenOptions,
@@ -39,6 +38,7 @@ import type {
   TilesetActions,
   TilesetReader,
 } from "@/tiles/types";
+import type { RenderSink } from "@/tracing/types";
 
 export interface TilesPersistence {
   readonly load: () => Promise<readonly TileLayout[] | null>;
@@ -49,6 +49,7 @@ export interface TilesPersistence {
 
 export interface TilesHost {
   readonly clock: Clock;
+  readonly tileFocus: RenderSink["tileFocus"];
   /** The runtime's `open`, used to show a tileset's route. */
   readonly open: (link: Link, options?: OpenOptions) => Promise<NavOutcome>;
   readonly persistence?: TilesPersistence;
@@ -56,6 +57,7 @@ export interface TilesHost {
 
 export interface Tiles {
   readonly reader: TilesetReader;
+  readonly redirects: TileRedirects;
   readonly actions: TilesetActions;
   readonly slots: {
     readonly show: (slot: string) => void;
@@ -67,7 +69,8 @@ export interface Tiles {
   /** Routes an open of a tab into the tileset its slot shows; null when the open is no tile write. */
   readonly routeOpen: (
     link: Link,
-    options: OpenOptions
+    options: OpenOptions,
+    signal: AbortSignal
   ) => Promise<NavOutcome> | null;
   /** What a following slot keys on: a tileset route stands for its focused tab. */
   readonly keyLink: (link: Link) => Link | null;
@@ -115,7 +118,8 @@ export const createTiles = (
   host: TilesHost
 ): Tiles => {
   const keyedRoutes = perKeyRoutes(context.catalog);
-  const core = createTilesCore(context, host);
+  const core = createTilesCore(context, host, () => redirects.prune());
+  const redirects = new TileRedirects(core);
   const {
     addRow,
     canBeTab,
@@ -143,19 +147,7 @@ export const createTiles = (
   const actions: TilesetActions = {
     ...scopedTileActions(core, () => focused.get()),
     closeTabs: (link) => {
-      for (const id of index.get()) {
-        write(id, (row) => {
-          const panes = replaceTabs(row.layout.panes, (tab) =>
-            sameLink(tab, link) ? null : tab
-          );
-          if (panes === row.layout.panes) {
-            return row;
-          }
-          // Emptied panes close; a tileset left with no tab closes, and its route with it.
-          const kept = withoutEmptyPanes(panes);
-          return kept === null ? null : withPanes(row, kept);
-        });
-      }
+      void changeTabs(core, link, null);
     },
     closeTileset,
     createTileset: (tab, panes, options = {}) => {
@@ -241,7 +233,7 @@ export const createTiles = (
             continue;
           }
           const at = tabIndex(existing, tab);
-          write(closed.tilesetId, (current) =>
+          void write(closed.tilesetId, (current) =>
             withPanes(
               current,
               updatePane(current.layout.panes, existing.id, (pane) =>
@@ -258,7 +250,7 @@ export const createTiles = (
         if (target === null) {
           continue;
         }
-        write(closed.tilesetId, (current) =>
+        void write(closed.tilesetId, (current) =>
           withPanes(
             current,
             updatePane(current.layout.panes, target.id, (pane) =>
@@ -271,27 +263,8 @@ export const createTiles = (
       }
       return false;
     },
-    retargetTabs: (from, to, options = {}) => {
-      const fromText = locationText(from);
-      const toText = locationText(to);
-      for (const id of options.tilesets ?? index.get()) {
-        write(id, (row) => {
-          const panes = replaceTabs(row.layout.panes, (tab) =>
-            sameLink(tab, from) ? to : tab
-          );
-          return panes === row.layout.panes ? row : withPanes(row, panes);
-        });
-      }
-      if (fromText !== null && toText !== null) {
-        store.dispatch({
-          from: fromText,
-          kind: "retarget-tiles",
-          to: toText,
-          ...(options.tilesets === undefined
-            ? {}
-            : { tilesets: options.tilesets }),
-        });
-      }
+    retargetTabs: (from, to, options) => {
+      void changeTabs(core, from, to, options?.tilesets);
     },
     tileset: (id) => scopedTileActions(core, () => id),
     tilesetOn: (slot) =>
@@ -314,6 +287,14 @@ export const createTiles = (
         persist();
       }
     }
+    if (host.tileFocus !== undefined) {
+      for (const id of shownBefore) {
+        if (!shown.has(id)) {
+          host.tileFocus(id, null);
+        }
+      }
+    }
+    const previous = shownBefore;
     shownBefore = new Set(shown.keys());
     const [latest] = [...shown.keys()]
       .filter((id) => rowOf(id) !== null)
@@ -329,9 +310,19 @@ export const createTiles = (
       const row = rowOf(id);
       if (row !== null && !sameFocus({ [id]: focusOf(row) }, { [id]: focus })) {
         const restored = restoredFocus(row, focus);
+        if (shown.has(id) && previous.has(id)) {
+          core.traceFocus(id, row, restored);
+        }
         rowStore(id).set(restored);
         memory.notice(id, restored);
         persist();
+      }
+    }
+    if (host.tileFocus !== undefined) {
+      for (const id of shown.keys()) {
+        if (!previous.has(id)) {
+          core.traceFocus(id, null, rowOf(id));
+        }
       }
     }
   };
@@ -363,6 +354,7 @@ export const createTiles = (
     },
     loading: core.isLoading,
     reader,
+    redirects,
     rekey: (slot, change, move) => {
       const route = keyedRoutes.get(slot);
       if (route === undefined) {
@@ -373,7 +365,8 @@ export const createTiles = (
       move(carried);
       finish();
     },
-    routeOpen: (link, options) => routeOpen(core, link, options),
+    routeOpen: (link, options, signal) =>
+      routeOpen(core, link, options, signal),
     slots: {
       hide: (slot) => keep.setVisible(slot, false),
       show: (slot) => keep.setVisible(slot, true),
