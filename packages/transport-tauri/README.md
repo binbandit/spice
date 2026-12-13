@@ -21,4 +21,4 @@ The Rust side needs the plugin registered and `spice:default` in the webview's c
 
 Round trips were timed by the core, since WKWebView clamps `performance.now()` to 1 ms and exposes no `SharedArrayBuffer`. Ping p50 0.355 ms / p99 0.641 ms; echo 1 KiB 0.40 ms, 100 KiB 1.18 ms, 1 MiB 4.26 ms (p50); 20,000 concurrent calls at 172 k to 282 k/s (3.5 k/s before calls were coalesced per microtask); events at 1.1 M/s for 64 B and 282 k/s for 1 KiB with 0 out of order, against 77 k/s unbatched.
 
-`bun run test:conformance` runs the `conformance/src/rpc` suite through this transport against a fake core with a JSON boundary (33 tests).
+`bun run test:conformance` runs the `conformance/src/rpc` suite through this transport against a fake core with a JSON boundary.

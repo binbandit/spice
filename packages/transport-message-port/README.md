@@ -19,8 +19,8 @@ const notesClient = bridgeEdge(
 
 | Export | What it does |
 | --- | --- |
-| `connectPort(port, { batching? })` | The client: a `FrameClient` (`ClientTransport` + `failPending`, `close`). |
-| `createPortServer({ batching? })` | `{ transport, connect(port, sender) }`; one server for many ports, each port its own sender. `connect` returns a disconnect function. |
+| `connectPort(port, options?)` | The client: a `FrameClient` (`ClientTransport` + `release`, `failPending`, `close`). Accepts all `FrameClientOptions` from `@usespice/transport-frames` (`batching`, `holdIncoming`, `drainBudgetMs`, `isHidden`, `now`, `scheduleDrain`). |
+| `createPortServer(options?)` | `{ transport, connect(port, sender) }`; one server for many ports, each port its own sender. Accepts `FrameServerOptions` (`batching`, `onMiss`, `missKey`). `connect` returns a disconnect function. |
 | `portLink(port)` | The `FrameLink` for composing with `@usespice/transport-frames` directly. |
 | `EventTargetPort`, `EmitterPort`, `Port` | The port shapes accepted. Emitter ports work whether listeners get `{ data }` (Electron) or the value itself (Node's `Worker`). |
 
@@ -38,4 +38,4 @@ Calls and pushes made in one task share one `postMessage` by default (`batching:
 
 Batching pays off where many frames are produced together (pushes, a screen's stores loading at once) and costs a lone frame only a microtask. Browsers charge more per `postMessage` than Bun, so the gain there should be larger; it was not measured.
 
-`bun run test:conformance` runs the `conformance/src/rpc` suite over a real `MessageChannel` (33 tests).
+`bun run test:conformance` runs the `conformance/src/rpc` suite over a real `MessageChannel`.

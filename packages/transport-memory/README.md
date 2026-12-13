@@ -16,4 +16,4 @@ const client = bridgeEdge(notes, memory.connect({ window: "main" }));
 - **Payloads, replies and events are structured-cloned** (`clone: false` turns it off). Values that a MessagePort could not carry fail here too, and neither side can mutate what the other holds.
 - A channel nobody handles rejects with `no handler for <channel>`, like the frame transports. A throwing listener is reported with `reportError`; the others still run.
 
-`bun run test:conformance` runs the `conformance/src/rpc` suite over this transport (33 tests).
+`bun run test:conformance` runs the `conformance/src/rpc` suite over this transport.
