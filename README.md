@@ -94,7 +94,7 @@ The starter wires the rest: the edge served from a web worker, screens under `sr
 | Package | What it is |
 | --- | --- |
 | [`@usespice/core`](packages/core) | Stores, commits, derived stores, resources, families, the store registry. No React, no DOM. |
-| [`@usespice/react`](packages/react) | `StoresProvider`, `useStoreValue`, `useMemberValue` and the coupling hooks. |
+| [`@usespice/react`](packages/react) | `StoresProvider`, `useStoreValue`, `useMemberValue`, `useMemberSnapshot` and the coupling hooks. |
 | [`@usespice/rpc`](packages/rpc) | `declareRpcEdge`, `bridgeEdge`, `serveEdge`, validators, trust policies. |
 | [`@usespice/navigation`](packages/navigation) | Entrypoints, surfaces, links, loaders, leave guards, tilesets, history, `createSpiceApp`, `Spice.Root`, the `spice()` Vite plugin. |
 | [`@usespice/deep-links`](packages/deep-links) | A strict, versioned URL grammar and the intake for links from the OS. |

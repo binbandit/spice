@@ -46,7 +46,7 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
 6. **The edge is the contract.** Change `src/edges/` first, then the server, then the store. Arguments are validated on the server; expected failures use `fail(code, detail)` with a `<feature>/<reason>` code.
 7. **Screens are files.** Never register routes by hand. Links are values from `entry.link(params)`; navigate with `<Link>` or `useAppNavigation()`.
 8. **Imports use `@/`.** Never `../`.
-9. **Without the React Compiler**, pass `deps` to `useExternalCoupling` and `useVisibleCoupling`.
+9. **Without the React Compiler**, pass `deps` to `useExternalCoupling` and `useVisibleCoupling`, and keep `run` stable in `useKeyedCoupling` and `useVisibleKeyedCoupling`.
 
 ## Add a feature
 
@@ -224,10 +224,11 @@ components --(commands from useStoreHandle)--> store --(edge)--> backend
 | You have | Use |
 | --- | --- |
 | Local UI or preference state | `createStore(initial, { name })`, written by commands. |
-| A value read from the backend | `createResourceStore({ read })`; `ingest` pushes; `refresh` to re-read. |
-| One of many things by id (a note, a user, a thread) | A family of resources: `createStore(storeFamily({ create, keep, onObserved }), { name })`, read with `useMemberValue(handle.items, id)`. |
+| A value read from the backend | `createResourceStore({ read })`; `ingest` pushes; `refresh` or `invalidate` to re-read. |
+| One of many things by id (a note, a user, a thread) | A family of resources: `createStore(storeFamily({ create, keep, onObserved }), { name })`, read with `useMemberValue(handle.items, id)` (or `useMemberSnapshot` to show loading states without suspending). |
 | A value computed from other stores | `createDerivedStore({ name, read: (get) => ... })`. |
 | A per-id server watch | The family's `onObserved({ key })` starts it and returns the stop. |
+| Stores that reset together (sign-out, workspace switch) | Give each `declareStore` a shared `scope`, register its reset with `onEndScope(reset)`, and call `stores.endScope(scope)`. |
 
 Families keep members forever unless `keep` collects them; for per-id data use a TTL (`createTtlPolicy` from `@usespice/scheduling`) as the starter does.
 
@@ -255,7 +256,7 @@ Families keep members forever unless `keep` collects them; for per-id data use a
 3. Optionally add `loading.tsx` (Suspense fallback), `error.tsx` (gets `{ error, retry }`), `layout.tsx` (wraps this screen and its nested ones; gets `{ activeChild, children }`).
 4. Link to it: `<Link to={entry.link({ id })}>` or `useAppNavigation().open(entry.link({ id }))`. Import the entrypoint's default export as `entry`. If the screen should have a browser URL (it is in the workspace and worth bookmarking), add it to `toUrl` and `fromUrl` in `src/app/urls.ts`. To know what a slot shows, read it from `useAppNavigation()` (`workspace` is a `Link | null`) and narrow with `entry.is(workspace)`.
 
-The id is `view:<feature>` in the workspace, `overlay:<feature>` in the overlay, `<slot>:<feature>` elsewhere; nested folders append `/<child>`. One `index: true` entrypoint per slot may be the idle screen (the starter uses `Spice.Root home` instead). Use `loader` only to decide whether or where a screen shows (`redirect(...)`); data belongs in stores. Use `availability` for screens that depend on facts (signed in, a plan, a flag), and `useLeaveGuard` for unsaved work.
+The id is `view:<feature>` in the workspace, `overlay:<feature>` in the overlay, `<slot>:<feature>` elsewhere; nested folders append `/<child>`. One `index: true` entrypoint per slot may be the idle screen (the starter uses `Spice.Root home` instead). Use `loader` only to decide whether or where a screen shows (`redirect(...)`, including from mounted tiles); data belongs in stores. Use `availability` for screens that depend on facts (signed in, a plan, a flag), and `useLeaveGuard` for unsaved work.
 
 ## Test
 

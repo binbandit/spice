@@ -173,7 +173,7 @@ test("the list loads", async () => {
 - A resource read suspends on its first load: put it under `<Suspense>` (a screen's `loading.tsx` counts).
 - Selectors returning new arrays or objects need `contentEquals`.
 - Families without `keep` never collect members.
-- Without the React Compiler, give `useExternalCoupling` / `useVisibleCoupling` explicit `deps`.
+- Without the React Compiler, give `useExternalCoupling` / `useVisibleCoupling` explicit `deps`, and keep `run` stable in `useKeyedCoupling` / `useVisibleKeyedCoupling`.
 - Loaders must honor their `signal`.
 - `@usespice/devtools/install` must load before the first store, or devtools miss stores.
 - A new store not added to `src/app/stores.ts` throws when read (`createStores` never built it).
