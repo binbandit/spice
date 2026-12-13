@@ -12,9 +12,9 @@ import {
 
 import { Binding } from "@/binding/binding";
 import type { ResourceLike } from "@/binding/guards";
-import { evaluate, rebase } from "@/binding/shown";
+import { evaluate } from "@/binding/shown";
 import type { Equality, Selector, Shown } from "@/binding/shown";
-import { resolveDeclaration, storeOf, targetOf } from "@/binding/source";
+import { resolveDeclaration, targetOf } from "@/binding/source";
 import type {
   Declared,
   HandleValue,
@@ -35,25 +35,18 @@ const noWait = Object.assign(Promise.resolve(undefined), {
 
 /**
  * Binds the calling component to a target. Each render shows one cell (one snapshot), so a component never tears;
- * a changed selector re-selects the cell's snapshot, and a changed store reads fresh.
+ * a changed selector includes any skipped delivery, and a changed store reads fresh.
  */
 export const useBoundValue = (
   target: Target,
   selector: Selector | undefined,
   equals: Equality | undefined
 ): unknown => {
-  const [cell, setCell] = useState<Shown>(() =>
-    evaluate(target, selector, equals, null)
-  );
+  const [cell, setCell] = useState<Shown>(() => evaluate(target, selector));
   // `setCell` never changes identity, so this is one binding per component.
   const binding = useMemo(() => new Binding(setCell), [setCell]);
-  const store = storeOf(target);
-  let shown = cell;
-  if (cell.store !== store) {
-    shown = evaluate(target, selector, equals, null);
-  } else if (cell.selector !== selector) {
-    shown = rebase(cell, target, selector, equals);
-  }
+  const shown = binding.forRender(cell, target, selector, equals);
+  const { store } = shown;
 
   useInsertionEffect(() => binding.hold(store), [binding, store]);
   useLayoutEffect(() => {

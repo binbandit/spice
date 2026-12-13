@@ -8,6 +8,8 @@ export interface RpcMeasure {
 
 /** A timing sink; `@usespice/core`'s `Measures` fits it, so one sink can serve stores and edges. */
 export interface RpcMeasures {
+  /** Sampled once per call. False skips timing and recording. Defaults to true. */
+  readonly active?: boolean;
   readonly now: () => number;
   readonly record: (entry: {
     readonly startMs: number;

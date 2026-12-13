@@ -1,8 +1,45 @@
 import { attachMeasures, isMeasurable } from "@/devtools/measures";
 import type { Measures } from "@/devtools/measures";
+import { StoreGraphError } from "@/registry/store-graph-error";
+import type { StoreContext, StoreDeclaration } from "@/registry/types";
 import { attachFamilyMeasures, isStoreFamily } from "@/store/family/family";
 import { isObject, isPlainObject, isReadableStore } from "@/store/guards";
 import type { ReadableStore } from "@/store/types";
+
+/** Registration closes before inspecting the returned store, even if create throws. */
+export const createWithScope = (
+  { name, scope }: StoreDeclaration,
+  create: (context: StoreContext) => unknown,
+  deps: StoreContext["deps"],
+  ports: StoreContext["ports"]
+): { created: unknown; reset: (() => void) | undefined } => {
+  let creating = true;
+  let reset: (() => void) | undefined;
+  const onEndScope = (callback: () => void): void => {
+    if (scope === undefined) {
+      throw new StoreGraphError(
+        `store "${name}" needs a scope to call onEndScope`
+      );
+    }
+    if (!creating || reset !== undefined) {
+      throw new StoreGraphError(
+        `store "${name}" must call onEndScope once during create`
+      );
+    }
+    reset = callback;
+  };
+  const context = { deps, name, onEndScope, ports };
+  // Keep the enumerable data of existing, unscoped contexts unchanged.
+  if (scope === undefined) {
+    Object.defineProperty(context, "onEndScope", { enumerable: false });
+  }
+  try {
+    const created = create(context);
+    return { created, reset };
+  } finally {
+    creating = false;
+  }
+};
 
 // What a declaration's `create` returned: a store, a resource, or a handle object holding stores.
 const isPlainContainer = (value: object): boolean =>

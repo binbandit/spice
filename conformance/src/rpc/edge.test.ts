@@ -185,7 +185,108 @@ describe("envelopes", () => {
   });
 });
 
+const callWithResult = (result: unknown) => {
+  const schema: StandardSchemaV1 = {
+    "~standard": {
+      validate: () => result as StandardSchemaV1.Result<unknown>,
+      vendor: "test",
+      version: 1,
+    },
+  };
+  const edge = declareRpcEdge("custom", {
+    methods: { go: rpcMethod().args(schema) },
+  });
+  const wire = memoryTransport(null);
+  serveEdge(edge, {
+    handlers: { go: { run: () => "ran", trust: "open" } },
+    transport: wire.server,
+    trust: { open: { kind: "open", why: "tests" } },
+  });
+  return bridgeEdge(edge, wire.client).go({});
+};
+
+const throwingGetter = (target: object, key: string) =>
+  Object.defineProperty(target, key, {
+    get: () => {
+      throw new Error("getter failed");
+    },
+  });
+
 describe("validation failures", () => {
+  test("the first issue fits 120 path and 200 message units including the ellipsis, without splitting a pair", async () => {
+    const key = "x".repeat(114);
+    const message = "m".repeat(198);
+    const failure = await caught(
+      callWithResult({
+        issues: [
+          { message: `${message}📝more`, path: [1, { key: `${key}📝more` }] },
+          { message: "second" },
+        ],
+      })
+    );
+    expect([failure.code, failure.detail]).toEqual([
+      "edge/invalid-args",
+      `go: args[1].${key}…: ${message}… (+1 more)`,
+    ]);
+  });
+
+  test("an issue exactly at both limits is unchanged", async () => {
+    const key = "x".repeat(119);
+    const message = "m".repeat(200);
+    const failure = await caught(
+      callWithResult({ issues: [{ message, path: [key] }] })
+    );
+    expect(failure.detail).toBe(`go: args.${key}: ${message}`);
+  });
+
+  test.each([
+    ["null", null],
+    ["missing value", {}],
+    ["inherited value", Object.create({ value: true }) as unknown],
+    ["empty issues", { issues: [], value: true }],
+    ["non-array issues", { issues: "invalid" }],
+    ["null issue", { issues: [null] }],
+    ["non-string message", { issues: [{ message: 12 }] }],
+    ["non-array path", { issues: [{ message: "bad", path: "id" }] }],
+    [
+      "invalid path key",
+      { issues: [{ message: "bad", path: [{ key: null }] }] },
+    ],
+  ] as const)(
+    "a malformed validator result fails closed (%s)",
+    async (_label, result) => {
+      const failure = await caught(callWithResult(result));
+      expect([failure.code, failure.detail]).toEqual([
+        "edge/validator-failed",
+        "go: the args validator returned a malformed result",
+      ]);
+    }
+  );
+
+  test.each([
+    ["issues", throwingGetter({}, "issues")],
+    ["value", throwingGetter({}, "value")],
+    ["first issue", { issues: throwingGetter([], "0") }],
+    ["message", { issues: [throwingGetter({}, "message")] }],
+    ["path", { issues: [throwingGetter({ message: "bad" }, "path")] }],
+    [
+      "key",
+      { issues: [{ message: "bad", path: [throwingGetter({}, "key")] }] },
+    ],
+  ] as const)(
+    "a throwing %s getter stays inside the validator failure envelope",
+    async (_label, result) => {
+      const failure = await caught(callWithResult(result));
+      expect(failure.code).toBe("edge/validator-failed");
+    }
+  );
+
+  test("an own undefined value is a valid success", async () => {
+    await expect(
+      callWithResult({ issues: undefined, value: undefined })
+    ).resolves.toBe("ran");
+  });
+
   test("35. invalid args fail as edge/invalid-args with the method, the path and the reason", async () => {
     const { client, ran } = servedNotes();
     const failure = await caught(
@@ -307,10 +408,21 @@ describe("validation failures", () => {
     ]);
   });
 
-  test("rpcMethod().args rejects a field that is not a validator", () => {
+  test("rpcMethod().args rejects a field that is not a validator or a malformed Standard Schema", () => {
     expect(() => rpcMethod().args({ id: "string" } as never)).toThrow(
       'rpcMethod().args: field "id" is not an rpc field validator'
     );
+    for (const bad of [
+      null,
+      [],
+      { "~standard": null },
+      { "~standard": { validate: () => ({ value: {} }), version: 2 } },
+      { "~standard": { validate: "nope", version: 1 } },
+    ]) {
+      expect(() => rpcMethod().args(bad as never)).toThrow(
+        "rpcMethod().args: expected rpc field validators or a Standard Schema v1"
+      );
+    }
   });
 });
 
@@ -335,6 +447,20 @@ describe("handler failures", () => {
 });
 
 describe("probe", () => {
+  test("unknown names are bounded to 200 UTF-16 units without splitting a pair", async () => {
+    const { wire } = servedNotes();
+    const prefix = "n".repeat(198);
+    await expect(
+      wire.client.invoke(channel("notes:probe"), `${prefix}📝more`)
+    ).resolves.toEqual({
+      failure: {
+        code: "edge/unknown-method",
+        detail: `${prefix}…: the notes edge does not serve this method.`,
+      },
+      ok: false,
+    });
+  });
+
   test("35. when the transport fails and the probe says the method is unknown, the call fails as edge/unknown-method", async () => {
     const wire = memoryTransport(null);
     serveEdge(
@@ -499,16 +625,46 @@ describe("events and lifecycle", () => {
     expect(wire.handlers.size).toBe(0);
   });
 
+  test("the client samples active once per call and skips both clock reads and recording when disabled", async () => {
+    const { wire } = servedNotes();
+    let active = false;
+    let reads = 0;
+    let now = 0;
+    const entries: number[] = [];
+    const client = bridgeEdge(notes, wire.client, {
+      measures: {
+        get active() {
+          reads += 1;
+          return active;
+        },
+        now: () => ++now,
+        record: ({ durationMs }) => entries.push(durationMs),
+      },
+    });
+    const disabled = client.count();
+    active = true;
+    await disabled;
+    expect([reads, now, entries]).toEqual([1, 0, []]);
+    const enabled = client.count();
+    active = false;
+    await enabled;
+    expect([reads, now, entries]).toEqual([2, 2, [1]]);
+    await caught(client.rows({ sessionId: "boom", start: 0 }));
+    expect([reads, now, entries]).toEqual([3, 2, [1]]);
+  });
+
   test("a client with measures records each call", async () => {
     const { wire } = servedNotes();
     const details: MeasureDetail[] = [];
+    let reads = 0;
     const measures: Measures = {
-      now: () => 0,
+      now: () => ++reads,
       record: (entry) => details.push(entry.detail),
     };
     const client = bridgeEdge(notes, wire.client, { measures });
     await client.count();
     await client.rows({ sessionId: "boom", start: 0 }).catch(() => {});
+    expect(reads).toBe(4);
     expect(details).toEqual([
       {
         edge: "notes",

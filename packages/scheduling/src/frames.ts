@@ -1,9 +1,9 @@
 import { createDocumentActivity } from "@/activity";
 import type { Activity } from "@/activity";
-import { SLOW_FRAME_PREFIX } from "@/brand";
 import { checkPolicyName } from "@/checks";
 import { realClock } from "@/clock";
 import type { Clock, Disposable } from "@/clock";
+import { createSlowFrameRecorder } from "@/slow-frame";
 import { stopReportOf, warnStopped } from "@/stop-report";
 import type { StopReport } from "@/stop-report";
 
@@ -41,11 +41,6 @@ export interface FramePolicyOptions {
   readonly park?: "hidden" | "hidden-or-blurred";
 }
 
-/** A run longer than this is a slow frame. */
-const SLOW_FRAME_MS = 50;
-/** At most one slow-frame measure per policy in this long. */
-const SLOW_FRAME_EVERY_MS = 60_000;
-
 /**
  * A named loop over animation frames: it parks while the document is hidden (or the window blurred), so parked
  * time never counts as elapsed, and puts a slow run on the performance timeline as `spice.slow-frame:<name>`.
@@ -59,21 +54,21 @@ export const createFramePolicy = (options: FramePolicyOptions): FramePolicy => {
     options.park === "hidden"
       ? (activity: Activity) => activity === "hidden"
       : (activity: Activity) => activity !== "focused";
-  let lastSlowMs: number | null = null;
+  const measureSlow = createSlowFrameRecorder(name);
+  const listeners = new Set<(parked: boolean, now: number) => void>();
+  let subscription: Disposable | null = null;
+  let parked = false;
 
-  const measureSlow = (startMs: number, durationMs: number) => {
-    if (
-      durationMs <= SLOW_FRAME_MS ||
-      (lastSlowMs !== null && startMs - lastSlowMs < SLOW_FRAME_EVERY_MS) ||
-      typeof performance.measure !== "function"
-    ) {
+  const activityChanged = (next: Activity) => {
+    const shouldPark = parks(next);
+    if (parked === shouldPark) {
       return;
     }
-    lastSlowMs = startMs;
-    performance.measure(`${SLOW_FRAME_PREFIX}${name}`, {
-      duration: durationMs,
-      start: startMs,
-    });
+    parked = shouldPark;
+    const now = clock.monotonicNow();
+    for (const listener of listeners) {
+      listener(parked, now);
+    }
   };
 
   const arm = (run: (frame: FrameInfo) => unknown): FrameLoop => {
@@ -83,15 +78,17 @@ export const createFramePolicy = (options: FramePolicyOptions): FramePolicy => {
       );
     }
     const stopped = Promise.withResolvers<FrameStopped>();
-    const activity = createDocumentActivity();
+    if (subscription === null) {
+      const activity = createDocumentActivity();
+      parked = parks(activity.read());
+      subscription = activity.subscribe(activityChanged);
+    }
     let live = true;
     let handle: number | null = null;
     let frame = 0;
     let firstTimestampMs: number | null = null;
     let parkedMs = 0;
-    let parkedAt: number | null = parks(activity.read())
-      ? clock.monotonicNow()
-      : null;
+    let parkedAt: number | null = parked ? clock.monotonicNow() : null;
 
     const cancelFrame = () => {
       if (handle !== null) {
@@ -100,16 +97,23 @@ export const createFramePolicy = (options: FramePolicyOptions): FramePolicy => {
       }
     };
     const stop = (result: FrameStopped) => {
-      live = false;
-      cancelFrame();
-      subscription.dispose();
-      stopped.resolve(result);
-    };
-    const onFrame = (timestampMs: number) => {
-      handle = null;
       if (!live) {
         return;
       }
+      live = false;
+      cancelFrame();
+      listeners.delete(onParking);
+      if (listeners.size === 0) {
+        subscription?.dispose();
+        subscription = null;
+      }
+      stopped.resolve(result);
+    };
+    const onFrame = (timestampMs: number) => {
+      if (!live || parkedAt !== null) {
+        return;
+      }
+      handle = null;
       if (firstTimestampMs === null) {
         // Elapsed time starts here: parking before the first frame does not count.
         firstTimestampMs = timestampMs;
@@ -133,33 +137,26 @@ export const createFramePolicy = (options: FramePolicyOptions): FramePolicy => {
       measureSlow(startMs, clock.monotonicNow() - startMs);
       if (result === "done") {
         stop({ policyName: name, reason: "done" });
-      } else if (live && parkedAt === null) {
+      } else if (live && parkedAt === null && handle === null) {
         handle = requestAnimationFrame(onFrame);
       }
     };
-    const subscription = activity.subscribe((next) => {
-      if (!live) {
-        return;
-      }
-      const now = clock.monotonicNow();
-      if (parks(next) && parkedAt === null) {
+    const onParking = (shouldPark: boolean, now: number) => {
+      if (shouldPark) {
         parkedAt = now;
         cancelFrame();
-      } else if (!parks(next) && parkedAt !== null) {
+      } else if (parkedAt !== null) {
         parkedMs += now - parkedAt;
         parkedAt = null;
         handle = requestAnimationFrame(onFrame);
       }
-    });
+    };
+    listeners.add(onParking);
     if (parkedAt === null) {
       handle = requestAnimationFrame(onFrame);
     }
 
-    const cancel = () => {
-      if (live) {
-        stop({ policyName: name, reason: "cancelled" });
-      }
-    };
+    const cancel = () => stop({ policyName: name, reason: "cancelled" });
     return { cancel, dispose: cancel, stopped: stopped.promise };
   };
 

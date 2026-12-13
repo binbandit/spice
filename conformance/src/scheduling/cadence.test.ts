@@ -56,6 +56,9 @@ const manualActivity = (initial: Activity) => {
         listener(next);
       }
     },
+    setSilently: (next: Activity) => {
+      current = next;
+    },
     subscribe: (listener: (activity: Activity) => void) => {
       listeners.add(listener);
       return { dispose: () => listeners.delete(listener) };
@@ -377,6 +380,129 @@ describe("failures", () => {
     await advance(1000);
     await advance(100);
     expect(ticks).toEqual([0, 1000, 1100, 1300, 2300, 2400]);
+  });
+});
+
+const retryingCadence = () => {
+  const activity = manualActivity("focused");
+  const clock = timerClock();
+  const ticks: number[] = [];
+  const first = deferred<void>();
+  const loop = createCadencePolicy({
+    activity,
+    clock,
+    hiddenIntervalMs: null,
+    intervalMs: 1000,
+    name: "test.poll",
+    retry: createRetryPolicy({
+      clock,
+      initialDelayMs: 100,
+      maxDelayMs: 1000,
+      mode: "until-signal",
+      name: "test.backoff",
+    }),
+  }).start(() => {
+    ticks.push(clock.now());
+    return ticks.length === 1 ? first.promise : Promise.resolve();
+  });
+  live.push(loop);
+  const fail = async () => {
+    first.reject(new Error("offline"));
+    await flushMicrotasks();
+  };
+  return { activity, clock, fail, loop, ticks };
+};
+
+describe("pausing and poking retries", () => {
+  test("a failure while paused starts no timer and retries once on reveal", async () => {
+    const { activity, clock, fail, ticks } = retryingCadence();
+    activity.set("hidden");
+    await fail();
+    expect(clock.delays).toEqual([]);
+    clock.advance(500);
+    activity.set("hidden");
+    expect(ticks).toEqual([0]);
+    activity.set("unfocused");
+    await flushMicrotasks();
+    activity.set("focused");
+    expect(ticks).toEqual([0, 500]);
+    clock.advance(1000);
+    expect(ticks).toEqual([0, 500, 1500]);
+  });
+
+  test("pausing cancels backoff and an early reveal retries immediately, only once", async () => {
+    const { activity, clock, fail, ticks } = retryingCadence();
+    await fail();
+    clock.advance(25);
+    activity.set("unfocused");
+    expect(clock.delays).toEqual([100]);
+    activity.set("hidden");
+    expect(clock.pending()).toBe(0);
+    clock.advance(25);
+    activity.set("focused");
+    activity.set("focused");
+    await flushMicrotasks();
+    clock.advance(50);
+    await flushMicrotasks();
+    expect(ticks).toEqual([0, 50]);
+  });
+
+  test("backoff expiry rechecks activity even before the pause notification arrives", async () => {
+    const { activity, clock, fail, ticks } = retryingCadence();
+    await fail();
+    clock.advance(100);
+    activity.setSilently("hidden");
+    await flushMicrotasks();
+    expect(ticks).toEqual([0]);
+    clock.advance(10);
+    activity.set("focused");
+    expect(ticks).toEqual([0, 110]);
+  });
+
+  test("pokes during a failing tick neither skip backoff nor leak into the retry", async () => {
+    const { clock, fail, loop, ticks } = retryingCadence();
+    loop.poke();
+    loop.poke();
+    await fail();
+    clock.advance(99);
+    await flushMicrotasks();
+    expect(ticks).toEqual([0]);
+    clock.advance(1);
+    await flushMicrotasks();
+    expect(ticks).toEqual([0, 100]);
+    expect(clock.delays).toEqual([100, 1000]);
+  });
+
+  test.each(["focused", "hidden"] as const)(
+    "poke runs a waiting retry immediately while %s",
+    async (state) => {
+      const { activity, clock, fail, loop, ticks } = retryingCadence();
+      await fail();
+      activity.set(state);
+      clock.advance(10);
+      loop.poke();
+      expect(ticks).toEqual([0, 10]);
+      await flushMicrotasks();
+      activity.set("focused");
+      clock.advance(100);
+      await flushMicrotasks();
+      expect(ticks).toEqual([0, 10]);
+    }
+  );
+
+  test("disposal while a paused retry is due drops the retry and its subscription", async () => {
+    const { activity, clock, fail, loop, ticks } = retryingCadence();
+    activity.set("hidden");
+    await fail();
+    loop.dispose();
+    expect(activity.listeners()).toBe(0);
+    activity.set("focused");
+    clock.advance(1000);
+    expect(await loop.stopped).toEqual({
+      policyName: "test.poll",
+      reason: "disposed",
+    });
+    expect(ticks).toEqual([0]);
   });
 });
 

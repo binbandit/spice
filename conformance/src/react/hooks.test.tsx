@@ -13,8 +13,10 @@ import { actOn, renderInAct } from "@/support/render";
 const {
   useCommittedCallback,
   useExternalCoupling,
+  useKeyedCoupling,
   useRenderCommitted,
   useVisibleCoupling,
+  useVisibleKeyedCoupling,
 } = impl.react;
 
 /** Effects with stable identities that log their setup and cleanup under a label. */
@@ -94,6 +96,72 @@ describe("couplings", () => {
       )
     );
     expect(log).toEqual(["visible:setup", "external:setup"]);
+  });
+});
+
+const KeyedProbe = ({
+  id,
+  layout,
+  passive,
+}: {
+  readonly id: number;
+  readonly layout: (id: number) => void | (() => void);
+  readonly passive: (id: number) => void | (() => void);
+}) => {
+  useKeyedCoupling(id, passive);
+  useVisibleKeyedCoupling(id, layout);
+  return null;
+};
+
+describe("keyed couplings", () => {
+  test("layout runs before passive and both clean up once per key, hide and unmount", async () => {
+    const log: string[] = [];
+    const layout = (key: number) => loggedEffect(log, `layout:${key}`)();
+    const passive = (key: number) => loggedEffect(log, `passive:${key}`)();
+    const view = (mode: "visible" | "hidden", id: number) => (
+      <Gate mode={mode}>
+        <KeyedProbe id={id} layout={layout} passive={passive} />
+      </Gate>
+    );
+    const { rerender, unmount } = await renderInAct(view("visible", 1));
+    await actOn(() => rerender(view("visible", 1)));
+    expect(log.splice(0)).toEqual(["layout:1:setup", "passive:1:setup"]);
+    await actOn(() => rerender(view("visible", 2)));
+    expect(log.splice(0)).toEqual([
+      "layout:1:cleanup",
+      "layout:2:setup",
+      "passive:1:cleanup",
+      "passive:2:setup",
+    ]);
+    await actOn(() => rerender(view("hidden", 2)));
+    expect(log.splice(0)).toEqual(["layout:2:cleanup", "passive:2:cleanup"]);
+    await actOn(() => rerender(view("hidden", 3)));
+    await actOn(() => rerender(view("visible", 3)));
+    expect(log.splice(0)).toEqual(["layout:3:setup", "passive:3:setup"]);
+    unmount();
+    expect(log).toEqual(["layout:3:cleanup", "passive:3:cleanup"]);
+  });
+
+  test("changing run with the same key replaces the previous coupling", async () => {
+    const log: string[] = [];
+    const first = (key: number) => loggedEffect(log, String(key))();
+    const second = (key: number) => {
+      log.push(`new:${key}`);
+    };
+    const { rerender } = await renderInAct(
+      <KeyedProbe id={1} layout={first} passive={first} />
+    );
+    await actOn(() =>
+      rerender(<KeyedProbe id={1} layout={second} passive={second} />)
+    );
+    expect(log).toEqual([
+      "1:setup",
+      "1:setup",
+      "1:cleanup",
+      "new:1",
+      "1:cleanup",
+      "new:1",
+    ]);
   });
 });
 

@@ -84,6 +84,7 @@ export type MeasureDetail =
     };
 /** A sink for timing records (devtools measures). */
 export interface Measures {
+  readonly active?: boolean;
   readonly now: () => number;
   readonly record: (entry: {
     readonly startMs: number;
@@ -172,7 +173,8 @@ export interface ResourceStore<T> {
   readonly promise: () => ResourcePromise<T>;
   readonly onSettle: (listener: (snapshot: Settled<T>) => void) => Unsubscribe;
   readonly load: () => Promise<void>;
-  readonly refresh: () => Promise<void>;
+  readonly refresh: (options?: { readonly quiet?: boolean }) => Promise<void>;
+  readonly invalidate: () => void;
   readonly heal: () => void;
   readonly expire: () => void;
   readonly write: (run: WriteRun<T>) => Promise<T | null | undefined>;
@@ -228,6 +230,7 @@ export interface MemberOptions extends WriteOptions {
 export interface StoreDeclaration<Name extends string, Created> {
   readonly kind: "store";
   readonly name: Name;
+  readonly scope?: string;
   readonly dependencies: readonly string[];
   /** Phantom: never present at runtime. */
   readonly created?: Created;
@@ -236,14 +239,17 @@ export interface StoreRegistry {
   readonly get: <Created>(
     declaration: StoreDeclaration<string, Created>
   ) => Created;
+  readonly endScope: (scope: string) => void;
   readonly dispose: () => void;
 }
 export interface DeclareStoreSpec<Name extends string, Ports, Created> {
   readonly name: Name;
+  readonly scope?: string;
   readonly dependencies: readonly string[];
   readonly create: (context: {
     readonly name: Name;
     readonly deps: Readonly<Record<string, unknown>>;
+    readonly onEndScope: (reset: () => void) => void;
     readonly ports: Ports;
   }) => Created;
 }
@@ -294,6 +300,9 @@ export interface CoreApi {
 export interface StoreHandle {
   readonly value: ReadableStore<unknown>;
 }
+export interface ResourceHandle {
+  readonly value: ResourceLike<unknown>;
+}
 /** A source given directly or through the declaration that creates it (resolved by `StoresProvider`). */
 export type Declared<S> = S | StoreDeclaration<string, S>;
 /** A store holding a family, or a handle exposing one as `value`. */
@@ -310,6 +319,7 @@ export type SettledOf<R extends ResourceLike<unknown>> = Exclude<
   { readonly status: "loading" }
 >;
 type Equals<T> = (a: T, b: T) => boolean;
+type SnapshotOf<R extends ResourceLike<unknown>> = StoreValue<R["snapshots"]>;
 
 export interface ReactApi {
   readonly StoresProvider: (props: {
@@ -358,6 +368,21 @@ export interface ReactApi {
       equals?: Equals<Selected>
     ): NoInfer<Selected> | null;
   };
+  /** A resource member's raw snapshot, including loading, without Suspense. */
+  readonly useMemberSnapshot: {
+    <K, M extends ResourceLike<unknown>, Selected = SnapshotOf<M>>(
+      parent: Declared<FamilySource<K, M>>,
+      key: K,
+      selector?: (snapshot: SnapshotOf<M>) => Selected,
+      equals?: Equals<Selected>
+    ): NoInfer<Selected> | null;
+    <K, M extends ResourceHandle, Selected = SnapshotOf<M["value"]>>(
+      parent: Declared<FamilySource<K, M>>,
+      key: K,
+      selector?: (snapshot: SnapshotOf<M["value"]>) => Selected,
+      equals?: Equals<Selected>
+    ): NoInfer<Selected> | null;
+  };
   readonly StoresProviderMissingError: ErrorClass;
   /** A stable function that always calls the latest committed `fn` (not callable during render). */
   readonly useCommittedCallback: <Args extends unknown[], Result>(
@@ -367,6 +392,14 @@ export interface ReactApi {
   readonly useExternalCoupling: (effect: EffectCallback) => void;
   /** `useLayoutEffect(effect, [effect])`: like useExternalCoupling, but before paint and only while visible. */
   readonly useVisibleCoupling: (effect: EffectCallback) => void;
+  readonly useKeyedCoupling: <K>(
+    key: K,
+    run: (key: K) => (() => void) | void
+  ) => void;
+  readonly useVisibleKeyedCoupling: <K>(
+    key: K,
+    run: (key: K) => (() => void) | void
+  ) => void;
   /** Runs `fn` after every commit of the calling component. */
   readonly useRenderCommitted: (fn: () => void) => void;
 }

@@ -86,6 +86,8 @@ const visible = createDerivedStore({
 - Observing a derived store observes its dependencies, so demand reaches the sources.
 - `read` must be pure. Writing a store it read throws `DerivedWriteError`.
 
+Use `equals: contentEquals` when a derived store builds arrays or plain objects. It compares arrays by length and index, so a hole equals an explicit `undefined` in either direction. Leaves follow `Object.is`, including `NaN` and signed zero.
+
 ## Resources
 
 A resource store loads an async value and exposes it as a snapshot:
@@ -121,9 +123,17 @@ const profile = createResourceStore({
 - **Single flight.** Concurrent `load()` calls share one read. `refresh()` supersedes: it aborts the running read's `signal` and ignores its late result.
 - **Failures are classified.** Only a `ClassifiedFailure` becomes a `failed` (or, for a code in `unavailableCodes`, `unavailable`) snapshot. Any other error is a bug and rejects, so it is not silently rendered as UI state.
 - `read` resolving `null` or `undefined` gives `empty`.
-- `load()` reads once; with `freshMs` a later `load()` revalidates quietly when the value is stale. `refresh()` reads loudly (`loading` with `previous`) unless `quietRevalidation` is set.
+- `load()` reads once. With `freshMs`, a later `load()` revalidates quietly when the value is stale. `refresh()` normally shows `loading` with `previous`. Use `refresh({ quiet: true })` to keep the current snapshot for one refresh. Configure `quietRevalidation.isSameValue` to refresh installed values quietly by default and renew freshness on equal results without publishing.
 - `write(fn)` installs the result of a mutation (re-reading and rethrowing on failure); `settleWrite(fn)` turns classified failures into a `failed` snapshot; `ingest(value)` installs a value pushed by the backend.
 - Settled snapshots and `ingest` commit as transitions by default (`commit: { settle, ingest }` changes that). The `loading` snapshot of a loud read is always a default commit.
+
+### Handling notifications during a read
+
+Call `invalidate()` when a change notification means the current request might miss an update. If three notifications arrive during one read, that read still settles and publishes its result or classified failure. One quiet read then checks for newer data. The first `load()` or `refresh()` promise only waits for the first read.
+
+The follow-up belongs to that read. Superseding it with a refresh, expiration, push, reset or write cancels the follow-up, as does disposing the resource. A settle listener that starts new work takes precedence. An unclassified exception rejects the original promise without triggering a retry.
+
+With no read running, `invalidate()` behaves like `heal()`. It re-reads an installed value or a failed or empty resource. It leaves an untouched resource idle.
 
 In React, `useStoreValue(resource)` suspends on the first load (and starts it), then returns the settled snapshot. Later reloads keep showing the last settled snapshot instead of suspending again. Components branch on `status`; failures do not throw.
 
@@ -167,7 +177,7 @@ notes.get().peek("n1"); // the same member
 - Name members `${family}:${key}` so devtools group them.
 - Keys that are not strings or numbers need `key: (k) => string`.
 
-In React, `useMemberValue(parent, key)` creates the member during render (as a transition) and reads it.
+In React, `useMemberValue(parent, key)` creates the member during render (as a transition) and reads it. For a resource member, `useMemberSnapshot(parent, key)` exposes the full snapshot, including `loading`, without suspending.
 
 ## The registry
 
@@ -214,4 +224,34 @@ stores.get(settings).setTheme("dark");
 - **Dependencies** are other declarations (or their names); they are built first and passed to `create` as `deps`, keyed by name. A dependency given as its declaration (`dependencies: [profile]`) types `deps.profile` with what `profile` creates; a name stays `unknown`. `StoreGraphError` reports duplicates, missing dependencies and cycles with the path.
 - The name passed to `create` must be the name of the store it creates. Names are unique per registry and stable: devtools and member names use them.
 - `stores.dispose()` disposes in reverse build order.
-- `createStores(declarations, ports, { measures })` attaches a timing sink (the devtools collector provides one).
+- `createStores(declarations, ports, { measures })` attaches a timing sink. The registry checks `measures.active` on each publish. When it is `false`, core skips both `now()` and `record()`. Timing is enabled by default for an attached sink.
+
+### Ending a scope
+
+Use a shared scope for stores that need to reset together, such as the current account's drafts and selection. Each store decides how to clear its data.
+
+```ts
+import { createStore, createStores, declareStore } from "@usespice/core";
+
+import { createPorts } from "@/app/ports";
+
+const draft = declareStore({
+  name: "draft",
+  scope: "account",
+  dependencies: [],
+  create: ({ name, onEndScope }) => {
+    const text = createStore("", { name });
+    onEndScope(() => text.set(""));
+    return text;
+  },
+});
+
+const stores = createStores([draft], createPorts());
+stores.get(draft).set("Unsent text");
+stores.endScope("account");
+stores.get(draft).get(); // ""
+```
+
+The scope name must be a non-empty string. A scoped store must call `onEndScope(reset)` exactly once before `create` returns. Calling it late, twice or without a scope throws `StoreGraphError`. A missing registration fails construction and rolls back the stores already built.
+
+`endScope` resets dependants before their dependencies in one batch. Other scopes keep their data. The same stores and subscriptions remain live across repeated calls. The registry collects reset and flush errors, rethrowing a single error or combining several in an `AggregateError`. Disposal stops remaining resets and makes later calls a no-op.

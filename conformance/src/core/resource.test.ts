@@ -105,6 +105,191 @@ describe("reads", () => {
   });
 });
 
+describe("invalidation and quiet refresh", () => {
+  test("invalidating three times lets the original load settle and schedules just one quiet read", async () => {
+    const { answer, reads, resource } = manualResource<number>();
+    const seen = statuses(resource);
+    const first = resource.load();
+    resource.invalidate();
+    resource.invalidate();
+    resource.invalidate();
+    expect(reads).toHaveLength(1);
+    expect(reads[0]?.signal.aborted).toBe(false);
+    await answer(0, 1);
+    await first;
+    expect(reads).toHaveLength(2);
+    expect(resource.snapshots.get()).toEqual({ status: "ready", value: 1 });
+    await answer(1, 2);
+    expect(seen).toEqual(["ready", "ready"]);
+    expect(resource.snapshots.get()).toEqual({ status: "ready", value: 2 });
+    expect(reads).toHaveLength(2);
+  });
+
+  test("an invalidation inside read belongs to the read being started", async () => {
+    let calls = 0;
+    const second = deferred<number>();
+    const resource = createResourceStore<number>({
+      read: () => {
+        calls += 1;
+        if (calls === 1) {
+          resource.invalidate();
+          return Promise.resolve(1);
+        }
+        return second.promise;
+      },
+    });
+    await resource.refresh();
+    expect(calls).toBe(2);
+    expect(resource.snapshots.get()).toEqual({ status: "ready", value: 1 });
+    second.resolve(2);
+    await flushMicrotasks();
+    expect(calls).toBe(2);
+  });
+
+  test("quiet refresh supersedes an active read without publishing loading", async () => {
+    const { answer, reads, resource } = manualResource<number>();
+    resource.ingest(1);
+    await flushMicrotasks();
+    const seen = statuses(resource);
+    const first = resource.refresh({ quiet: true });
+    const second = resource.refresh({ quiet: true });
+    expect(reads[0]?.signal.aborted).toBe(true);
+    expect(resource.snapshots.get()).toEqual({ status: "ready", value: 1 });
+    await answer(0, 2);
+    await answer(1, 3);
+    await Promise.all([first, second]);
+    expect(seen).toEqual(["ready"]);
+    expect(resource.snapshots.get()).toEqual({ status: "ready", value: 3 });
+  });
+
+  test("an equal follow-up renews freshness without changing the ready snapshot", async () => {
+    const clock = manualClock();
+    const { answer, reads, resource } = manualResource<{ id: number }>({
+      clock,
+      freshMs: 100,
+      quietRevalidation: { isSameValue: (a, b) => a.id === b.id },
+    });
+    const seen = statuses(resource);
+    const first = resource.load();
+    resource.invalidate();
+    await answer(0, { id: 1 });
+    await first;
+    const ready = resource.snapshots.get();
+    clock.advance(80);
+    await answer(1, { id: 1 });
+    clock.advance(30);
+    const load = resource.load();
+    expect(reads).toHaveLength(2);
+    await load;
+    expect(resource.snapshots.get()).toBe(ready);
+    expect(seen).toEqual(["ready"]);
+  });
+
+  test("a classified failure stays visible during the follow-up even without a previous value", async () => {
+    const { answer, reads, resource } = manualResource<number>();
+    const seen = statuses(resource);
+    const first = resource.load();
+    resource.invalidate();
+    reads[0]?.reject(new ClassifiedFailure({ code: "offline" }));
+    await first;
+    expect(reads).toHaveLength(2);
+    expect(resource.snapshots.get().status).toBe("failed");
+    await answer(1, 1);
+    expect(seen).toEqual(["failed", "ready"]);
+  });
+
+  test("an unclassified exception rejects the original load without retrying", async () => {
+    const { answer, reads, resource } = manualResource<number>();
+    const first = resource.load();
+    resource.invalidate();
+    const bug = new TypeError("bug");
+    reads[0]?.reject(bug);
+    await expect(first).rejects.toBe(bug);
+    expect(reads).toHaveLength(1);
+    const retry = resource.load();
+    await answer(1, 2);
+    await retry;
+    expect(reads).toHaveLength(2);
+  });
+
+  test("idle invalidation follows heal and does nothing when untouched or disposed", async () => {
+    const { answer, fail, reads, resource } = manualResource<number>();
+    resource.invalidate();
+    expect(reads).toHaveLength(0);
+    resource.ingest(1);
+    resource.invalidate();
+    expect(resource.snapshots.get()).toEqual({
+      previous: 1,
+      status: "loading",
+    });
+    await answer(0, null);
+    resource.invalidate();
+    await fail(1, new ClassifiedFailure({ code: "offline" }));
+    resource.invalidate();
+    await answer(2, 2);
+    resource.dispose();
+    resource.invalidate();
+    expect(reads).toHaveLength(3);
+  });
+
+  for (const operation of [
+    "reset",
+    "expire",
+    "dispose",
+    "ingest",
+    "write",
+    "settleWrite",
+    "refresh",
+  ] as const) {
+    test(`${operation} discards the superseded read's invalidation`, async () => {
+      const { answer, reads, resource } = manualResource<number>();
+      const first = resource.load();
+      resource.invalidate();
+      if (operation === "write" || operation === "settleWrite") {
+        await resource[operation](() => 2);
+      } else if (operation === "ingest") {
+        resource.ingest(2);
+      } else {
+        void resource[operation]();
+      }
+      expect(reads[0]?.signal.aborted).toBe(true);
+      if (operation === "refresh") {
+        await answer(1, 2);
+      }
+      await answer(0, 1);
+      await first;
+      expect(reads).toHaveLength(operation === "refresh" ? 2 : 1);
+    });
+  }
+
+  for (const operation of ["write", "refresh", "expire"] as const) {
+    test(`a settle listener calling ${operation} supersedes the queued follow-up`, async () => {
+      const { answer, reads, resource } = manualResource<number>();
+      const off = resource.onSettle(() => {
+        off();
+        if (operation === "write") {
+          void resource.write(() => 2);
+        } else {
+          void resource[operation]();
+        }
+      });
+      const first = resource.load();
+      resource.invalidate();
+      await answer(0, 1);
+      await first;
+      if (operation === "refresh") {
+        expect(reads[1]?.signal.aborted).toBe(false);
+        await answer(1, 2);
+      }
+      expect(reads).toHaveLength(operation === "refresh" ? 2 : 1);
+      expect(resource.snapshots.get()).toEqual({
+        status: "ready",
+        value: operation === "expire" ? 1 : 2,
+      });
+    });
+  }
+});
+
 describe("failures", () => {
   test("17. a plain Error rejects load and installs no failed snapshot", async () => {
     const { reads, resource } = manualResource<number>();

@@ -280,3 +280,200 @@ describe("disposal", () => {
     expect(log).toEqual(["y", "x"]);
   });
 });
+
+const scoped = (
+  name: string,
+  reset: () => void,
+  dependencies: readonly string[] = []
+) =>
+  declareStore({
+    create: ({ onEndScope }) => onEndScope(reset),
+    dependencies,
+    name,
+    scope: "session",
+  });
+
+describe("scope registration", () => {
+  test("a declaration preserves its scope and rejects empty names", () => {
+    expect(scoped("profile", () => {}).scope).toBe("session");
+    for (const scope of ["", "  "]) {
+      expect(() =>
+        declareStore({
+          create: () => ({}),
+          dependencies: [],
+          name: "bad",
+          scope,
+        })
+      ).toThrow(StoreGraphError);
+    }
+  });
+
+  test("an unscoped store cannot register a reset", () => {
+    const invalid = declareStore({
+      create: ({ onEndScope }) => onEndScope(() => {}),
+      dependencies: [],
+      name: "plain",
+    });
+    expect(() => createStores([invalid], {})).toThrow(StoreGraphError);
+  });
+
+  test("a scoped store must register exactly once during create", () => {
+    const duplicate = declareStore({
+      create: ({ onEndScope }) => {
+        onEndScope(() => {});
+        onEndScope(() => {});
+      },
+      dependencies: [],
+      name: "duplicate",
+      scope: "session",
+    });
+    expect(() => createStores([duplicate], {})).toThrow(StoreGraphError);
+
+    const late = declareStore({
+      create: ({ onEndScope }) => {
+        onEndScope(() => {});
+        return { register: () => onEndScope(() => {}) };
+      },
+      dependencies: [],
+      name: "late",
+      scope: "session",
+    });
+    const stores = createStores([late], {});
+    expect(stores.get(late).register).toThrow(StoreGraphError);
+  });
+
+  test("a missing registration rolls back the returned store and its dependencies", () => {
+    const disposed: string[] = [];
+    const missing = declareStore({
+      create: ({ name }) =>
+        createStore(0, { name, onDispose: () => disposed.push(name) }),
+      dependencies: ["base"],
+      name: "missing",
+      scope: "session",
+    });
+    expect(() =>
+      createStores([missing, disposing("base", [], disposed)], {})
+    ).toThrow(StoreGraphError);
+    expect(disposed).toEqual(["missing", "base"]);
+  });
+});
+
+describe("endScope", () => {
+  test("resets just the named scope, dependants first, in one batch with subscriptions intact", () => {
+    const resets: string[] = [];
+    const counter = (
+      name: string,
+      scope: string,
+      dependencies: readonly string[] = []
+    ) =>
+      declareStore({
+        create: ({ onEndScope }) => {
+          const value = createStore(1, { name });
+          onEndScope(() => {
+            resets.push(name);
+            value.set(0);
+          });
+          return value;
+        },
+        dependencies,
+        name,
+        scope,
+      });
+    const base = counter("user", "session");
+    const detail = counter("draft", "session", ["user"]);
+    const settings = counter("theme", "device");
+    const stores = createStores([detail, settings, base], {});
+    const user = stores.get(base);
+    const draft = stores.get(detail);
+    const sum = impl.core.createDerivedStore({
+      name: "sum",
+      read: (get) => get(user) + get(draft),
+    });
+    const seen: number[] = [];
+    sum.subscribe(() => seen.push(sum.get()));
+    stores.endScope("session");
+    expect(resets).toEqual(["draft", "user"]);
+    expect(seen).toEqual([0]);
+    expect(stores.get(settings).get()).toBe(1);
+    stores.endScope("device");
+    expect(stores.get(settings).get()).toBe(0);
+    expect(stores.get(detail)).toBe(draft);
+    draft.set(5);
+    stores.endScope("session");
+    expect(seen).toEqual([0, 5, 0]);
+    expect(resets).toEqual(["draft", "user", "theme", "draft", "user"]);
+  });
+
+  test("disposing during a reset stops the walk and all future resets", () => {
+    const log: string[] = [];
+    const base = scoped("base", () => log.push("base"));
+    const top = scoped(
+      "top",
+      () => {
+        log.push("top");
+        stores.dispose();
+      },
+      ["base"]
+    );
+    const stores = createStores([base, top], {});
+    stores.endScope("session");
+    stores.endScope("session");
+    expect(log).toEqual(["top"]);
+  });
+
+  test("a throwing reset leaves the remaining resets live and rethrows the original error", () => {
+    const log: string[] = [];
+    const failure = new Error("reset");
+    const base = scoped("base", () => log.push("base"));
+    const top = scoped(
+      "top",
+      () => {
+        throw failure;
+      },
+      ["base"]
+    );
+    const stores = createStores([base, top], {});
+    expect(() => stores.endScope("session")).toThrow(failure);
+    expect(log).toEqual(["base"]);
+  });
+
+  test("aggregates reset errors in order followed by the batch flush error", () => {
+    const first = new Error("first");
+    const second = new Error("second");
+    const flush = new Error("flush");
+    const base = declareStore({
+      create: ({ onEndScope, name }) => {
+        const value = createStore(1, { name });
+        onEndScope(() => {
+          value.set(0);
+          throw second;
+        });
+        return value;
+      },
+      dependencies: [],
+      name: "base",
+      scope: "session",
+    });
+    const top = scoped(
+      "top",
+      () => {
+        throw first;
+      },
+      ["base"]
+    );
+    const stores = createStores([top, base], {});
+    stores.get(base).subscribe(() => {
+      throw flush;
+    });
+    try {
+      stores.endScope("session");
+      throw new Error("expected an AggregateError");
+    } catch (error) {
+      if (!(error instanceof AggregateError)) {
+        throw error;
+      }
+      expect(error.message).toBe("3 stores failed to end the scope");
+      expect(error.errors).toEqual([first, second, flush]);
+    }
+  });
+});

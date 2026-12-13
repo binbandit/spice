@@ -28,6 +28,8 @@ export interface MeasureEntry {
 
 /** A timing sink for devtools (`createStores(..., { measures })`). */
 export interface Measures {
+  /** Set to false to skip publish timing, including both clock reads. */
+  readonly active?: boolean;
   readonly now: () => number;
   readonly record: (entry: MeasureEntry) => void;
 }

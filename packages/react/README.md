@@ -3,9 +3,9 @@
 React 19 bindings for `@usespice/core` stores, built on `useState` and effects rather than `useSyncExternalStore`, so transition commits stay transitions.
 
 - Every store has **one shared commit subscription** (a fan-out) however many components read it. A `default` commit renders urgently; a `transition` commit is delivered inside one `startTransition`, so React can keep the shown UI and interrupt it.
-- Each render shows **one snapshot** per binding (no tearing). Equal selections never re-render; selector errors rethrow during render, so error boundaries catch them.
+- Each render shows **one snapshot** per binding. An equal selection skips a render but retains the newest snapshot and version. Changing the selector reads that snapshot immediately. Selector errors reach React error boundaries.
 - **Demand follows passive effects**: a mounted reader observes the store (starting its loading); a reader in a hidden `<Activity>` stops observing but keeps receiving commits, and catches up by version when shown.
-- **Resources suspend once**: the first load suspends; later reloads keep showing the last settled snapshot.
+- **Resource values** suspend on first load and keep showing the last settled snapshot during refresh. Use `useMemberSnapshot` to render a family member's loading state directly.
 
 ## API
 
@@ -15,12 +15,16 @@ React 19 bindings for `@usespice/core` stores, built on `useState` and effects r
 | `useStoreHandle(declaration)` | The object the declaration's `create` returned. |
 | `useStoreValue(source, selector?, equals?)` | Reads a declaration, a store, a resource (as its settled snapshot) or a `{ value }` handle whose value is either. |
 | `useMemberValue(parent, key, selector?, equals?)` | Reads a family member (a store, a resource, or a handle of either), creating it during render (as a transition) when absent; `null` while it cannot exist (a read-only parent). |
+| `useMemberSnapshot(parent, key, selector?, equals?)` | Reads a resource member's full `ResourceSnapshot<T>`, including `loading` and `previous`, without suspending. Accepts resources and `{ value: resource }` handles. Returns `null` for an absent member of a read-only parent. |
 | `useCommittedCallback(fn)` | A stable function that always calls the latest committed `fn`. |
 | `useExternalCoupling(effect, deps?)`, `useVisibleCoupling(effect, deps?)` | `useEffect`/`useLayoutEffect` keyed on the effect's identity (or `deps`); the layout one only holds while visible. |
+| `useKeyedCoupling(key, run)`, `useVisibleKeyedCoupling(key, run)` | Calls `run(key)` in a passive effect or a layout effect, respectively. Both depend on `[key, run]` and accept a cleanup function as the return value. |
 | `useRenderCommitted(fn)` | Runs after every commit of the component. |
 | `StoresProviderMissingError` | Thrown when a declaration is read without a provider. |
 
-The coupling hooks key on the closure itself, which assumes the React Compiler memoizes it. Without the compiler, pass `deps` or memoize the effect.
+Keep `run` stable to avoid restarting a keyed coupling on every render. React runs cleanup when the key or callback changes, an `<Activity>` hides the reader, or the component unmounts. Revealing the reader runs setup again with the current key.
+
+`useMemberSnapshot` shares member creation and observation with `useMemberValue`. It subscribes directly to `snapshots` and never calls `promise()`. Arrange loading through observation or an explicit `load()`. A plain store member throws a `TypeError`.
 
 ## Example
 

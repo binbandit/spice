@@ -20,10 +20,20 @@ const arraysEqual = (
   a: readonly unknown[],
   b: readonly unknown[],
   seen: Seen
-): boolean =>
-  a.length === b.length &&
-  (revisits(seen, a, b) ||
-    a.every((item, index) => equal(item, b[index], seen)));
+): boolean => {
+  if (a.length !== b.length) {
+    return false;
+  }
+  if (revisits(seen, a, b)) {
+    return true;
+  }
+  for (let index = 0; index < a.length; index += 1) {
+    if (!equal(a[index], b[index], seen)) {
+      return false;
+    }
+  }
+  return true;
+};
 
 const mapsEqual = (
   a: ReadonlyMap<unknown, unknown>,

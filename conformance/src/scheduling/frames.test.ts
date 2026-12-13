@@ -3,7 +3,12 @@
 
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 
-import type { FrameInfo, FrameLoop } from "@/impl/scheduling-types";
+import type {
+  FrameInfo,
+  FrameLoop,
+  VideoFrameInfo,
+  VideoFrameSource,
+} from "@/impl/scheduling-types";
 import { brand } from "@/support/brand";
 import type { BrowserStage } from "@/support/browser-stage";
 import { browserStage } from "@/support/browser-stage";
@@ -14,6 +19,10 @@ import { scheduling } from "@/support/scheduling";
 const createFramePolicy = required(
   scheduling.createFramePolicy,
   "scheduling.createFramePolicy"
+);
+const createVideoFramePolicy = required(
+  scheduling.createVideoFramePolicy,
+  "scheduling.createVideoFramePolicy"
 );
 
 let stage: BrowserStage;
@@ -161,6 +170,45 @@ describe("frame policy", () => {
 });
 
 describe("parking", () => {
+  test("armed loops share one activity subscription until the last loop stops, then reattach on demand", () => {
+    const add = spyOn(document, "addEventListener");
+    const remove = spyOn(document, "removeEventListener");
+    const subscriptions = () => [
+      add.mock.calls.filter(([type]) => type === "visibilitychange").length,
+      remove.mock.calls.filter(([type]) => type === "visibilitychange").length,
+    ];
+    try {
+      const clock = timerClock();
+      const policy = createFramePolicy({ clock, name: "test.shared" });
+      stage.hide();
+      expect(subscriptions()).toEqual([0, 0]);
+      const first = recordFrames(policy);
+      const second = recordFrames(policy, ({ frame }) => frame === 1);
+      expect(subscriptions()).toEqual([1, 0]);
+      expect(stage.pendingFrames()).toBe(0);
+      clock.advance(500);
+      stage.show();
+      stage.frame(500);
+      clock.advance(8);
+      stage.blur();
+      expect(stage.pendingFrames()).toBe(0);
+      first.loop.dispose();
+      expect(subscriptions()).toEqual([1, 0]);
+      clock.advance(100);
+      stage.focus();
+      expect(stage.pendingFrames()).toBe(1);
+      clock.advance(8);
+      stage.frame(616);
+      expect(second.frames.map(({ elapsedMs }) => elapsedMs)).toEqual([0, 16]);
+      expect(subscriptions()).toEqual([1, 1]);
+      recordFrames(policy).loop.cancel();
+      expect(subscriptions()).toEqual([2, 2]);
+    } finally {
+      add.mockRestore();
+      remove.mockRestore();
+    }
+  });
+
   test("by default a hidden document or a blurred window parks the loop, and parked time is not elapsed time", () => {
     const clock = timerClock();
     const policy = createFramePolicy({ clock, name: "test.park" });
@@ -231,6 +279,27 @@ describe("parking", () => {
 });
 
 describe("slow frames", () => {
+  test("a failing performance timeline cannot interrupt a frame loop", async () => {
+    const measure = spyOn(performance, "measure").mockImplementation(() => {
+      throw new Error("timeline unavailable");
+    });
+    try {
+      const clock = timerClock();
+      const loop = arm(
+        createFramePolicy({ clock, name: "test.timeline" }),
+        ({ frame }) => {
+          clock.advance(51);
+          return frame === 1 ? "done" : undefined;
+        }
+      );
+      stage.frame(0);
+      stage.frame(51);
+      expect((await loop.stopped).reason).toBe("done");
+    } finally {
+      measure.mockRestore();
+    }
+  });
+
   test("a run over 50 ms is measured under the policy's name, at most once a minute", () => {
     const prefix = required(brand.slowFramePrefix, "brand.slowFramePrefix");
     const measure = `${prefix}test.slow`;
@@ -259,5 +328,199 @@ describe("slow frames", () => {
       [61_180, 80],
     ]);
     performance.clearMeasures(measure);
+  });
+});
+
+// Keep the callbacks even after cancellation so a late delivery can be replayed.
+const videoSource = () => {
+  const callbacks: ((now: number, metadata: VideoFrameInfo) => void)[] = [];
+  const cancelled: number[] = [];
+  const video = {
+    cancelVideoFrameCallback: (handle) => cancelled.push(handle),
+    requestVideoFrameCallback: (callback) => callbacks.push(callback) - 1,
+  } satisfies VideoFrameSource;
+  return {
+    cancelled,
+    fire: (handle: number) => {
+      const callback = callbacks[handle];
+      if (callback === undefined) {
+        throw new Error(`video frame ${handle} was never requested`);
+      }
+      const metadata = {
+        mediaTime: 0.5 + handle,
+        presentedFrames: 4 + handle,
+        width: 640,
+      };
+      callback(1234, metadata);
+    },
+    requests: () => callbacks.length,
+    video,
+  };
+};
+
+describe("video frame policy", () => {
+  test("validates the policy name and requires a video callback source when armed", () => {
+    expect(() => createVideoFramePolicy({ name: "Video" })).toThrow(TypeError);
+    const policy = createVideoFramePolicy({ name: "test.video" });
+    expect(policy.name).toBe("test.video");
+    expect(() => policy.arm({}, () => "done")).toThrow(TypeError);
+    expect(() => policy.arm({}, () => "done")).toThrow(
+      "test.video: requestVideoFrameCallback is not available"
+    );
+  });
+
+  test("requests one frame at a time, exposes only media metadata and stops on done", async () => {
+    const source = videoSource();
+    const frames: VideoFrameInfo[] = [];
+    const loop = createVideoFramePolicy({ name: "test.video" }).arm(
+      source.video,
+      (frame) => {
+        frames.push(frame);
+        return frames.length === 2 ? "done" : undefined;
+      }
+    );
+    expect(source.requests()).toBe(1);
+    source.fire(0);
+    expect(source.requests()).toBe(2);
+    source.fire(1);
+    source.fire(1);
+    loop.cancel();
+    expect(frames).toEqual([
+      { mediaTime: 0.5, presentedFrames: 4 },
+      { mediaTime: 1.5, presentedFrames: 5 },
+    ]);
+    expect(source.requests()).toBe(2);
+    expect(source.cancelled).toEqual([]);
+    expect(await loop.stopped).toEqual({
+      policyName: "test.video",
+      reason: "done",
+    });
+  });
+
+  test.each(["cancel", "dispose"] as const)(
+    "%s cancels handle zero once and ignores late callbacks",
+    async (stop) => {
+      const source = videoSource();
+      const frames: VideoFrameInfo[] = [];
+      const loop = createVideoFramePolicy({ name: "test.video" }).arm(
+        source.video,
+        (frame) => frames.push(frame)
+      );
+      loop[stop]();
+      loop.cancel();
+      source.fire(0);
+      expect(frames).toEqual([]);
+      expect(source.requests()).toBe(1);
+      expect(source.cancelled).toEqual([0]);
+      expect(await loop.stopped).toEqual({
+        policyName: "test.video",
+        reason: "cancelled",
+      });
+    }
+  );
+
+  test("cancelling inside run prevents rearming without cancelling the delivered handle", async () => {
+    const source = videoSource();
+    const policy = createVideoFramePolicy({ name: "test.video" });
+    const loop = policy.arm(source.video, () => loop.cancel());
+    source.fire(0);
+    expect(source.requests()).toBe(1);
+    expect(source.cancelled).toEqual([]);
+    expect((await loop.stopped).reason).toBe("cancelled");
+  });
+
+  test("stopping synchronously inside requestVideoFrameCallback cancels the returned handle", async () => {
+    const cancelled: number[] = [];
+    const video: VideoFrameSource = {
+      cancelVideoFrameCallback: (handle) => cancelled.push(handle),
+      requestVideoFrameCallback: (callback) => {
+        callback(0, { mediaTime: 0, presentedFrames: 1 });
+        return 7;
+      },
+    };
+    const loop = createVideoFramePolicy({ name: "test.video.sync" }).arm(
+      video,
+      () => "done"
+    );
+    expect(cancelled).toEqual([7]);
+    expect((await loop.stopped).reason).toBe("done");
+  });
+
+  test("a source without cancellation can still be stopped before delivery", async () => {
+    const source = videoSource();
+    const { requestVideoFrameCallback } = source.video;
+    const frames: VideoFrameInfo[] = [];
+    const loop = createVideoFramePolicy({ name: "test.video" }).arm(
+      { requestVideoFrameCallback },
+      (frame) => frames.push(frame)
+    );
+    loop.dispose();
+    source.fire(0);
+    expect(frames).toEqual([]);
+    expect((await loop.stopped).reason).toBe("cancelled");
+  });
+
+  test("a thrown error stops and reports once, preserving the original cause", async () => {
+    const source = videoSource();
+    const cause = new RangeError("bad frame");
+    const reports: unknown[] = [];
+    const policy = createVideoFramePolicy({
+      name: "test.video",
+      report: (report) => reports.push(report),
+    });
+    const loop = policy.arm(source.video, () => {
+      throw cause;
+    });
+    source.fire(0);
+    source.fire(0);
+    expect(source.requests()).toBe(1);
+    expect(await loop.stopped).toEqual({
+      cause,
+      policyName: "test.video",
+      reason: "run-failed",
+    });
+    expect(reports).toEqual([
+      {
+        errorClass: "RangeError",
+        policyName: "test.video",
+        reason: "run-failed",
+      },
+    ]);
+  });
+
+  test("slow frames share a one-minute limit across loops of one policy, independent of other policies", () => {
+    const prefix = required(brand.slowFramePrefix, "brand.slowFramePrefix");
+    const name = "test.video";
+    const measure = `${prefix}${name}`;
+    performance.clearMeasures(measure);
+    const clock = timerClock();
+    const policy = createVideoFramePolicy({ clock, name });
+    const run = (duration: number, owner = policy) => {
+      const source = videoSource();
+      owner.arm(source.video, () => {
+        clock.advance(duration);
+        return "done";
+      });
+      source.fire(0);
+    };
+    try {
+      run(50);
+      run(51);
+      run(60);
+      run(70, createVideoFramePolicy({ clock, name }));
+      clock.advance(60_050 - clock.now());
+      run(80);
+      expect(
+        performance
+          .getEntriesByName(measure, "measure")
+          .map(({ duration, startTime }) => [startTime, duration])
+      ).toEqual([
+        [50, 51],
+        [161, 70],
+        [60_050, 80],
+      ]);
+    } finally {
+      performance.clearMeasures(measure);
+    }
   });
 });

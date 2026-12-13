@@ -2,6 +2,7 @@ import { devtoolsHook, registerDevtools } from "@/devtools/hook";
 import { buildOrder } from "@/registry/build-order";
 import {
   attachMeasuresTo,
+  createWithScope,
   createdDisposer,
   createdName,
   familyStoresOf,
@@ -45,6 +46,13 @@ export function declareStore<
 export function declareStore(
   spec: StoreSpec<string, Dependency, unknown, unknown>
 ): StoreDeclaration {
+  const { scope } = spec;
+  if (
+    scope !== undefined &&
+    (typeof scope !== "string" || scope.trim() === "")
+  ) {
+    throw new StoreGraphError(`store "${spec.name}" needs a non-empty scope`);
+  }
   const declaration: StoreDeclaration = Object.freeze({
     dependencies: Object.freeze(
       spec.dependencies.map((dependency) =>
@@ -53,6 +61,7 @@ export function declareStore(
     ),
     kind: "store",
     name: spec.name,
+    ...(scope === undefined ? {} : { scope }),
   });
   declared.set(declaration, {
     create: spec.create,
@@ -103,6 +112,7 @@ export const createStores = <
     known.map((entry) => [entry.declaration, entry.create])
   );
   const built = new Map<string, unknown>();
+  const resets = new Map<string, (() => void)[]>();
   const holdersOfFamilies = new Set<ReadableStore<unknown>>();
   let releaseDevtools: Unsubscribe | null = null;
   const disposers: (() => void)[] = [
@@ -122,17 +132,12 @@ export const createStores = <
           built.get(dependency),
         ])
       );
-      const created = create({ deps, name: declaration.name, ports });
-      if (measures !== undefined) {
-        attachMeasuresTo(created, measures);
-      }
-      const name = createdName(created);
-      if (name !== null && name !== declaration.name) {
-        throw new StoreGraphError(
-          `store "${declaration.name}" created a store named "${name}"`
-        );
-      }
-      built.set(declaration.name, created);
+      const { created, reset } = createWithScope(
+        declaration,
+        create,
+        deps,
+        ports
+      );
       const dispose = createdDisposer(created);
       if (dispose !== null) {
         disposers.push(dispose);
@@ -143,6 +148,27 @@ export const createStores = <
           disposers.push(() => disposeFamily(holder.get()));
         }
       }
+      const { scope } = declaration;
+      if (scope !== undefined) {
+        if (reset === undefined) {
+          throw new StoreGraphError(
+            `store "${declaration.name}" must call onEndScope during create`
+          );
+        }
+        const group = resets.get(scope) ?? [];
+        group.push(reset);
+        resets.set(scope, group);
+      }
+      if (measures !== undefined) {
+        attachMeasuresTo(created, measures);
+      }
+      const name = createdName(created);
+      if (name !== null && name !== declaration.name) {
+        throw new StoreGraphError(
+          `store "${declaration.name}" created a store named "${name}"`
+        );
+      }
+      built.set(declaration.name, created);
     }
   } catch (error) {
     const failures = runReversed(disposers);
@@ -155,7 +181,7 @@ export const createStores = <
       { cause: error }
     );
   }
-  const registry = new Registry(built, disposers);
+  const registry = new Registry(built, disposers, resets);
   releaseDevtools = registerDevtools(() => ({
     declaredAt: (declaration) => declared.get(declaration)?.site?.stack ?? null,
     declarations,

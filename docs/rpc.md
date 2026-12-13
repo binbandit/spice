@@ -91,6 +91,10 @@ Every handler names a **trust policy**: `{ kind: "open", why }`, or `{ kind: "re
 2. Arguments, against the declared validators. `edge/invalid-args` names the path (`update: args.title: must be string, got number`); undeclared fields are dropped.
 3. The handler. Its return value is the reply. `throw fail(code, detail)` replies with your own code; any other throw replies `edge/handler-failed`.
 
+A custom Standard Schema validator must return an object. Success requires an own `value` property, even when the value is `undefined`. If `issues` is defined, it must be a nonempty array. Its first issue needs a string `message` and may have a path of property keys or `{ key }` segments. A malformed result, a throwing getter or a thrown validation error produces `edge/validator-failed` and skips the handler.
+
+For `edge/invalid-args`, the server shows the first issue and appends ` (+N more)` for additional issues. It limits the formatted path to 120 UTF-16 code units and the message to 200. The probe also limits an unknown method name to 200. A shortened field ends in `…` within that limit, keeping surrogate pairs intact.
+
 ## Calling
 
 ```ts
@@ -119,6 +123,8 @@ export const tour = async (transport: ClientTransport) => {
 ```
 
 Replies travel as envelopes (`{ ok: true, value }` or `{ ok: false, failure: { code, detail } }`); the client unwraps them and throws `EdgeCallFailure` (`message` is `<code>: <detail>`). When the transport itself fails, the client asks the edge's probe channel whether the method exists, so an older server answers `edge/unknown-method` instead of `edge/transport-failed`.
+
+For call timing, pass `{ measures }` as the third argument to `bridgeEdge`. The `RpcMeasures` sink supplies `now()` and `record(entry)`. Its optional `active` flag can be a getter. The client reads it once when the call begins. A value of `false` skips both clock reads and recording. A value of `true` or an omitted flag enables timing for the whole call, including failures.
 
 In an app, edge clients are **ports**: build them once at boot and hand them to `createStores`. Stores call them; components never do (see [Building an app](agents/building-an-app.md)).
 
@@ -177,6 +183,59 @@ export const notes = bridgeEdge(notesEdge, connectPort(worker));
 ```
 
 One server can serve many ports; each `connect(port, sender)` names the sender its handlers see. When the other side dies, call `failPending` or `close` on the client.
+
+### Loading handlers on demand
+
+`createPortServer` passes its options to `createFrameServer` in `@usespice/transport-frames`. Supply `onMiss(channel)` to install handlers when the first call arrives. By default, concurrent misses for the same channel across all links share the installation. A `missKey(channel)` can group every method and the probe of an edge.
+
+```ts
+import { CHANNEL_PREFIX } from "@usespice/rpc";
+import { createPortServer } from "@usespice/transport-message-port";
+
+const prefix = `${CHANNEL_PREFIX}:notes:`;
+let installed = false;
+const server = createPortServer<string>({
+  missKey: (channel) => (channel.startsWith(prefix) ? prefix : channel),
+  onMiss: async (channel) => {
+    if (installed || !channel.startsWith(prefix)) {
+      return;
+    }
+    const { serveNotes } = await import("@/backend/notes");
+    serveNotes(server.transport);
+    installed = true;
+  },
+});
+server.connect(self, "page");
+```
+
+Each waiting call looks up its own channel again after installation. A missing method still gets the usual transport miss, so the client can ask the newly installed probe. The `installed` guard keeps subsequent unknown methods from reinstalling the edge. A failed load rejects waiting calls at the transport level and a later miss can retry. Disconnecting during the load drops that link's calls.
+
+### Holding incoming frames during startup
+
+`connectPort` and `createFrameClient` normally dispatch frames immediately. Use `holdIncoming: true` when subscriptions need to be ready before the first events arrive. Outgoing calls still leave immediately according to the batching setting. Call `release()` before awaiting their replies.
+
+```ts
+import { bridgeEdge } from "@usespice/rpc";
+import { connectPort } from "@usespice/transport-message-port";
+
+import { notesEdge } from "@/edges/notes";
+
+export const connectNotes = (
+  worker: Worker,
+  onRemoval: (id: string) => void
+) => {
+  const transport = connectPort(worker, {
+    holdIncoming: true,
+    isHidden: () => document.hidden,
+  });
+  const notes = bridgeEdge(notesEdge, transport);
+  const stop = notes.subscribe({ removed: ({ id }) => onRemoval(id) });
+  transport.release();
+  return { notes, stop, transport };
+};
+```
+
+Release starts the first slice immediately. Frames arriving during the drain join the queue in order. Each slice processes at least one frame and yields between a reply and a following event so promise handlers can run. The default `drainBudgetMs` is 6. Returning `true` from `isHidden()` skips the time limit. Tests can supply a monotonic `now()` and a `scheduleDrain(run)` that returns a cancellation function. Once the queue empties, dispatch is synchronous again. Both `failPending` and `close` cancel the scheduled slice and discard queued frames.
 
 ### Tauri and Rust
 

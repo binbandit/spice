@@ -15,17 +15,17 @@ Start an app with `bun create spice-app my-app`. Online docs live at https://bin
 - [Stores and commits](docs/concepts.md#stores-and-commits): `createStore`, versions, `default` vs `transition`, `batch`
 - [Observation and demand](docs/concepts.md#observation-and-demand): `onObserved`, observers vs `holdCommits`, `<Activity>`
 - [Derived stores](docs/concepts.md#derived-stores): `createDerivedStore`, dynamic dependencies, commit kinds
-- [Resources](docs/concepts.md#resources): `createResourceStore`, snapshots, `ClassifiedFailure`, `load`/`refresh`/`write`/`ingest`, Suspense
+- [Resources](docs/concepts.md#resources): `createResourceStore`, snapshots, `ClassifiedFailure`, `load`/`refresh`/`invalidate`/`write`/`ingest`, Suspense
 - [Families](docs/concepts.md#families): `storeFamily`, `memberOf`, `keep`, per-member `onObserved`
-- [The registry](docs/concepts.md#the-registry): `declareStore`, `createStores`, ports, handles
+- [The registry](docs/concepts.md#the-registry): `declareStore`, `scope`/`onEndScope`/`endScope`, `createStores`, ports, handles
 
 ## API by area
 
-- [React](docs/react.md): `StoresProvider`, `useStoreValue`, `useStoreHandle`, `useMemberValue`, coupling hooks
-- [RPC edges and transports](docs/rpc.md): `declareRpcEdge`, validators, `serveEdge`, trust policies, `bridgeEdge`, failure codes, memory / MessagePort / Tauri transports, the Rust crates
-- [Navigation](docs/navigation.md): file layout, `defineEntrypoint`, links, `createSpiceApp`, `Spice.Root`, surfaces, `useAppNavigation`, leave guards, history, tilesets
+- [React](docs/react.md): `StoresProvider`, `useStoreValue`, `useStoreHandle`, `useMemberValue`, `useMemberSnapshot`, coupling and keyed coupling hooks
+- [RPC edges and transports](docs/rpc.md): `declareRpcEdge`, validators, `serveEdge`, trust policies, `bridgeEdge`, failure codes, memory / MessagePort / Tauri transports, lazy servers, startup frame draining, the Rust crates
+- [Navigation](docs/navigation.md): file layout, `defineEntrypoint`, links, `createSpiceApp`, `Spice.Root`, surfaces, `useAppNavigation`, leave guards, history, tilesets, mounted-tile redirects, tracing and preload groups
 - [Deep links](docs/deep-links.md): `declareDeepLinkSurface`, `deepLinkRoute`, `createDeepLinkIntake`
-- [Scheduling](docs/scheduling.md): retry, deadline, debounce, idle, TTL, serial, boundary, cadence and frame policies, the clock seam
+- [Scheduling](docs/scheduling.md): retry, deadline, debounce, idle, TTL, serial, boundary, cadence, frame and video-frame policies, the clock seam
 - [Devtools](docs/devtools.md): overlay, standalone panel, agent bridge and the `spice-devtools` CLI
 
 ## Package READMEs

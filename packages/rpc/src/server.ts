@@ -78,25 +78,77 @@ const context: HandlerContext = {
   fail: (code, detail) => new EdgeCallFailure(code, detail),
 };
 
-const isResult = (
-  value: unknown
-): value is StandardSchemaV1.Result<unknown> => {
-  if (typeof value !== "object" || value === null) {
-    return false;
+const PATH_LIMIT = 120;
+const TEXT_LIMIT = 200;
+
+const bounded = (text: string, limit: number): string => {
+  if (text.length <= limit) {
+    return text;
   }
-  if ("issues" in value && value.issues !== undefined) {
-    return Array.isArray(value.issues) && value.issues.length > 0;
-  }
-  return "value" in value;
+  // Reserve one UTF-16 unit for the ellipsis and keep surrogate pairs together.
+  const end = limit - 1;
+  const last = text.charCodeAt(end - 1);
+  return `${text.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end)}…`;
 };
 
-const pathText = (path: StandardSchemaV1.Issue["path"]): string =>
-  (path ?? [])
-    .map((segment) => {
-      const key = typeof segment === "object" ? segment.key : segment;
-      return typeof key === "number" ? `[${key}]` : `.${String(key)}`;
-    })
-    .join("");
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+  typeof value === "object" && value !== null;
+
+const pathText = (path: unknown): string | null => {
+  if (path === undefined) {
+    return "";
+  }
+  if (!Array.isArray(path)) {
+    return null;
+  }
+  let text = "";
+  for (const segment of path) {
+    const key: unknown = isObject(segment) ? segment.key : segment;
+    if (
+      typeof key !== "number" &&
+      typeof key !== "string" &&
+      typeof key !== "symbol"
+    ) {
+      return null;
+    }
+    if (text.length <= PATH_LIMIT) {
+      text +=
+        typeof key === "number"
+          ? `[${key}]`
+          : `.${String(key).slice(0, PATH_LIMIT)}`;
+    }
+  }
+  return bounded(text, PATH_LIMIT);
+};
+
+const readResult = (method: string, result: unknown): Validated | null => {
+  if (!isObject(result)) {
+    return null;
+  }
+  const { issues } = result;
+  if (issues === undefined) {
+    return Object.hasOwn(result, "value")
+      ? { ok: true, value: result.value }
+      : null;
+  }
+  if (!Array.isArray(issues) || issues.length === 0) {
+    return null;
+  }
+  const first: unknown = issues[0];
+  if (!isObject(first)) {
+    return null;
+  }
+  const { message } = first;
+  const path = pathText(first.path);
+  if (typeof message !== "string" || path === null) {
+    return null;
+  }
+  const more = issues.length > 1 ? ` (+${issues.length - 1} more)` : "";
+  return failed(
+    EDGE_INVALID_ARGS,
+    `${method}: args${path}: ${bounded(message, TEXT_LIMIT)}${more}`
+  );
+};
 
 const validate = async (
   method: string,
@@ -109,21 +161,17 @@ const validate = async (
   } catch {
     return failed(EDGE_VALIDATOR_FAILED, `${method}: the args validator threw`);
   }
-  if (!isResult(result)) {
-    return failed(
-      EDGE_VALIDATOR_FAILED,
-      `${method}: the args validator returned a malformed result`
-    );
+  try {
+    const validated = readResult(method, result);
+    if (validated !== null) {
+      return validated;
+    }
+  } catch {
+    // A getter that throws leaves the result just as unusable as a missing field.
   }
-  if (result.issues === undefined) {
-    return { ok: true, value: result.value };
-  }
-  const [first] = result.issues;
-  const more =
-    result.issues.length > 1 ? ` (+${result.issues.length - 1} more)` : "";
   return failed(
-    EDGE_INVALID_ARGS,
-    `${method}: args${pathText(first?.path)}: ${first?.message ?? "invalid"}${more}`
+    EDGE_VALIDATOR_FAILED,
+    `${method}: the args validator returned a malformed result`
   );
 };
 
@@ -214,7 +262,7 @@ export function serveEdge(
     }
     return failed(
       EDGE_UNKNOWN_METHOD,
-      `${payload}: the ${edge} edge does not serve this method.`
+      `${bounded(payload, TEXT_LIMIT)}: the ${edge} edge does not serve this method.`
     );
   };
 

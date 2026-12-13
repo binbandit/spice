@@ -8,6 +8,10 @@ import type { Batching, FrameLink, Outbox } from "@/link";
 export interface FrameServerOptions {
   /** Replies and events produced in one task share a message by default (`"microtask"`). */
   readonly batching?: Batching;
+  /** Install handlers for a missing channel before its lookup is retried. */
+  readonly onMiss?: (channel: string) => void | Promise<void>;
+  /** Misses with the same key share one installation across all links. Defaults to the channel. */
+  readonly missKey?: (channel: string) => string;
 }
 
 /**
@@ -24,41 +28,76 @@ type Run<Sender> = (
   sender: Sender,
   payload: unknown
 ) => Promise<Envelope<unknown>>;
+type ServerOutbox = Outbox<ReplyFrame | EventFrame>;
 
 const describe = (error: unknown) =>
   error instanceof Error ? error.message : String(error);
+
+const createLoader = (
+  onMiss: NonNullable<FrameServerOptions["onMiss"]>,
+  missKey: FrameServerOptions["missKey"]
+) => {
+  const loading = new Map<string, Promise<void>>();
+  return (channel: string) => {
+    const key = missKey?.(channel) ?? channel;
+    const pending = loading.get(key);
+    if (pending !== undefined) {
+      return pending;
+    }
+    // Publish the promise before calling user code, even for a synchronous installer.
+    const load = Promise.resolve()
+      .then(() => onMiss(channel))
+      .finally(() => {
+        loading.delete(key);
+      });
+    loading.set(key, load);
+    return load;
+  };
+};
 
 export const createFrameServer = <Sender>(
   options: FrameServerOptions = {}
 ): FrameServer<Sender> => {
   const batching = options.batching ?? "microtask";
+  const load =
+    options.onMiss === undefined
+      ? null
+      : createLoader(options.onMiss, options.missKey);
   const handlers = new Map<string, Run<Sender>>();
-  const outboxes = new Set<Outbox<ReplyFrame | EventFrame>>();
+  const outboxes = new Set<ServerOutbox>();
+
+  const reply = (outbox: ServerOutbox, id: number, ok: boolean, v: unknown) => {
+    if (outboxes.has(outbox)) {
+      outbox.push({ id, k: "reply", ok, v });
+    }
+  };
 
   const answer = async (
-    outbox: Outbox<ReplyFrame>,
+    outbox: ServerOutbox,
     sender: Sender,
     call: CallFrame
   ) => {
-    const run = handlers.get(call.ch);
+    let run = handlers.get(call.ch);
+    if (run === undefined && load !== null) {
+      try {
+        await load(call.ch);
+      } catch (error) {
+        reply(outbox, call.id, false, describe(error));
+        return;
+      }
+      if (!outboxes.has(outbox)) {
+        return;
+      }
+      run = handlers.get(call.ch);
+    }
     if (run === undefined) {
-      outbox.push({
-        id: call.id,
-        k: "reply",
-        ok: false,
-        v: missDetail(call.ch),
-      });
+      reply(outbox, call.id, false, missDetail(call.ch));
       return;
     }
     try {
-      outbox.push({
-        id: call.id,
-        k: "reply",
-        ok: true,
-        v: await run(sender, call.p),
-      });
+      reply(outbox, call.id, true, await run(sender, call.p));
     } catch (error) {
-      outbox.push({ id: call.id, k: "reply", ok: false, v: String(error) });
+      reply(outbox, call.id, false, String(error));
     }
   };
 
@@ -68,7 +107,7 @@ export const createFrameServer = <Sender>(
       frame: ReplyFrame | EventFrame,
       error: unknown
     ) => {
-      if (frame.k === "reply" && frame.ok) {
+      if (frame.k === "reply" && frame.ok && outboxes.has(outbox)) {
         await sendFrames(link, [
           {
             ...frame,
@@ -79,7 +118,9 @@ export const createFrameServer = <Sender>(
       }
     };
     const outbox = createOutbox<ReplyFrame | EventFrame>((frames) => {
-      void sendFrames(link, frames, undeliverable);
+      if (outboxes.has(outbox)) {
+        void sendFrames(link, frames, undeliverable);
+      }
     }, batching);
     outboxes.add(outbox);
     const stopListening = link.listen((message) => {

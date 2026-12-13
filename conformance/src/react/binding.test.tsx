@@ -22,6 +22,14 @@ interface Pair {
   readonly b: number;
 }
 const selectA = (pair: Pair) => pair.a;
+const selectB = (pair: Pair) => pair.b;
+const PairReader = ({
+  store,
+  select,
+}: {
+  readonly store: HoldableStore<Pair>;
+  readonly select: (pair: Pair) => number;
+}) => <span>{useStoreValue(store, select)}</span>;
 const sameLength = (a: readonly number[], b: readonly number[]) =>
   a.length === b.length;
 const requireValue = (value: number | null) => {
@@ -152,6 +160,141 @@ describe("commit kinds reach React as urgent or transition updates", () => {
 });
 
 describe("delivery", () => {
+  test("changing fields sees the latest skipped write without another publish", async () => {
+    const store = createStore<Pair>({ a: 1, b: 2 });
+    const commits: unknown[] = [];
+    const Reader = ({ field }: { readonly field: keyof Pair }) => {
+      const value = useStoreValue(store, (pair) => pair[field]);
+      useCommitLog(commits, value);
+      return <span>{value}</span>;
+    };
+    const { rerender } = await renderInAct(<Reader field="a" />);
+    await actOn(() => store.set({ a: 1, b: 3 }));
+    await actOn(() => store.set({ a: 1, b: 4 }));
+    expect(commits).toEqual([1]);
+    await actOn(() => rerender(<Reader field="b" />));
+    expect(screen.getByText("4")).toBeTruthy();
+    expect(commits).not.toContain(2);
+  });
+
+  test("a newly selected field is valid even if it was missing from the original snapshot", async () => {
+    const store = createStore<{ a: string; b?: string }>({ a: "one" });
+    const Reader = ({ showB }: { readonly showB: boolean }) => {
+      const field = useStoreValue(store, (pair) => {
+        const value = showB ? pair.b : pair.a;
+        if (value === undefined) {
+          throw new Error("missing field");
+        }
+        return value;
+      });
+      return <span>{field}</span>;
+    };
+    const { rerender } = await renderInAct(<Reader showB={false} />);
+    await actOn(() => store.set({ a: "one", b: "two" }));
+    await actOn(() => rerender(<Reader showB />));
+    expect(screen.getByText("two")).toBeTruthy();
+  });
+
+  test("an urgent equal selection confirms the latest snapshot over a pending transition", async () => {
+    const store = createStore<Pair>({ a: 0, b: 0 });
+    const { rerender } = await renderInAct(
+      <PairReader store={store} select={selectA} />
+    );
+    await act(async () => {
+      store.set({ a: 1, b: 2 }, { commit: "transition" });
+      await flushMicrotasks();
+      store.set({ a: 1, b: 3 });
+    });
+    expect(screen.getByText("1")).toBeTruthy();
+    await actOn(() => rerender(<PairReader store={store} select={selectB} />));
+    expect(screen.getByText("3")).toBeTruthy();
+  });
+
+  test("a selector can still skip the latest snapshot before another selector needs it", async () => {
+    const store = createStore<Pair>({ a: 0, b: 2 });
+    const { rerender } = await renderInAct(
+      <PairReader store={store} select={selectA} />
+    );
+    await actOn(() => store.set({ a: 0, b: 4 }));
+    await actOn(() =>
+      rerender(<PairReader store={store} select={(pair) => pair.b % 2} />)
+    );
+    expect(screen.getByText("0")).toBeTruthy();
+    await actOn(() => rerender(<PairReader store={store} select={selectB} />));
+    expect(screen.getByText("4")).toBeTruthy();
+  });
+
+  test("a skipped write between a selector change and layout remains current on the next render", async () => {
+    const store = createStore<Pair>({ a: 0, b: 1 });
+    const Writer = ({ active }: { readonly active: boolean }) => {
+      useLayoutEffect(() => {
+        if (active) {
+          store.set({ a: 0, b: 2 });
+        }
+      }, [active]);
+      return null;
+    };
+    const view = (active: boolean) => (
+      <>
+        <Writer active={active} />
+        <PairReader store={store} select={active ? selectB : selectA} />
+      </>
+    );
+    const { rerender } = await renderInAct(view(false));
+    await actOn(() => store.set({ a: 0, b: 2 }));
+    await actOn(() => rerender(view(true)));
+    await actOn(() => rerender(view(true)));
+    expect(screen.getByText("2")).toBeTruthy();
+  });
+
+  test("a selector error on a skipped snapshot reaches the boundary and a retry recovers", async () => {
+    const store = createStore<Pair>({ a: 1, b: 2 });
+    const checked = (pair: Pair) => {
+      if (pair.b < 0) {
+        throw new Error("negative");
+      }
+      return pair.b;
+    };
+    const view = (check: boolean, attempt: number) => (
+      <ErrorBoundary key={attempt}>
+        <PairReader store={store} select={check ? checked : selectA} />
+      </ErrorBoundary>
+    );
+    const { rerender } = await renderInAct(view(false, 0));
+    await actOn(() => store.set({ a: 1, b: -1 }));
+    const restore = muteConsoleError();
+    try {
+      await actOn(() => rerender(view(true, 0)));
+    } finally {
+      restore();
+    }
+    expect(screen.getByText("caught: negative")).toBeTruthy();
+    await actOn(() => store.set({ a: 1, b: 3 }));
+    await actOn(() => rerender(view(true, 1)));
+    expect(screen.getByText("3")).toBeTruthy();
+  });
+
+  test("skipped versions stay local to their store and mount under StrictMode", async () => {
+    const first = createStore<Pair>({ a: 0, b: 1 });
+    const second = createStore<Pair>({ a: 0, b: 2 });
+    const view = (other: boolean, id: number) => (
+      <StrictMode>
+        <PairReader
+          key={id}
+          store={other ? second : first}
+          select={other ? selectB : selectA}
+        />
+      </StrictMode>
+    );
+    const { rerender } = await renderInAct(view(false, 0));
+    await actOn(() => first.set({ a: 0, b: 3 }));
+    await actOn(() => rerender(view(true, 0)));
+    expect(screen.getByText("2")).toBeTruthy();
+    await actOn(() => rerender(view(false, 1)));
+    await actOn(() => first.set({ a: 4, b: 5 }));
+    expect(screen.getByText("4")).toBeTruthy();
+  });
+
   test("26. an equal selection does not re-render", async () => {
     const store = createStore<Pair>({ a: 1, b: 1 }, { name: "pair" });
     const commits: unknown[] = [];
@@ -276,6 +419,29 @@ describe("delivery", () => {
 });
 
 describe("demand follows mounted effects", () => {
+  test("revealing an Activity reuses a hidden equal delivery without repeating it", async () => {
+    const store = createStore<Pair>({ a: 1, b: 2 });
+    const selections: number[] = [];
+    const track = (pair: Pair) => {
+      selections.push(pair.b);
+      return pair.a;
+    };
+    const view = (mode: "visible" | "hidden", showB = false) => (
+      <Gate mode={mode}>
+        <PairReader store={store} select={showB ? selectB : track} />
+      </Gate>
+    );
+    const { rerender } = await renderInAct(view("visible"));
+    await actOn(() => rerender(view("hidden")));
+    await actOn(() => store.set({ a: 1, b: 3 }));
+    await actOn(() => rerender(view("visible")));
+    expect(selections).toEqual([2, 3]);
+    await actOn(() => rerender(view("hidden")));
+    await actOn(() => store.set({ a: 1, b: 4 }));
+    await actOn(() => rerender(view("visible", true)));
+    expect(screen.getByText("4")).toBeTruthy();
+  });
+
   test("a mounted reader observes the store; unmounting releases it a microtask later", async () => {
     const log: string[] = [];
     const store = observedStore(0, log);

@@ -72,8 +72,10 @@ export interface ResourceStore<T> {
   readonly onSettle: (listener: (snapshot: Settled<T>) => void) => Unsubscribe;
   /** Reads once; later calls revalidate quietly only when `freshMs` has passed. */
   readonly load: () => Promise<void>;
-  /** Supersedes any read and reads loudly (`loading` with `previous`). */
-  readonly refresh: () => Promise<void>;
+  /** Supersedes any read. A quiet refresh keeps the current snapshot until the read settles. */
+  readonly refresh: (options?: { readonly quiet?: boolean }) => Promise<void>;
+  /** Heals when idle. During a read, requests one quiet follow-up after it settles. */
+  readonly invalidate: () => void;
   /** Re-reads (joining an in-flight read) once something was installed, or after `failed`/`empty`. */
   readonly heal: () => void;
   /** Supersedes any read and makes the installed value stale. */

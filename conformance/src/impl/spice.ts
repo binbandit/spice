@@ -53,11 +53,14 @@ const reactApi: ReactApi = {
   StoresProviderMissingError: react.StoresProviderMissingError,
   useCommittedCallback: react.useCommittedCallback,
   useExternalCoupling: react.useExternalCoupling,
+  useKeyedCoupling: react.useKeyedCoupling,
+  useMemberSnapshot: react.useMemberSnapshot,
   useMemberValue: react.useMemberValue,
   useRenderCommitted: react.useRenderCommitted,
   useStoreHandle: react.useStoreHandle,
   useStoreValue: react.useStoreValue,
   useVisibleCoupling: react.useVisibleCoupling,
+  useVisibleKeyedCoupling: react.useVisibleKeyedCoupling,
 };
 
 const rpcApi: RpcApi = {
@@ -170,6 +173,7 @@ export const loadSpice = (): Promise<Implementation> =>
       createSerialPolicy: scheduling.createSerialPolicy,
       createTaskBoundaryPolicy: scheduling.createTaskBoundaryPolicy,
       createTtlPolicy: scheduling.createTtlPolicy,
+      createVideoFramePolicy: scheduling.createVideoFramePolicy,
       onAbort: scheduling.onAbort,
       raceAbort: scheduling.raceAbort,
       realClock: scheduling.realClock,

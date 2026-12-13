@@ -16,16 +16,22 @@ Versioned observable stores with demand-driven loading, for apps that keep their
 | `createStore(initial, { name?, onObserved?, onDispose? })` | A writable store; `onDispose` adds `dispose()`. |
 | `batch(run)` | Defers default publishes made in `run` to its end. |
 | `createDerivedStore({ name, read, equals? })` | A store computed from others through `read(get)`; writing a store it read throws `DerivedWriteError`. |
-| `createResourceStore({ read, freshMs?, quietRevalidation?, unavailableCodes?, failurePolicy?, readObserver?, clock?, commit? })` | `snapshots`, `promise`, `onSettle`, `load`, `refresh`, `heal`, `expire`, `write`, `settleWrite`, `ingest`, `reset`, `dispose`. Only `ClassifiedFailure` becomes a `failed`/`unavailable` snapshot. |
+| `createResourceStore({ read, freshMs?, quietRevalidation?, unavailableCodes?, failurePolicy?, readObserver?, clock?, commit? })` | `snapshots`, `promise`, `onSettle`, `load`, `refresh`, `invalidate`, `heal`, `expire`, `write`, `settleWrite`, `ingest`, `reset`, `dispose`. Only `ClassifiedFailure` becomes a `failed`/`unavailable` snapshot. |
 | `valueOf(snapshot)` | The value a resource snapshot carries, or `null`. |
 | `storeFamily({ create, key?, keep?, onObserved? })` | The initial value of a store holding a family. |
 | `memberOf(parent, key, { seed?, commit? })` | The member for `key`, created on first use. |
 | `familyText(family, key)`, `ensureMember(parent, key)` | Key text; create-if-current for bindings that create members during render. |
-| `contentEquals(a, b)` | Structural equality for selectors (arrays and plain objects by content, Maps by value, Sets and other objects by identity). |
-| `declareStore({ name, dependencies, create })`, `createStores(declarations, ports, { measures? })` | The store graph; `StoreGraphError` names duplicates, missing dependencies and cycles. |
+| `contentEquals(a, b)` | Compares arrays by index (holes read as `undefined`), plain objects by content, Map values by content, and Map keys and Set members by identity. Leaves use `Object.is`. |
+| `declareStore({ name, scope?, dependencies, create })`, `createStores(declarations, ports, { measures? })` | Builds the store graph. `StoreGraphError` identifies duplicate names, missing dependencies, cycles and invalid scope registrations. |
 | `Register`, `RegisteredPorts`, `StoreContext`, `DepsOf` | App-wide ports by module augmentation; what `create` receives. |
 | `realClock`, `Clock` | The time seam resources use. |
-| `DevtoolsHook`, `Measures` | `globalThis.__SPICE_DEVTOOLS_HOOK__` registration and the publish/rpc timing sink. Absent hook, zero cost. |
+| `DevtoolsHook`, `Measures` | `globalThis.__SPICE_DEVTOOLS_HOOK__` registration and the timing sink. Set `measures.active` to `false` to skip clock reads and recording for store publishes. Omit it to enable timing. |
+
+### Refreshing resources
+
+- `refresh({ quiet: true })` supersedes the running read and keeps the current snapshot until the new read settles. By default, `refresh()` shows `loading` with the previous value. Configuring `quietRevalidation` also suppresses that loading state and lets equal results renew freshness without publishing.
+- `invalidate()` lets the current read finish. All invalidations during that read request one quiet follow-up after a result or classified failure. The original promise settles independently. Superseding the read, disposing the resource or throwing an unclassified error cancels the follow-up.
+- With no read in flight, `invalidate()` calls `heal()`. It re-reads installed values and failed or empty resources. A resource that has never loaded stays idle.
 
 ## Example
 
@@ -53,15 +59,21 @@ declare module "@usespice/core" {
 
 export const profile = declareStore({
   name: "profile",
+  scope: "session",
   dependencies: [],
-  create: ({ name, ports }) => ({
-    resource: createResourceStore({
+  create: ({ name, onEndScope, ports }) => {
+    const resource = createResourceStore({
       name,
       read: (signal) => ports.engine.profile(signal),
       unavailableCodes: ["signed-out"],
-    }),
-    editing: createStore(false, { name: `${name}.editing` }),
-  }),
+    });
+    const editing = createStore(false, { name: `${name}.editing` });
+    onEndScope(() => {
+      resource.reset();
+      editing.set(false);
+    });
+    return { resource, editing };
+  },
 });
 
 // A dependency given as its declaration types `deps`: `deps.profile` is what `profile` created.
@@ -83,7 +95,14 @@ const stores = createStores([greeting, profile], {
 const { resource } = stores.get(profile);
 await resource.load();
 resource.snapshots.get(); // { status: "unavailable", reason: "signed-out" }
+stores.endScope("session"); // Clear the profile and editing state on sign-out.
 ```
+
+### Scoped resets
+
+Give each scoped declaration a non-empty string as its `scope` and call `onEndScope(reset)` exactly once, synchronously inside `create`. Missing, duplicate, late and unscoped registrations throw `StoreGraphError`. Construction failures dispose stores built so far.
+
+`stores.endScope(scope)` runs matching resets in reverse creation order in one `batch`. Call it repeatedly while subscribers stay attached. If a reset throws, the remaining resets still run. After the batch flushes, the registry rethrows a single failure or combines multiple failures in an `AggregateError`. Disposing the registry stops the walk and disables further resets.
 
 ### Ports and dependencies
 

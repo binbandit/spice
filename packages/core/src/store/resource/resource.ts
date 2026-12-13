@@ -136,9 +136,18 @@ class Resource<T> implements ResourceStore<T> {
     return this.#read("quiet");
   };
 
-  readonly refresh = (): Promise<undefined> => {
+  readonly refresh: ResourceStore<T>["refresh"] = (options) => {
     this.#step({ kind: "supersede" });
-    return this.#read("loud");
+    return this.#read(options?.quiet === true ? "quiet" : "loud");
+  };
+
+  readonly invalidate = (): void => {
+    const phase = this.#phase;
+    if (phase.kind === "reading") {
+      phase.invalidated = true;
+    } else if (phase.kind !== "disposed") {
+      this.heal();
+    }
   };
 
   readonly heal = (): void => {
@@ -283,13 +292,15 @@ class Resource<T> implements ResourceStore<T> {
       kind: "read",
     });
     // Announcing publishes `loading`; its listeners may join this read (fine) or supersede it before it starts.
-    this.#show(
-      readingSnapshot(
-        this.#content,
-        this.snapshots.get(),
-        mode === "loud" && this.#spec.quietRevalidation === undefined
-      )
-    );
+    if (mode === "loud") {
+      this.#show(
+        readingSnapshot(
+          this.#content,
+          this.snapshots.get(),
+          this.#spec.quietRevalidation === undefined
+        )
+      );
+    }
     const now = this.#phase;
     if (now === reading && reading.kind === "reading") {
       void settleWith(this.#runRead(reading), outcome);
@@ -304,30 +315,31 @@ class Resource<T> implements ResourceStore<T> {
   async #runRead(
     reading: Phase & { readonly kind: "reading" }
   ): Promise<undefined> {
-    let value: T | null | undefined;
+    let result: { value: T | null | undefined } | { error: unknown };
     try {
-      value = await callRead(this.#spec.read, reading.controller.signal);
+      result = {
+        value: await callRead(this.#spec.read, reading.controller.signal),
+      };
     } catch (error) {
-      if (this.#finished(reading)) {
-        if (!(error instanceof ClassifiedFailure)) {
-          throw error;
-        }
-        this.#fail(error.failure);
-      }
+      result = { error };
+    }
+    if (this.#phase !== reading) {
       return;
     }
-    if (this.#finished(reading)) {
+    const idle = this.#step({ kind: "finish", phase: reading });
+    if ("error" in result) {
+      if (!(result.error instanceof ClassifiedFailure)) {
+        throw result.error;
+      }
+      this.#fail(result.error.failure);
+    } else {
       this.#spec.readObserver?.noteSuccess();
-      this.#install(value, this.#settleCommit);
+      this.#install(result.value, this.#settleCommit);
     }
-  }
-
-  /** Frees the phase if this read still holds it; true when its result still counts. */
-  #finished(reading: Phase): boolean {
-    const counts =
-      this.#phase.kind !== "disposed" && this.#phase.ticket === reading.ticket;
-    this.#step({ kind: "finish", phase: reading });
-    return counts;
+    // Settle listeners can start new work, even a read that shares the same ticket.
+    if (reading.invalidated && this.#phase === idle) {
+      void this.#read("quiet");
+    }
   }
 
   #show(snapshot: ResourceSnapshot<T> | null): void {

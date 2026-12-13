@@ -33,9 +33,9 @@ export class Emitter {
    * is rethrown once all of them have run.
    */
   emit(kind: CommitKind, version: number): void {
-    const { measures } = this;
+    const measures = this.measures?.active === false ? null : this.measures;
     const startMs = measures?.now() ?? 0;
-    const listeners = this.listenerCount;
+    const listeners = measures === null ? 0 : this.listenerCount;
     const plainFailure = this.#plain.notify(undefined);
     const commitFailure =
       this.#commits.size > 0 ? this.#commits.notify({ kind, version }) : null;

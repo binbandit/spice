@@ -19,11 +19,8 @@ export interface CadenceConfig {
   readonly stretch: () => number;
 }
 
-/** The wait in progress: an interval (re-timed when the activity changes) or a retry's backoff. */
-interface Wait {
-  readonly kind: "interval" | "retry";
-  readonly timer: Disposable;
-}
+/** An interval follows activity. An interrupted retry is due as soon as activity resumes. */
+type State = "interval" | "retry" | "retry-due" | "ticking" | "stopped";
 
 /** One started cadence: ticking, or waiting for its next tick, until it stops. */
 export class CadenceRun {
@@ -31,8 +28,8 @@ export class CadenceRun {
   readonly #config: CadenceConfig;
   readonly #tick: () => Promise<unknown>;
   readonly #stopped = Promise.withResolvers<CadenceStopped>();
-  #state: "waiting" | "ticking" | "stopped" = "waiting";
-  #wait: Wait | null = null;
+  #state: State = "interval";
+  #timer: Disposable | null = null;
   /** When the current wait started: the last tick's settling (or the start). */
   #fromMs: number;
   #stretch = 1;
@@ -59,9 +56,16 @@ export class CadenceRun {
       this.#dispose();
       return;
     }
-    this.#subscription = config.activity.subscribe(() => {
-      if (this.#state === "waiting" && this.#wait?.kind !== "retry") {
+    this.#subscription = config.activity.subscribe((next) => {
+      if (this.#state === "interval") {
         this.#waitInterval();
+      } else if (this.#state === "retry" && config.intervals[next] === null) {
+        this.#pauseRetry();
+      } else if (
+        this.#state === "retry-due" &&
+        config.intervals[next] !== null
+      ) {
+        this.#runTick();
       }
     });
     this.#aborts = onAbort(signal, () => this.#dispose());
@@ -77,10 +81,10 @@ export class CadenceRun {
   }
 
   #poke(): void {
-    if (this.#state === "waiting") {
-      this.#runTick();
-    } else if (this.#state === "ticking") {
+    if (this.#state === "ticking") {
       this.#poked = true;
+    } else if (this.#state !== "stopped") {
+      this.#runTick();
     }
   }
 
@@ -96,11 +100,12 @@ export class CadenceRun {
   }
 
   #clearWait(): void {
-    this.#wait?.timer.dispose();
-    this.#wait = null;
+    this.#timer?.dispose();
+    this.#timer = null;
   }
 
   #runTick(): void {
+    this.#poked = false;
     this.#clearWait();
     this.#state = "ticking";
     void this.#runAndSettle();
@@ -126,7 +131,13 @@ export class CadenceRun {
       return;
     }
     const { name, report, retry } = this.#config;
-    if (outcome.failed && retry === null) {
+    if (outcome.failed) {
+      this.#poked = false;
+      if (retry !== null) {
+        this.#failures += 1;
+        void this.#waitRetry(retry);
+        return;
+      }
       this.#stop({
         cause: outcome.cause,
         policyName: name,
@@ -135,14 +146,11 @@ export class CadenceRun {
       report(stopReportOf(name, "tick-failed", outcome.cause));
       return;
     }
-    this.#failures = outcome.failed ? this.#failures + 1 : 0;
-    this.#state = "waiting";
+    this.#failures = 0;
     if (this.#poked) {
-      this.#poked = false;
       this.#runTick();
-    } else if (outcome.failed && retry !== null) {
-      void this.#waitRetry(retry);
     } else {
+      this.#state = "interval";
       this.#fromMs = this.#config.clock.monotonicNow();
       this.#stretch = this.#config.stretch();
       this.#waitInterval();
@@ -163,27 +171,35 @@ export class CadenceRun {
       this.#runTick();
       return;
     }
-    this.#wait = {
-      kind: "interval",
-      timer: clock.schedule(remainingMs, () => this.#runTick()),
-    };
+    this.#timer = clock.schedule(remainingMs, () => this.#runTick());
   }
 
-  // A retry waits out the retry policy's backoff for this many failures in a row, whatever the activity.
+  #pauseRetry(): void {
+    this.#state = "retry-due";
+    this.#clearWait();
+  }
+
   async #waitRetry(retry: RetryPolicy): Promise<void> {
+    const { activity, intervals } = this.#config;
+    if (intervals[activity.read()] === null) {
+      this.#pauseRetry();
+      return;
+    }
+    this.#state = "retry";
     const backoff = retry.schedule(this.#failures);
-    const wait: Wait = {
-      kind: "retry",
-      timer: { dispose: () => backoff.dispose() },
-    };
-    this.#wait = wait;
+    this.#timer = backoff;
     try {
       await backoff.elapsed;
     } catch {
-      // Disposed: a poke or a stop replaced this wait.
+      // A pause, poke or stop cancelled the wait.
       return;
     }
-    if (this.#wait === wait) {
+    if (this.#timer !== backoff) {
+      return;
+    }
+    if (intervals[activity.read()] === null) {
+      this.#pauseRetry();
+    } else {
       this.#runTick();
     }
   }

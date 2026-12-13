@@ -41,3 +41,12 @@ export {
   createTtlPolicy,
 } from "@/timers";
 export type { DebouncePolicy, IdlePolicy, TtlPolicy } from "@/timers";
+export { createVideoFramePolicy } from "@/video-frames";
+export type {
+  VideoFrameInfo,
+  VideoFrameLoop,
+  VideoFramePolicy,
+  VideoFramePolicyOptions,
+  VideoFrameSource,
+  VideoFrameStopped,
+} from "@/video-frames";

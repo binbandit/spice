@@ -16,6 +16,7 @@ Typed request/reply edges between processes: one declaration types both the clie
 | `rpcType<Events>()` | Declares the event payload types. |
 | `rpcString`, `rpcNumber` (finite), `rpcBoolean`, `rpcBytes`, `rpcLiteral`, `rpcOptional`, `rpcNullable`, `rpcUnion`, `rpcArray`, `rpcRecord`, `rpcObject`, `rpcUnknown` | Field validators; Standard Schema v1, vendor `spice`. |
 | `bridgeEdge(declaration, transport, { measures? })` | The client: one method per declared method, plus `subscribe(handlers)` when the edge has events. |
+| `RpcMeasures` | A sink with `now()`, `record(entry)` and optional `active`. The client reads `active` once at call start. Only `false` skips both clock reads and recording. |
 | `serveEdge(declaration, { transport, trust, handlers, report? })` | The server: `emit(event, payload)` and `dispose()`. |
 | `methodChannel`, `eventChannel`, `probeChannel`, `EDGE_*` codes | The wire grammar. |
 | `EdgeCallFailure`, `EdgeTrustPolicyMissingError`, `RpcMethodDeclarationError` | Errors. |
@@ -85,5 +86,7 @@ export const useNotes = (transport: ClientTransport) => {
 ## Notes
 
 - `rpcOptional(v)` outputs `T | undefined` and `rpcObject` leaves a missing optional field out of its value, so handler args type optional fields as `field?: T`.
+- A Standard Schema success must have its own `value` property, even for `undefined`. A rejection needs a nonempty `issues` array whose first issue has a string `message` and an optional valid `path`. Malformed results and throwing getters produce `edge/validator-failed` before the handler runs.
+- `edge/invalid-args` shows the first issue and adds ` (+N more)` for additional issues. Its formatted path fits 120 UTF-16 code units. Its message and the unknown method name in a probe reply each fit 200. These limits include the trailing `…` when shortened and preserve surrogate pairs.
 - A trust `test` that throws denies the call: trust fails closed.
 - Devtools: with a hook installed (`globalThis.__SPICE_DEVTOOLS_HOOK__`), `serveEdge` registers an `rpc-edge` target `{ name, role: "serve", methods }` until `dispose`, and `bridgeEdge` one with `role: "bridge"`. rpc reads the hook itself, so it does not depend on `@usespice/core`; `measures` covers call timing.

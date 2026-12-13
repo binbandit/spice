@@ -1,4 +1,4 @@
-/** A store graph problem: unknown, duplicate or missing declarations, cycles, or a misnamed created store. */
+/** A problem with store declarations, dependencies, created names or scope registration. */
 export class StoreGraphError extends Error {
   constructor(message: string) {
     super(message);

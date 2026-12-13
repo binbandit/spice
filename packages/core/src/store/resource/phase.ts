@@ -10,6 +10,8 @@ export type Phase =
       readonly controller: AbortController;
       /** Every caller that asks for a read while this one runs shares it. */
       readonly done: Promise<undefined>;
+      /** Invalidations coalesce on this read and are discarded if it is superseded. */
+      invalidated: boolean;
     }
   | { readonly kind: "writing"; readonly ticket: number }
   | { readonly kind: "disposed"; readonly ticket: number };
@@ -39,6 +41,7 @@ export const advance = (phase: Phase, step: Step): Phase => {
       return {
         controller: step.controller,
         done: step.done,
+        invalidated: false,
         kind: "reading",
         ticket: phase.ticket,
       };

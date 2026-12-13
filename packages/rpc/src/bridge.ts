@@ -51,9 +51,12 @@ export class EdgeBridge {
   }
 
   async call(method: string, payload: unknown): Promise<unknown> {
-    const startMs = this.#measures?.now() ?? 0;
+    const measures = this.#measures?.active === false ? null : this.#measures;
+    const startMs = measures?.now() ?? 0;
     const settlement = await this.#settle(method, payload);
-    this.#record(method, startMs, settlement);
+    if (measures !== null) {
+      this.#record(measures, method, startMs, settlement);
+    }
     if (settlement.kind === "failure") {
       throw this.#failure(method, settlement);
     }
@@ -134,9 +137,13 @@ export class EdgeBridge {
     return error;
   }
 
-  #record(method: string, startMs: number, settlement: Settlement): void {
-    const measures = this.#measures;
-    measures?.record({
+  #record(
+    measures: RpcMeasures,
+    method: string,
+    startMs: number,
+    settlement: Settlement
+  ): void {
+    measures.record({
       detail: {
         edge: this.#edge,
         failureCode: settlement.kind === "failure" ? settlement.code : null,

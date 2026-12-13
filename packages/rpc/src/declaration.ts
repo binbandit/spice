@@ -70,9 +70,24 @@ export type AnyEdge = EdgeDeclaration<
   EventMap
 >;
 
-const isStandardSchema = (
-  input: Fields | StandardSchemaV1
-): input is StandardSchemaV1 => "~standard" in input;
+const isStandardSchema = (input: unknown): input is StandardSchemaV1 => {
+  if (
+    (typeof input !== "object" && typeof input !== "function") ||
+    input === null ||
+    !("~standard" in input)
+  ) {
+    return false;
+  }
+  const standard = input["~standard"];
+  return (
+    typeof standard === "object" &&
+    standard !== null &&
+    "version" in standard &&
+    standard.version === 1 &&
+    "validate" in standard &&
+    typeof standard.validate === "function"
+  );
+};
 
 const checkedFields = (builder: string, fields: Fields): Fields => {
   for (const [name, field] of Object.entries(fields)) {
@@ -98,11 +113,22 @@ const methodBuilder = <Reply>(
   function args(
     input: Fields | StandardSchemaV1
   ): MethodDeclaration<unknown, Reply> {
+    if (isStandardSchema(input)) {
+      return Object.freeze({ nullableReply, schema: input });
+    }
+    if (
+      typeof input !== "object" ||
+      input === null ||
+      Array.isArray(input) ||
+      "~standard" in input
+    ) {
+      throw new RpcMethodDeclarationError(
+        `${builder}().args: expected rpc field validators or a Standard Schema v1`
+      );
+    }
     return Object.freeze({
       nullableReply,
-      schema: isStandardSchema(input)
-        ? input
-        : rpcObject(checkedFields(builder, input)),
+      schema: rpcObject(checkedFields(builder, input)),
     });
   }
   return Object.freeze({

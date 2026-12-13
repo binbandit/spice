@@ -135,6 +135,27 @@ export interface FramePolicyOptions extends Named, Reporting {
   readonly park?: "hidden" | "hidden-or-blurred";
 }
 
+export interface VideoFrameInfo {
+  readonly mediaTime: number;
+  readonly presentedFrames: number;
+}
+export interface VideoFrameSource {
+  readonly requestVideoFrameCallback?: (
+    callback: (now: number, metadata: VideoFrameInfo) => void
+  ) => number;
+  readonly cancelVideoFrameCallback?: (handle: number) => void;
+}
+export type VideoFrameStopped = FrameStopped;
+export type VideoFrameLoop = FrameLoop;
+export type VideoFramePolicyOptions = Named & Reporting;
+export interface VideoFramePolicy {
+  readonly name: string;
+  readonly arm: (
+    video: VideoFrameSource,
+    run: (info: VideoFrameInfo) => unknown
+  ) => VideoFrameLoop;
+}
+
 export interface CadenceStopped {
   readonly policyName: string;
   readonly reason: "disposed" | "tick-failed";
@@ -142,7 +163,7 @@ export interface CadenceStopped {
 }
 export interface CadenceLoop extends Disposable {
   readonly stopped: Promise<CadenceStopped>;
-  /** Ticks now, or once more right after the tick that is running. */
+  /** Ticks now while waiting, or once more if the running tick succeeds. */
   readonly poke: () => void;
 }
 export interface CadencePolicy {
@@ -205,6 +226,9 @@ export interface SchedulingApi {
   ) => Promise<T>;
   // Frame and cadence policies and the document activity source.
   readonly createFramePolicy?: (options: FramePolicyOptions) => FramePolicy;
+  readonly createVideoFramePolicy?: (
+    options: VideoFramePolicyOptions
+  ) => VideoFramePolicy;
   readonly createCadencePolicy?: (
     options: CadencePolicyOptions
   ) => CadencePolicy;

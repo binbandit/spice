@@ -17,7 +17,7 @@ export interface CadenceStopped {
 
 export interface CadenceLoop extends Disposable {
   readonly stopped: Promise<CadenceStopped>;
-  /** Ticks now, or once more right after the tick that is running. */
+  /** Ticks now while waiting, or once more if the running tick succeeds. */
   readonly poke: () => void;
 }
 

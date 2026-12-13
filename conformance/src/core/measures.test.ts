@@ -6,6 +6,27 @@ import { impl } from "@/support/harness";
 
 const { createStore, createStores, declareStore } = impl.core;
 
+test("inactive measures skip the clock and recording while listeners still run", () => {
+  const calls: string[] = [];
+  const measures = {
+    active: false,
+    now: () => calls.push("now"),
+    record: () => calls.push("record"),
+  };
+  const declaration = declareStore({
+    create: ({ name }) => createStore(0, { name }),
+    dependencies: [],
+    name: "toggle",
+  });
+  const store = createStores([declaration], {}, { measures }).get(declaration);
+  store.subscribe(() => calls.push("listener"));
+  store.set(1);
+  expect(calls).toEqual(["listener"]);
+  measures.active = true;
+  store.set(2);
+  expect(calls).toEqual(["listener", "now", "listener", "now", "record"]);
+});
+
 test("createStores attaches measures to the stores it builds: each publish records store, commit, version and listeners", () => {
   const details: MeasureDetail[] = [];
   const measures: Measures = {

@@ -5,10 +5,10 @@
 What every binding guarantees:
 
 - **One snapshot per render.** No tearing between reads of the same store.
-- **Equal selections never re-render.** Selectors run outside render; a selector that throws rethrows during render, so error boundaries catch it.
+- **Equal selections skip renders.** A skipped write still updates the snapshot and version available to the next selector. Switching from a title to a body after a body-only edit shows the new body immediately. Selector errors reach error boundaries during render.
 - **Demand follows passive effects.** A mounted reader observes the store; a reader in a hidden `<Activity>` stops observing (its loading and watching stop) but keeps receiving commits.
 - **One shared subscription per store**, however many components read it.
-- **Resources suspend once.** The first load suspends; reloads keep showing the last settled snapshot.
+- **Resource values suspend once.** The first load suspends and reloads keep showing the last settled snapshot. A direct snapshot read includes loading and never suspends.
 
 ## Providing stores
 
@@ -41,12 +41,15 @@ With navigation, pass `stores` to `createSpiceApp` instead: `Spice.Root` renders
 | `useStoreValue(source, selector?, equals?)` | Reading a store, a resource (as its settled snapshot), a `{ value }` handle whose `value` is either, or a declaration that creates one of those. |
 | `useStoreHandle(declaration)` | The handle a declaration created: commands, member families, extra stores. Never re-renders. |
 | `useMemberValue(parent, key, selector?, equals?)` | Reading a family member, creating it during render when absent. `null` when the member cannot exist (a read-only parent). |
+| `useMemberSnapshot(parent, key, selector?, equals?)` | Reading a resource member's full snapshot, including `loading` with or without `previous`. Supports a resource or a `{ value: resource }` handle. |
 | `useCommittedCallback(fn)` | A stable function that always calls the latest committed `fn`. For event handlers passed to stores or other long-lived places. |
 | `useExternalCoupling(effect, deps?)` | `useEffect` for coupling to something outside React (a store command that holds a resource while mounted). |
 | `useVisibleCoupling(effect, deps?)` | The same at layout timing, and only while visible: torn down when an `<Activity>` hides the subtree. |
+| `useKeyedCoupling(key, run)` | Calling `run(key)` in a passive effect, for example to load data for the selected note. |
+| `useVisibleKeyedCoupling(key, run)` | Calling `run(key)` in a layout effect before paint, for example to focus a newly selected editor. |
 | `useRenderCommitted(fn)` | Runs after every commit of the component (focus management). |
 
-The coupling hooks key on the effect's identity, which assumes the React Compiler memoizes the closure. Without the compiler, pass `deps`.
+For the unkeyed hooks, pass `deps` or keep the effect identity stable. Both keyed hooks depend on `[key, run]`. If `run` returns a cleanup, React calls it before replacing the effect, on hide and on unmount. Revealing an `<Activity>` runs setup with the current key. Use a stable function or `useCallback` when only the key should restart the work.
 
 ## Reading
 
@@ -90,6 +93,46 @@ const NoteBody = ({ id }: { readonly id: string }) => {
 
 Pass `contentEquals` (or your own `equals`) when a selector builds a new array or object.
 
+### Showing a member's loading state
+
+`useMemberSnapshot` creates a missing member on a writable parent just like `useMemberValue`. It subscribes to the member's `snapshots` store without calling `promise()`. It returns `null` while a read-only parent lacks the key. A member of the wrong kind throws `TypeError`.
+
+Start the read through observation or load it explicitly. This preview loads by note ID and keeps the previous title visible during a refresh.
+
+```tsx
+import { valueOf } from "@usespice/core";
+import {
+  useKeyedCoupling,
+  useMemberSnapshot,
+  useStoreHandle,
+} from "@usespice/react";
+import { useCallback } from "react";
+
+import { notes } from "@/features/notes/store";
+
+const NotePreview = ({ id }: { readonly id: string }) => {
+  const { items, note } = useStoreHandle(notes);
+  const snapshot = useMemberSnapshot(items, id);
+  const load = useCallback(
+    (key: string) => {
+      void note(key).load().catch(reportError);
+    },
+    [note]
+  );
+  useKeyedCoupling(id, load);
+
+  if (snapshot === null) {
+    return null;
+  }
+  const title = valueOf(snapshot)?.title;
+  return (
+    <span aria-busy={snapshot.status === "loading"}>
+      {title ?? snapshot.status}
+    </span>
+  );
+};
+```
+
 ## Writing
 
 Components call commands from the handle; stores decide the commit kind.
@@ -113,6 +156,6 @@ Writes during render must be transition commits (`useMemberValue` relies on this
 
 ## Suspense and errors
 
-- Put a `<Suspense>` boundary above the first read of a resource. With navigation, each screen's `loading.tsx` is that boundary.
+- Put a `<Suspense>` boundary above the first resource read with `useStoreValue` or `useMemberValue`. With navigation, each screen's `loading.tsx` is that boundary.
 - A resource never throws its failures: branch on `status` (`ready`, `failed`, `empty`, `unavailable`).
 - A selector or render error goes to the nearest error boundary. With navigation, each screen's `error.tsx` is that boundary.

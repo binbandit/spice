@@ -22,6 +22,29 @@ describe("contentEquals", () => {
     expect(contentEquals([0], [-0])).toBe(false);
   });
 
+  test("a hole reads as undefined in either direction, never as a wildcard", () => {
+    const hole = Array<unknown>(1);
+    expect(contentEquals(hole, [undefined])).toBe(true);
+    expect(contentEquals([undefined], hole)).toBe(true);
+    for (const value of [1, Number.NaN, 0, -0]) {
+      expect(contentEquals(hole, [value])).toBe(false);
+      expect(contentEquals([value], hole)).toBe(false);
+    }
+  });
+
+  test("cyclic sparse arrays compare every index after revisiting the cycle", () => {
+    const left = Array<unknown>(3);
+    const right = Array<unknown>(3);
+    left[0] = left;
+    right[0] = right;
+    left[2] = Number.NaN;
+    right[2] = Number.NaN;
+    expect(contentEquals(left, right)).toBe(true);
+    right[1] = 1;
+    expect(contentEquals(left, right)).toBe(false);
+    expect(contentEquals(right, left)).toBe(false);
+  });
+
   test("compares Map values by content and Map keys by identity", () => {
     const key = { id: 1 };
     expect(

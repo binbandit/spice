@@ -10,6 +10,7 @@ export interface StoreDeclaration<
 > {
   readonly kind: "store";
   readonly name: Name;
+  readonly scope?: string;
   readonly dependencies: readonly string[];
   /** Phantom, never present at runtime: what `create` returns and which ports it needs. */
   readonly [phantom]?: {
@@ -56,7 +57,7 @@ export type DepsOf<Dependencies extends Dependency> = {
   readonly [D in Dependencies as DependencyName<D>]: DependencyValue<D>;
 };
 
-/** What `create` receives: its name, its dependencies, and the app's ports (or the ones it annotates). */
+/** The declared name, dependencies, ports and scope registration available during `create`. */
 export interface StoreContext<
   Name extends string = string,
   Deps = Readonly<Record<string, unknown>>,
@@ -64,6 +65,8 @@ export interface StoreContext<
 > {
   readonly name: Name;
   readonly deps: Deps;
+  /** Scoped declarations register one reset synchronously during creation. */
+  readonly onEndScope: (reset: () => void) => void;
   readonly ports: Ports;
 }
 
@@ -74,6 +77,7 @@ export interface StoreSpec<
   Ports,
 > {
   readonly name: Name;
+  readonly scope?: string;
   readonly dependencies: readonly Dependencies[];
   readonly create: (
     context: StoreContext<Name, DepsOf<Dependencies>, Ports>
@@ -84,6 +88,8 @@ export interface StoreRegistry {
   readonly get: <Created>(
     declaration: StoreDeclaration<string, Created>
   ) => Created;
+  /** Resets matching stores in reverse build order in one batch, keeping subscriptions live. */
+  readonly endScope: (scope: string) => void;
   /** Disposes every built store in reverse build order. */
   readonly dispose: () => void;
 }
