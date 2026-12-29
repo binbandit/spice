@@ -8,8 +8,6 @@ export class Attempt {
   readonly keys: readonly string[];
   /** The key of the history entry a restore is heading to; null for every other navigation. */
   readonly destination: string | null;
-  /** What the attempts of one navigation share, when something waits for it as a whole (see `Attempts`). */
-  readonly visit: AbortController | undefined;
   readonly #controller = new AbortController();
   readonly #releases: (() => void)[] = [];
   readonly #onEnd: (attempt: Attempt) => void;
@@ -18,13 +16,11 @@ export class Attempt {
     ticket: number,
     keys: readonly string[],
     destination: string | null,
-    visit: AbortController | undefined,
     onEnd: (attempt: Attempt) => void
   ) {
     this.ticket = ticket;
     this.keys = keys;
     this.destination = destination;
-    this.visit = visit;
     this.#onEnd = onEnd;
   }
 

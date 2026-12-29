@@ -1,7 +1,6 @@
 import type { Clock } from "@usespice/core";
 
 import type { Link } from "@/links/link";
-import type { NavOutcome } from "@/runtime/context";
 import type { ReportEntrypointError } from "@/runtime/errors";
 import type { LeaveGuards } from "@/runtime/guards";
 import type { LoaderCache } from "@/runtime/loaders";
@@ -22,18 +21,7 @@ export interface UrlMapping {
   readonly fromUrl: (href: string) => Link | null;
 }
 
-/**
- * The navigations a move of the browser asks for, in place of the current entry or to another one. `visit` aborts as
- * soon as another navigation supersedes the one asked for; its outcome can take longer, as long as a loader does.
- */
-export interface Visits {
-  readonly canOpen: (link: Link) => boolean;
-  readonly close: (slot: string, visit: AbortController) => Promise<NavOutcome>;
-  readonly goTo: (key: string, visit: AbortController) => Promise<NavOutcome>;
-  readonly open: (link: Link, visit: AbortController) => Promise<NavOutcome>;
-}
-
-/** What the React layer and browser history need from a runtime beyond its public surface. */
+/** What the React layer needs from a runtime beyond its public surface. */
 export interface RuntimeInternals {
   readonly loaders: LoaderCache;
   readonly redirects: TileRedirects;
@@ -46,8 +34,6 @@ export interface RuntimeInternals {
   readonly renders: RenderRecorder;
   /** Set while browser history is connected; `<Link>` falls back to it for hrefs. */
   readonly urls: { current: UrlMapping | null };
-  /** What browser history drives the runtime with. */
-  readonly visits: Visits;
 }
 
 const internals = new WeakMap<object, RuntimeInternals>();

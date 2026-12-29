@@ -294,18 +294,13 @@ export function createNavigationRuntime<Facts, Deps>(
   let navigated = false;
   const pushes = new SerialQueues();
 
-  const openNow = (
-    link: Link,
-    openOptions: OpenOptions,
-    visit?: AbortController
-  ): Promise<NavOutcome> =>
+  const openNow = (link: Link, openOptions: OpenOptions): Promise<NavOutcome> =>
     openLink(context, link, {
       cause: "open",
       command: "open",
       disposition: openOptions.disposition ?? "here",
       history: openOptions.history ?? "push",
       hops: 0,
-      visit,
       routeTile: (target, signal) =>
         tiles.routeOpen(target, openOptions, signal),
     });
@@ -313,32 +308,29 @@ export function createNavigationRuntime<Facts, Deps>(
   // Saved tilesets decide where a tab opens, so opens during boot wait for them.
   const openAfterTiles = async (
     link: Link,
-    openOptions: OpenOptions,
-    visit?: AbortController
+    openOptions: OpenOptions
   ): Promise<NavOutcome> => {
     await tiles.reader.settled();
-    return openNow(link, openOptions, visit);
+    return openNow(link, openOptions);
   };
 
   const open = (
     link: Link,
-    openOptions: OpenOptions = {},
-    visit?: AbortController
+    openOptions: OpenOptions = {}
   ): Promise<NavOutcome> => {
     navigated = true;
     const target = options.resolveLink?.(link) ?? link;
     return tiles.loading()
-      ? openAfterTiles(target, openOptions, visit)
-      : openNow(target, openOptions, visit);
+      ? openAfterTiles(target, openOptions)
+      : openNow(target, openOptions);
   };
 
   const close = async (
     slot: string,
-    { history = "push" }: { readonly history?: HistoryMode } = {},
-    visit?: AbortController
+    { history = "push" }: { readonly history?: HistoryMode } = {}
   ): Promise<NavOutcome> => {
     navigated = true;
-    const attempt = attempts.begin([slot], { visit });
+    const attempt = attempts.begin([slot]);
     try {
       if (!attempt.current) {
         return "dropped";
@@ -409,23 +401,10 @@ export function createNavigationRuntime<Facts, Deps>(
       : restoreTo(context, index);
   };
 
-  const goToEntry = (
-    key: string,
-    visit?: AbortController
-  ): Promise<NavOutcome> => {
-    navigated = true;
-    const index = store
-      .getCanonicalSnapshot()
-      .history.entries.findIndex((entry) => entry.key === key);
-    return index === -1
-      ? Promise.resolve("dropped")
-      : restoreTo(context, index, visit);
-  };
-
   const actions: NavigationActions = {
     ...tiles.actions,
     back: () => step(-1),
-    close: (slot, closeOptions) => close(slot, closeOptions),
+    close,
     dismiss: (slot) => {
       const { history, kinds } = store.getCanonicalSnapshot();
       // Dismissing is about the screen the user sees, so it does not add to a pending restore.
@@ -439,10 +418,20 @@ export function createNavigationRuntime<Facts, Deps>(
       }
     },
     forward: () => step(1),
-    goTo: (target) =>
-      typeof target === "number" ? step(target) : goToEntry(target),
+    goTo: (target) => {
+      if (typeof target === "number") {
+        return step(target);
+      }
+      navigated = true;
+      const index = store
+        .getCanonicalSnapshot()
+        .history.entries.findIndex((entry) => entry.key === target);
+      return index === -1
+        ? Promise.resolve("dropped")
+        : restoreTo(context, index);
+    },
     invalidate: (target) => loaders.invalidate(target),
-    open: (link, openOptions) => open(link, openOptions),
+    open,
     pop: (slot) => {
       assertStack(catalog, slot);
       return popTop(slot);
@@ -525,13 +514,6 @@ export function createNavigationRuntime<Facts, Deps>(
     redirects: tiles.redirects,
     renders,
     urls: { current: null },
-    visits: {
-      canOpen: (link) =>
-        isOpenable(gate.of(options.resolveLink?.(link) ?? link)),
-      close: (slot, visit) => close(slot, { history: "replace" }, visit),
-      goTo: goToEntry,
-      open: (link, visit) => open(link, { history: "replace" }, visit),
-    },
     loaders,
     report,
   });

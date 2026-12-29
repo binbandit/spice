@@ -28,8 +28,6 @@ export interface OpenRequest {
   readonly disposition: Disposition;
   readonly cause: PreloadCause;
   readonly hops: number;
-  /** Aborts once another navigation supersedes this open or a redirect it follows. */
-  readonly visit?: AbortController | undefined;
   /** A mounted redirect owns only its replacement ticket, including any subsequent redirect. */
   readonly handoff?: {
     readonly attach: (attempt: Attempt) => void;
@@ -287,11 +285,11 @@ export const openLink = async (
     return "dropped";
   }
   const slot = link.surface;
-  const { handoff, visit } = request;
-  const attempt = context.attempts.begin(
-    [slot, ...coveringSlots(context.catalog.surfaces, slot)],
-    { visit }
-  );
+  const attempt = context.attempts.begin([
+    slot,
+    ...coveringSlots(context.catalog.surfaces, slot),
+  ]);
+  const { handoff } = request;
   if (handoff !== undefined) {
     handoff.attach(attempt);
     attempt.own(() => cancelPending(context, slot, attempt));

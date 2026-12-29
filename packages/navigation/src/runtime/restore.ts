@@ -139,7 +139,6 @@ const restoreEntry = async (
       disposition: "here",
       history: "push",
       hops: hops + 1,
-      visit: attempt.visit,
     });
   }
   if (rewritten !== entry) {
@@ -170,8 +169,7 @@ const restoreEntry = async (
  */
 export const restoreTo = async (
   context: RuntimeContext,
-  index: number,
-  visit?: AbortController
+  index: number
 ): Promise<NavOutcome> => {
   const state = context.store.getCanonicalSnapshot();
   const entry = state.history.entries[index];
@@ -179,10 +177,10 @@ export const restoreTo = async (
     return "dropped";
   }
   // A restore replaces every slot at once, so it supersedes the pending opens of all of them.
-  const attempt = context.attempts.begin(slotNames(context.catalog.surfaces), {
-    destination: entry.key,
-    visit,
-  });
+  const attempt = context.attempts.begin(
+    slotNames(context.catalog.surfaces),
+    entry.key
+  );
   try {
     if (!attempt.current) {
       return "dropped";

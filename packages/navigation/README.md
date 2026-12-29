@@ -110,9 +110,9 @@ const disconnect = connectBrowserHistory(app.runtime, {
 });
 ```
 
-- **URLs follow the runtime's own history.** A new history entry pushes a URL and a rewritten one (`replace`) replaces it. A move to an entry the browser holds (`actions.back()`, `goTo`) makes the browser go there too. Each browser entry records its own position in `history.state`, so leave `pushState` and `replaceState` to the adapter.
-- **The browser drives the runtime.** Back and forward (`popstate`) restore the matching runtime entry, leave guards included. A browser entry the runtime does not have (dropped from its history, or from before a reload) opens its URL through `fromUrl` in place of the current entry; the `home` URL empties the slot. Presses made while a screen is loading go where the last one points, and the entries they pass keep their URLs. When a guard vetoes, a loader fails or the app navigates elsewhere meanwhile, the browser returns to the entry on screen. Only an entry whose link cannot open any more takes over the URL of the screen on show, so the next press goes on from there.
-- **Boot opens the current URL** in place of the first entry, when `fromUrl` maps it. The URL stays while that screen loads and becomes `home` when it does not open.
+- **URLs follow the runtime's own history.** A new history entry pushes a URL and a rewritten one (`replace`) replaces it. A move to an entry the browser holds (`actions.back()`, `goTo`) makes the browser go there too. Each browser entry records the runtime entry it stands for.
+- **The browser drives the runtime.** Back and forward (`popstate`) restore the matching runtime entry, leave guards included; when a guard vetoes, the browser returns to where it was. A browser entry the runtime no longer has opens its URL through `fromUrl`.
+- **Boot opens the current URL** in place of the first entry, when `fromUrl` maps it.
 - **`<Link>` renders `toUrl` hrefs**, unless the app's own link policy maps URLs, so a modified click opens the real URL in a new tab.
 - The URL names one slot's link (`slot`, default `workspace`), and the empty slot is `home` (default `/`). URLs are app-relative: `pathname + search + hash`.
 - With browser history, leave `navigation.history` persistence off: the browser keeps the history.
