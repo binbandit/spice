@@ -81,16 +81,27 @@ const rewrite = (
   return Object.freeze({ ...entry, [slot]: next });
 };
 
+/**
+ * Shows `entry` in place of `stored`, the history entry it is: the same one, or with the redirects followed so far
+ * written into it. Once history holds something else there (its screen closed, its links changed), nothing is shown.
+ */
 const restoreEntry = async (
   context: RuntimeContext,
-  key: string,
+  stored: HistoryEntry,
   entry: HistoryEntry,
   attempt: Attempt,
   hops: number
 ): Promise<NavOutcome> => {
+  const { key } = stored;
+  const current = () =>
+    attempt.current &&
+    context.store.getCanonicalSnapshot().history.entries.includes(stored);
+  if (!current()) {
+    return "dropped";
+  }
   const runs = startRuns(context, entry, attempt);
   const outcomes = await Promise.all(runs.map(({ run }) => run.settled));
-  if (!attempt.current) {
+  if (!current()) {
     return "dropped";
   }
   let rewritten = entry;
@@ -145,16 +156,12 @@ const restoreEntry = async (
   }
   if (rewritten !== entry) {
     // The redirect targets have loaders of their own to run before the entry shows.
-    return restoreEntry(context, key, rewritten, attempt, hops + 1);
+    return restoreEntry(context, stored, rewritten, attempt, hops + 1);
   }
-  const { entries } = context.store.getCanonicalSnapshot().history;
-  // Pruned while it loaded.
-  if (!entries.some((stored) => stored.key === key)) {
-    return "dropped";
-  }
-  // Without a redirect the entry shows as it is now: it can have changed too, for one when its screen closed.
   context.store.dispatch(
-    hops === 0 ? { key, kind: "present" } : { entry, key, kind: "present" },
+    entry === stored
+      ? { key, kind: "present" }
+      : { entry, key, kind: "present" },
     "transition"
   );
   context.afterCommit();
@@ -181,19 +188,17 @@ export const restoreTo = async (
     entry.key
   );
   try {
-    if (!attempt.current) {
-      return "dropped";
-    }
     const after = slotsOf(context, entry);
     const departure = () =>
       departureBetween(context.store.getCanonicalSnapshot(), after);
-    if (context.guards.wouldAsk(departure())) {
-      const allowed = await context.guards.allow(departure, attempt.signal);
-      if (!(allowed && attempt.current)) {
-        return "dropped";
-      }
+    if (
+      attempt.current &&
+      context.guards.wouldAsk(departure()) &&
+      !(await context.guards.allow(departure, attempt.signal))
+    ) {
+      return "dropped";
     }
-    return await restoreEntry(context, entry.key, entry, attempt, 0);
+    return await restoreEntry(context, entry, entry, attempt, 0);
   } finally {
     attempt.end();
   }

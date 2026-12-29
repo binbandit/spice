@@ -540,7 +540,7 @@ const threeDocs = async (
   runtime: NonNullable<Parameters<typeof runtimeOf>[1]>["runtime"] = {}
 ) => {
   const gates = new Map<string, Deferred<string>>();
-  const restored: string[] = [];
+  const restored: { readonly id: string; readonly signal: AbortSignal }[] = [];
   const doc = entrypoint<
     { readonly id: string },
     string,
@@ -556,7 +556,7 @@ const threeDocs = async (
       }
       const gate = deferred<string>();
       gates.set(link.params.id, gate);
-      restored.push(link.params.id);
+      restored.push({ id: link.params.id, signal });
       signal.addEventListener("abort", () => gate.reject(signal.reason));
       return gate.promise;
     },
@@ -713,7 +713,7 @@ describe("steps during a pending restore", () => {
     const failed = actions.back();
     gate("b").reject(new Error("offline"));
     await expect(failed).resolves.toBe("dropped");
-    expect(restored).toEqual(["b", "b"]);
+    expect(restored.map(({ id }) => id)).toEqual(["b", "b"]);
     gate("b").resolve("value");
     await expect(Promise.all(retried)).resolves.toEqual(["presented"]);
     expect(shown()).toBe(textOf("b"));
@@ -724,14 +724,28 @@ describe("steps during a pending restore", () => {
     const back = actions.back();
     const forward = actions.forward();
     facts.set({ blocked: ["c"] });
-    expect(shown()).toBeNull();
     const { entries } = state().history;
     await expect(Promise.all([back, forward])).resolves.toEqual([
       "dropped",
-      "presented",
+      "dropped",
     ]);
     expect(shown()).toBeNull();
     expect(state().history.entries).toEqual(entries);
+  });
+
+  test("a forward whose screen closes from the abort of the back before it does not load that screen", async () => {
+    const { actions, facts, restored, shown } = await threeDocs();
+    const back = actions.back();
+    restored[0]?.signal.addEventListener("abort", () =>
+      facts.set({ blocked: ["c"] })
+    );
+    const forward = actions.forward();
+    await expect(Promise.all([back, forward])).resolves.toEqual([
+      "dropped",
+      "dropped",
+    ]);
+    expect(shown()).toBeNull();
+    expect(restored.map(({ id }) => id)).toEqual(["b"]);
   });
 
   test("back during a restore that redirected within its slot counts from the redirecting entry and leaves it as it was", async () => {
