@@ -78,11 +78,15 @@ const initialState = (
   };
 };
 
-/** The navigation reducer behind a subscribable store; every slot starts at its idle (index) content. */
+/**
+ * The navigation reducer behind a subscribable store; every slot starts at its idle (index) content. `onCommit` runs
+ * within each dispatch, also one made by a listener, before anyone hears its event.
+ */
 export const createNavigationStore = (
   kinds: Surfaces,
   idle: Readonly<Record<string, Committed>>,
-  context: ReduceContext
+  context: ReduceContext,
+  onCommit?: (kind: DispatchKind) => void
 ): NavigationStore => {
   let state = initialState(kinds, idle, context);
   let presented = presentState(state, null);
@@ -135,7 +139,11 @@ export const createNavigationStore = (
       state = next;
       presented = presentState(state, presented);
       queue.push({ audience: [...listeners], event });
-      deliver();
+      try {
+        onCommit?.(kind);
+      } finally {
+        deliver();
+      }
     },
     getCanonicalSnapshot: () => state,
     getState: () => presented,
