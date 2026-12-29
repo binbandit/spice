@@ -14,13 +14,30 @@ const ring = (values: readonly number[]) => {
   return nodes[0];
 };
 
-/** 40 arrays, each holding the next one `width` times, around `leaf`. */
-const layered = (width: number, leaf: unknown): unknown => {
+/** Arrays that each hold the next one `width` times, around `leaf`. */
+const layered = (width: number, leaf: unknown, levels = 40): unknown => {
   let value = leaf;
-  for (let level = 0; level < 40; level += 1) {
+  for (let level = 0; level < levels; level += 1) {
     value = Array<unknown>(width).fill(value);
   }
   return value;
+};
+
+/** A record of 1,000 fields that counts how often its fields are listed. */
+const countedRecord = () => {
+  const fields = Object.fromEntries(
+    Array.from({ length: 1000 }, (_, index) => [`field${index}`, index])
+  );
+  const counted = {
+    lists: 0,
+    record: new Proxy(fields, {
+      ownKeys: (target) => {
+        counted.lists += 1;
+        return Reflect.ownKeys(target);
+      },
+    }),
+  };
+  return counted;
 };
 
 /** A long list with one row marked read. */
@@ -141,6 +158,30 @@ describe("contentEquals", () => {
       const graph = layered(width, { leaf: 1 });
       expect(contentEquals(graph, structuredClone(graph))).toBe(true);
       expect(contentEquals(graph, layered(width, { leaf: 2 }))).toBe(false);
+    }
+  });
+
+  test("looks into a record a few times at most, however many paths or laps lead back to it", () => {
+    const shapes: ((record: unknown) => unknown)[] = [
+      (record) => layered(2, record, 15),
+      (record) => layered(60, record, 3),
+      (record) => {
+        const parent: Record<string, unknown> = {};
+        parent.self = parent;
+        parent.record = record;
+        return parent;
+      },
+      (record) => {
+        const parent: Record<string, unknown> = { record };
+        parent.self = parent;
+        return parent;
+      },
+    ];
+    for (const shape of shapes) {
+      const { record } = countedRecord();
+      const counted = countedRecord();
+      expect(contentEquals(shape(counted.record), shape(record))).toBe(true);
+      expect(counted.lists).toBeLessThanOrEqual(4);
     }
   });
 
