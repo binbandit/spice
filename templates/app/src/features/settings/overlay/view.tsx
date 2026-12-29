@@ -30,7 +30,8 @@ const SettingsView = () => {
       aria-labelledby="settings-title"
       className="border-line bg-raised text-fg backdrop:bg-scrim bottom-[var(--spice-devtools-inset-bottom,0px)] m-auto w-[22rem] rounded-xl border p-0 shadow-2xl"
       // Escape, a click on the backdrop and Done all close the dialog. Closing undoes the open (a step back),
-      // so browser Back afterwards leaves the note instead of reopening the dialog.
+      // so browser Back afterwards leaves the note instead of reopening the dialog. Steps add up, and onClose runs
+      // once however often a button is pressed, so step back here and not in the buttons.
       closedby="any"
       onClose={() =>
         navigation.canGoBack ? navigation.back() : navigation.close("overlay")

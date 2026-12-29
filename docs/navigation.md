@@ -395,6 +395,7 @@ export const disconnect = connectBrowserHistory(app.runtime, {
 });
 ```
 
+- While a screen the browser asked for is loading, the address already names it. When it does not open (a leave guard, a failing loader), the address goes back to the screen on show.
 - URLs are app-relative (`pathname + search + hash`). `{ slot }` names another slot; `{ home }` is the URL while that slot is empty (default `/`).
 - A screen `toUrl` maps to `null` opens without touching the URL. Dialogs usually want that: open them from a `<button>` rather than a `<Link>`, and close them by stepping back (`canGoBack ? back() : close("overlay")`), since `close` records a new entry and browser Back would reopen the dialog. (`dismiss` steps back only when the dialog replaced another screen in its slot.) Steps add up, so run the close once, for example from the dialog's `close` event as the starter does, rather than from every press of a button.
 - With browser history on, leave `navigation.history` (below) off: the browser keeps the history.

@@ -8,6 +8,7 @@ import type {
   HistoryRecord,
   Link,
   NavContext,
+  NavOutcome,
   Redirect,
 } from "@/impl/navigation-types";
 import type { Deferred } from "@/support/async";
@@ -741,14 +742,16 @@ describe("steps during a pending restore", () => {
         await stackedOverlays();
       await openDetail();
       const { index } = state().history;
+      const backs: Promise<unknown>[] = [];
       for (const press of presses) {
         if (press === "back") {
-          void actions.back();
+          backs.push(actions.back());
         } else {
           actions.dismiss("overlay");
         }
       }
       sheetGate.resolve(undefined);
+      await Promise.all(backs);
       await flushMicrotasks();
       expect(overlay()).toBe("overlay:sheet");
       expect(state().history.index).toBe(index - 1);
@@ -763,6 +766,88 @@ describe("steps during a pending restore", () => {
     expect(overlay()).toBeNull();
     expect(shown()).toBe(textOf("c"));
     expect(state().cause).toBe("close");
+  });
+});
+
+describe("a navigation started from the abort of the one before", () => {
+  const surfaces = declareSurfaces({ panel: "stack" });
+
+  /** Docs `a` and `b` with a card over `b`; aborting the pending restore of `a` starts `newest`. */
+  const backPending = async (
+    newest: (
+      actions: ReturnType<typeof runtimeOf>["actions"],
+      keys: readonly string[]
+    ) => Promise<NavOutcome>
+  ) => {
+    const started: string[] = [];
+    const newer: Promise<NavOutcome>[] = [];
+    const doc = entrypoint<{ readonly id: string }, unknown>(
+      "/features/doc/workspace",
+      {
+        loader: (link, { cause, signal }) => {
+          if (cause !== "restore" || link.params.id !== "a") {
+            return "value";
+          }
+          signal.addEventListener("abort", () =>
+            newer.push(newest(actions, keys))
+          );
+          return untilAborted(signal);
+        },
+        params: idParams,
+        resolve: (link) => {
+          started.push(link.params.id);
+        },
+      }
+    );
+    const card = entrypoint("/features/card/panel");
+    const harness = runtimeOf([doc, card], { surfaces });
+    const { actions, state } = harness;
+    const docLink = (id: string) => doc.declaration.link({ id });
+    await actions.open(docLink("a"));
+    await actions.open(docLink("b"));
+    await actions.open(card.declaration.link());
+    const keys = state().history.entries.map(({ key }) => key);
+    const back = actions.goTo(-2);
+    await flushMicrotasks();
+    return { ...harness, back, docLink, keys, newer, started };
+  };
+
+  test.each([
+    ["an open", ({ actions, docLink }) => actions.open(docLink("late"))],
+    ["a restore", ({ actions, keys }) => actions.goTo(keys[0] ?? "")],
+    ["a close", ({ actions }) => actions.close("workspace")],
+    ["a pop", ({ actions }) => actions.pop("panel")],
+  ] as const satisfies readonly (readonly [
+    string,
+    (pending: Awaited<ReturnType<typeof backPending>>) => Promise<NavOutcome>,
+  ])[])(
+    "wins over %s that caused the abort, which does nothing",
+    async (_name, older) => {
+      const pending = await backPending((actions, keys) =>
+        actions.goTo(keys[2] ?? "")
+      );
+      const { back, keys, newer, started, state } = pending;
+      const { history } = state();
+      await expect(
+        Promise.all([back, older(pending), ...newer])
+      ).resolves.toEqual(["dropped", "dropped", "presented"]);
+      expect(state().history).toEqual({ ...history, index: 2 });
+      expect(state().history.entries.map(({ key }) => key)).toEqual(keys);
+      expect(started).toEqual(["a", "b"]);
+    }
+  );
+
+  test("counts its steps from where the one that caused the abort is heading", async () => {
+    const { actions, back, keys, newer, state } = await backPending((later) =>
+      later.goTo(2)
+    );
+    const older = actions.goTo(keys[0] ?? "");
+    await expect(Promise.all([back, older, ...newer])).resolves.toEqual([
+      "dropped",
+      "dropped",
+      "presented",
+    ]);
+    expect(state().history.index).toBe(2);
   });
 });
 

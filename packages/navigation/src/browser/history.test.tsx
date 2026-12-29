@@ -55,8 +55,10 @@ const chat = defineEntrypoint<
 const sheet = defineEntrypoint<undefined, undefined, unknown, Facts>({
   availability: (facts) => openUnlessBlocked(facts, "sheet"),
 });
+/** What the guard of chat `guarded` answers. */
+const leaving: { answer: boolean | Promise<boolean> } = { answer: false };
 const Guard = () => {
-  useLeaveGuard({ active: true, confirm: () => false });
+  useLeaveGuard({ active: true, confirm: () => leaving.answer });
   return null;
 };
 const ChatView = ({ params }: { readonly params: { readonly id: string } }) => (
@@ -154,27 +156,23 @@ const connect = (app: ReturnType<typeof appOf>, host?: BrowserWindow) => {
 };
 
 /**
- * A window whose traversals land in a later task, one after another, and keep the forward entries, as in a real
- * browser (happy-dom's land inside `go`, and its `replaceState` drops what is ahead).
+ * A window at the last of `visited`, whose traversals land in a later task, one after another, and keep the forward
+ * entries, as in a real browser (happy-dom's land inside `go`, and its `replaceState` drops what is ahead).
  */
-const tab = () => {
+const tab = (...visited: readonly string[]) => {
   const entries: { state: unknown; url: string }[] = [
-    { state: null, url: "/" },
-  ];
-  let at = 0;
+    ...(visited.length === 0 ? ["/"] : visited),
+  ].map((url) => ({ state: null, url }));
+  let at = entries.length - 1;
   let reloads = 0;
   let strays = 0;
   const listeners = new Set<(event: { readonly state: unknown }) => void>();
   const url = () => entries[at]?.url ?? "";
-  const go = (delta: number) => {
-    if (delta === 0) {
-      reloads += 1;
-      return;
-    }
+  const go = (delta: number, onMissing = ignore) => {
     setTimeout(() => {
       const target = entries[at + delta];
       if (target === undefined) {
-        strays += 1;
+        onMissing();
         return;
       }
       at += delta;
@@ -186,7 +184,15 @@ const tab = () => {
   const host: BrowserWindow = {
     addEventListener: (_type, listener) => listeners.add(listener),
     history: {
-      go,
+      go: (delta) => {
+        if (delta === 0) {
+          reloads += 1;
+        } else {
+          go(delta, () => {
+            strays += 1;
+          });
+        }
+      },
       pushState: (state, _unused, next) => {
         entries.splice(at + 1, entries.length, { state, url: next });
         at += 1;
@@ -208,11 +214,12 @@ const tab = () => {
     removeEventListener: (_type, listener) => listeners.delete(listener),
   };
   return {
-    go,
+    /** The user's presses. Past either end they do nothing. */
+    go: (delta: number) => go(delta),
     host,
     position: () => at,
     reloads: () => reloads,
-    /** Traversals past either end: a real browser ignores them, or leaves the app. */
+    /** The adapter's own traversals past either end: a real browser ignores them, or leaves the app. */
     strays: () => strays,
     url,
     urls: () => entries.map((entry) => entry.url),
@@ -220,8 +227,8 @@ const tab = () => {
 };
 
 /** Chats `a`, `b` and `c` opened in a connected tab. */
-const threeChats = async () => {
-  const app = appOf();
+const threeChats = async (facts?: Store<Facts>) => {
+  const app = appOf(facts === undefined ? {} : { facts });
   const browser = tab();
   const disconnect = connect(app, browser.host);
   const { actions } = app.runtime;
@@ -229,12 +236,15 @@ const threeChats = async () => {
   await actions.open(chat.link({ id: "b" }));
   await actions.open(chat.link({ id: "c" }));
   /** The browser holds exactly the runtime's entries and stands on the same one. */
-  const expectInStep = () => {
+  const expectSameHistory = () => {
     const { entries, index } = app.runtime.store.getState().history;
     expect(browser.urls()).toEqual(
       entries.map(({ workspace }) => urls.toUrl(workspace as LinkValue) ?? "/")
     );
     expect(browser.position()).toBe(index);
+  };
+  const expectInStep = () => {
+    expectSameHistory();
     expect(browser.strays()).toBe(0);
   };
   /** Backs to the first entry and an open from there, in step all the way. */
@@ -261,6 +271,7 @@ const threeChats = async () => {
     disconnect,
     expectInStep,
     expectInStepToTheFirstEntryAndOn,
+    expectSameHistory,
   };
 };
 
@@ -272,11 +283,18 @@ const settleAll = async () => {
   await settle();
 };
 
+/** Long enough for the adapter to act again after a press that raced its own traversal. */
+const quiet = async () => {
+  await Bun.sleep(150);
+  await settleAll();
+};
+
 afterEach(() => {
   for (const disconnect of disconnects.splice(0)) {
     disconnect();
   }
   slow.clear();
+  leaving.answer = false;
 });
 
 const workspaceId = (app: ReturnType<typeof appOf>) => {
@@ -496,8 +514,7 @@ test("a browser back that lands before the browser has followed the app does not
   const { actions, app, expectInStep, go, url } = await threeChats();
   go(-1);
   await actions.goTo(-2);
-  await settleAll();
-  await settleAll();
+  await quiet();
   expect(workspaceId(app)).toBe("a");
   expect(url()).toBe("/chat/a");
   expectInStep();
@@ -621,4 +638,339 @@ test("a browser back onto a chat that can no longer open shows the URL of the on
   await app.runtime.actions.open(chat.link({ id: "z" }));
   await settleAll();
   expect(held()).toEqual(["/", "/", "/chat/z"]);
+});
+
+/** The tab of `threeChats`, reloaded at chat `c`. */
+const reloadedChats = async () => {
+  const { disconnect, ...browser } = await threeChats();
+  disconnect();
+  const app = appOf();
+  const disconnectAgain = connect(app, browser.host);
+  await settleAll();
+  expect(workspaceId(app)).toBe("c");
+  return {
+    ...browser,
+    actions: app.runtime.actions,
+    app,
+    disconnect: disconnectAgain,
+  };
+};
+
+test("after a reload, a chat that is still loading keeps its URL, and so does one a second press skips", async () => {
+  const { app, go, url, urls: held } = await reloadedChats();
+  slow.set("b", Promise.withResolvers());
+  go(-1);
+  await settleAll();
+  expect(workspaceId(app)).toBe("c");
+  expect(url()).toBe("/chat/b");
+  expect(held()).toEqual(ALL);
+  go(-1);
+  await settleAll();
+  expect(workspaceId(app)).toBe("a");
+  expect(held()).toEqual(ALL);
+  slow.clear();
+  go(1);
+  await settleAll();
+  expect(workspaceId(app)).toBe("b");
+  expect(url()).toBe("/chat/b");
+  expect(held()).toEqual(ALL);
+});
+
+test("after a reload, a chat that fails to load keeps its URL; the browser returns to the one on screen", async () => {
+  const { app, go, url, urls: held } = await reloadedChats();
+  const gate = Promise.withResolvers<undefined>();
+  slow.set("b", gate);
+  go(-1);
+  await settle();
+  gate.reject(new Error("offline"));
+  await settleAll();
+  expect(workspaceId(app)).toBe("c");
+  expect(url()).toBe("/chat/c");
+  expect(held()).toEqual(ALL);
+});
+
+test("after a reload, a leave guard returns the browser when it vetoes, and as soon as the app stays while it asks", async () => {
+  const { actions, disconnect, go, host, url, urls: held } = await threeChats();
+  await actions.open(chat.link({ id: "guarded" }));
+  disconnect();
+  const app = appOf();
+  connect(app, host);
+  await act(async () => {
+    render(
+      <Spice.Root app={app}>
+        <Spice.Workspace />
+      </Spice.Root>
+    );
+    await settleAll();
+  });
+  const back = () =>
+    act(async () => {
+      go(-1);
+      await settleAll();
+    });
+  const expectReturned = () => {
+    expect(workspaceId(app)).toBe("guarded");
+    expect(url()).toBe("/chat/guarded");
+    expect(held()).toEqual([...ALL, "/chat/guarded"]);
+  };
+  await back();
+  expectReturned();
+  const { promise, resolve } = Promise.withResolvers<boolean>();
+  leaving.answer = promise;
+  await back();
+  expect(url()).toBe("/chat/c");
+  await act(async () => {
+    const { entries, index } = app.runtime.store.getState().history;
+    await app.runtime.actions.goTo(entries[index]?.key ?? "");
+    await settleAll();
+  });
+  expectReturned();
+  await act(async () => {
+    resolve(true);
+    await settleAll();
+  });
+  expectReturned();
+});
+
+/** Every press shows the chat its URL names, and no entry of the browser changes its URL. */
+const expectPresses = async (
+  browser: ReturnType<typeof tab> & { readonly app: ReturnType<typeof appOf> },
+  presses: readonly (readonly [delta: number, id: string | null])[]
+) => {
+  const before = browser.urls();
+  for (const [delta, id] of presses) {
+    browser.go(delta);
+    // oxlint-disable-next-line eslint/no-await-in-loop -- one press after another
+    await settleAll();
+    expect(workspaceId(browser.app)).toBe(id);
+    expect(browser.url()).toBe(id === null ? "/" : `/chat/${id}`);
+    expect(browser.urls()).toEqual(before);
+  }
+};
+
+test("after a reload, a jump over chats opened from their URLs lands on the right one", async () => {
+  const browser = await reloadedChats();
+  await browser.actions.open(chat.link({ id: "d" }));
+  await expectPresses(browser, [
+    [-1, "c"],
+    [-1, "b"],
+    [2, "d"],
+    [-1, "c"],
+    [-2, "a"],
+    [3, "d"],
+  ]);
+});
+
+/** Chats `a`, `b` and `c`, where the ones in `dropped` left the app's history after `steps` back. */
+const chatsWithout = async (dropped: readonly string[], steps = 0) => {
+  const facts = createStore<Facts>({ blocked: [] }, { name: "facts" });
+  const browser = await threeChats(facts);
+  const { actions, app } = browser;
+  await actions.goTo(-steps);
+  await settleAll();
+  facts.set({ blocked: dropped });
+  // Entries that can no longer open leave with the next navigation, here one that changes nothing.
+  await actions.replace(chat.link({ id: workspaceId(app) ?? "" }));
+  expect(app.runtime.store.getState().history.entries).toHaveLength(
+    ALL.length - dropped.length
+  );
+  return { ...browser, facts };
+};
+
+test("a jump over a chat that left the app's history and can open again lands on the right one", async () => {
+  const browser = await chatsWithout(["b"]);
+  browser.facts.set({ blocked: [] });
+  await expectPresses(browser, [
+    [-1, "b"],
+    [-1, "a"],
+    [2, "c"],
+    [-1, "b"],
+    [-2, null],
+    [3, "c"],
+  ]);
+});
+
+test("a browser forward onto a chat that can no longer open leaves the way back in order", async () => {
+  const { actions, app, go, url, urls: held } = await chatsWithout(["c"], 2);
+  go(2);
+  await settleAll();
+  expect(workspaceId(app)).toBe("a");
+  expect(held()).toEqual(["/", "/chat/a", "/chat/b", "/chat/a"]);
+  await actions.back();
+  await settleAll();
+  expect(workspaceId(app)).toBeNull();
+  expect(url()).toBe("/");
+  expect(held()).toEqual(["/", "/chat/a", "/chat/b", "/chat/a"]);
+});
+
+test("a browser back onto a chat that can no longer open, then forward, leaves the way back in order", async () => {
+  const { actions, app, go, position, urls: held } = await chatsWithout(["b"]);
+  go(-1);
+  await settleAll();
+  go(1);
+  await settleAll();
+  expect(workspaceId(app)).toBe("c");
+  await actions.back();
+  await settleAll();
+  expect(workspaceId(app)).toBe("a");
+  expect(position()).toBe(1);
+  expect(held()).toEqual(["/", "/chat/a", "/chat/c", "/chat/c"]);
+});
+
+test("a replace and an open made while the browser follows a back both reach it", async () => {
+  const {
+    actions,
+    expectInStepToTheFirstEntryAndOn,
+    urls: held,
+  } = await threeChats();
+  await actions.back();
+  await actions.replace(chat.link({ id: "d" }));
+  await actions.open(chat.link({ id: "e" }));
+  await settleAll();
+  expect(held()).toEqual(["/", "/chat/a", "/chat/d", "/chat/e"]);
+  await expectInStepToTheFirstEntryAndOn();
+});
+
+test("opens the app already went back from when the browser catches up are ahead of it", async () => {
+  const browser = await threeChats();
+  const { actions, app, expectInStep, urls: held } = browser;
+  await actions.back();
+  await actions.open(chat.link({ id: "d" }));
+  await actions.open(chat.link({ id: "e" }));
+  await actions.goTo(-2);
+  await settleAll();
+  expect(workspaceId(app)).toBe("b");
+  expect(held()).toEqual(["/", "/chat/a", "/chat/b", "/chat/d", "/chat/e"]);
+  expectInStep();
+  await expectPresses(browser, [
+    [1, "d"],
+    [1, "e"],
+    [-3, "a"],
+  ]);
+});
+
+test.each([
+  { chats: () => threeChats(), when: "in the app's history" },
+  { chats: () => reloadedChats(), when: "after a reload" },
+])(
+  "a browser back the app cancels returns the URL at once, though its chat keeps loading, $when",
+  async ({ chats }) => {
+    const { actions, app, go, url, urls: held } = await chats();
+    const gate = Promise.withResolvers<undefined>();
+    slow.set("b", gate);
+    // Something else wants the chat too, so canceling the back does not stop its loader.
+    const release = actions.prepare(chat.link({ id: "b" }));
+    go(-1);
+    await settleAll();
+    expect(url()).toBe("/chat/b");
+    // An open that is still loading itself.
+    slow.set("d", Promise.withResolvers());
+    const opened = actions.open(chat.link({ id: "d" }));
+    await settleAll();
+    expect(workspaceId(app)).toBe("c");
+    expect(url()).toBe("/chat/c");
+    slow.get("d")?.resolve(undefined);
+    await opened;
+    gate.resolve(undefined);
+    release();
+    await settleAll();
+    expect(url()).toBe("/chat/d");
+    expect(held()).toEqual([...ALL, "/chat/d"]);
+  }
+);
+
+test("a browser back racing the app's does not leave the app", async () => {
+  const app = appOf();
+  const browser = tab("/elsewhere", "/");
+  connect(app, browser.host);
+  const { actions } = app.runtime;
+  await actions.open(chat.link({ id: "a" }));
+  await actions.open(chat.link({ id: "b" }));
+  browser.go(-1);
+  await actions.goTo(-2);
+  await quiet();
+  expect(workspaceId(app)).toBeNull();
+  expect([browser.url(), browser.position()]).toEqual(["/", 1]);
+  expect(browser.strays()).toBe(0);
+  expect(browser.urls()).toEqual(["/elsewhere", "/", "/chat/a", "/chat/b"]);
+});
+
+test("the URL the app starts at stays while its chat loads, and shows home when the chat does not open", async () => {
+  const facts = createStore<Facts>({ blocked: ["secret"] }, { name: "facts" });
+  const gate = Promise.withResolvers<undefined>();
+  slow.set("a", gate);
+  const loading = tab("/chat/a");
+  const blocked = tab("/chat/secret");
+  connect(appOf(), loading.host);
+  connect(appOf({ facts }), blocked.host);
+  await settleAll();
+  expect(loading.url()).toBe("/chat/a");
+  expect(blocked.url()).toBe("/");
+  gate.reject(new Error("offline"));
+  await settleAll();
+  expect(loading.url()).toBe("/");
+});
+
+/** Numbers from 0 up to `below`, the same ones for the same seed. */
+const randomFrom = (seed: number) => {
+  let state = seed;
+  return (below: number) => {
+    state = (state * 48_271) % 2_147_483_647;
+    return state % below;
+  };
+};
+
+/** Twenty random steps of the app and the user, some at once; then the browser holds the app's history. */
+const expectSameHistoryAfter = async (seed: number) => {
+  const random = randomFrom(seed);
+  const { actions, expectSameHistory, go } = await threeChats();
+  let opened = 0;
+  /** A chat of its own. Every other one has a slow loader, which can fail. */
+  const nextChat = () => {
+    opened += 1;
+    const id = `s${seed}n${opened}`;
+    if (random(2) === 0) {
+      const gate = Promise.withResolvers<undefined>();
+      gate.promise.catch(ignore);
+      slow.set(id, gate);
+      const end = random(4) === 0 ? gate.reject : gate.resolve;
+      setTimeout(() => end(undefined), random(4));
+    }
+    return chat.link({ id });
+  };
+  const steps = [
+    () => actions.open(nextChat()),
+    () => actions.open(nextChat()),
+    () => actions.replace(nextChat()),
+    () => actions.close("workspace", { history: "push" }),
+    () => actions.back(),
+    () => actions.forward(),
+    () => actions.goTo(random(5) - 2),
+    () => go(-1),
+    () => go(-2),
+    () => go(1),
+    () => go(2),
+    settle,
+    settle,
+    settleAll,
+  ];
+  const started: unknown[] = [];
+  for (let left = 20; left > 0; left -= 1) {
+    const step = steps[random(steps.length)]?.();
+    started.push(step);
+    if (random(2) === 0) {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- some steps wait for the one before, some do not
+      await step;
+    }
+  }
+  await Promise.all(started);
+  await quiet();
+  await quiet();
+  expectSameHistory();
+};
+
+test("whatever the app and the user do at once, the browser ends up with the app's history", async () => {
+  await Promise.all(
+    Array.from({ length: 100 }, (_, seed) => expectSameHistoryAfter(seed + 1))
+  );
 });
