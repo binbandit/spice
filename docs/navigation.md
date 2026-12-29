@@ -339,6 +339,8 @@ Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a gu
 | `push(link)`, `pop(slot)` | Stack slots. |
 | `back()`, `forward()`, `goTo(delta or key)` | History. At most 50 entries, never two equal ones in a row. |
 
+Steps add up: a `back()`, `forward()` or `goTo(delta)` made while an earlier one is still loading counts from the entry that one is heading to, so two quick Backs go back two entries (the first resolves `"dropped"`). A step with no entry left changes nothing. `goTo(key)` does not count from anything, and the rest goes by the screen the user sees: `canGoBack` and `canGoForward` describe it, `dismiss` goes back at most one entry from it however often it is called, and an open cancels the pending step and lands after it.
+
 Unavailable links never call `resolve`, even when a tab would join an existing tileset. A resolver that returns `external(url)` can only call `openExternal` while its ticket is current. A slot open checks availability again after loading and after any pending leave confirmation. Every step of an open re-checks a per-slot ticket, so a superseded open never commits. Redirects stop after `MAX_REDIRECT_HOPS` (5) with a `RedirectLimitError` reported to `onEntrypointError`.
 
 ## Leave guards
@@ -394,7 +396,7 @@ export const disconnect = connectBrowserHistory(app.runtime, {
 ```
 
 - URLs are app-relative (`pathname + search + hash`). `{ slot }` names another slot; `{ home }` is the URL while that slot is empty (default `/`).
-- A screen `toUrl` maps to `null` opens without touching the URL. Dialogs usually want that: open them from a `<button>` rather than a `<Link>`, and close them by stepping back (`canGoBack ? back() : close("overlay")`), since `close` records a new entry and browser Back would reopen the dialog. (`dismiss` steps back only when the dialog replaced another screen in its slot.)
+- A screen `toUrl` maps to `null` opens without touching the URL. Dialogs usually want that: open them from a `<button>` rather than a `<Link>`, and close them by stepping back (`canGoBack ? back() : close("overlay")`), since `close` records a new entry and browser Back would reopen the dialog. (`dismiss` steps back only when the dialog replaced another screen in its slot.) Steps add up, so run the close once, for example from the dialog's `close` event as the starter does, rather than from every press of a button.
 - With browser history on, leave `navigation.history` (below) off: the browser keeps the history.
 
 ## History persistence

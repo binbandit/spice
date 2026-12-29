@@ -145,10 +145,13 @@ const restoreEntry = async (
     // The redirect targets have loaders of their own to run before the entry shows.
     return restoreEntry(context, key, rewritten, attempt, hops + 1);
   }
-  const before = context.store.getCanonicalSnapshot();
-  const stored = before.history.entries.find(
-    (candidate) => candidate.key === key
-  );
+  const stored = context.store
+    .getCanonicalSnapshot()
+    .history.entries.find((candidate) => candidate.key === key);
+  // Pruned while it loaded.
+  if (stored === undefined) {
+    return "dropped";
+  }
   context.store.dispatch(
     stored === entry
       ? { key, kind: "present" }
@@ -156,9 +159,7 @@ const restoreEntry = async (
     "transition"
   );
   context.afterCommit();
-  return context.store.getCanonicalSnapshot() === before
-    ? "dropped"
-    : "presented";
+  return "presented";
 };
 
 /**
@@ -176,7 +177,10 @@ export const restoreTo = async (
     return "dropped";
   }
   // A restore replaces every slot at once, so it supersedes the pending opens of all of them.
-  const attempt = context.attempts.begin(slotNames(context.catalog.surfaces));
+  const attempt = context.attempts.begin(
+    slotNames(context.catalog.surfaces),
+    entry.key
+  );
   try {
     const after = slotsOf(context, entry);
     const departure = () =>
