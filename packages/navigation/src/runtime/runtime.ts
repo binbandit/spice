@@ -226,29 +226,33 @@ export function createNavigationRuntime<Facts, Deps>(
   });
   keyLinkOf = tiles.keyLink;
 
-  /** Drops history entries whose links can no longer open (a retained link survives while it is committed). */
+  /** Whether every link of `entry` can show: it can open, or it is retained and its slot already shows it. */
+  const canShow = (
+    entry: HistoryEntry,
+    shownIn: (slot: string) => Committed
+  ): boolean =>
+    slotNames(catalog.surfaces).every((slot) => {
+      const shown = new Set(
+        linksOf(shownIn(slot)).map((link) => locationText(link))
+      );
+      return linksOf(entryCommitted(entry, slot)).every((link) => {
+        const availability = gate.of(link);
+        const isShown = shown.has(locationText(link));
+        return (
+          tiles.isLive(link, isShown) &&
+          (isOpenable(availability) ||
+            (availability.kind === "retained" && isShown))
+        );
+      });
+    });
+
+  /** Drops history entries that can no longer show. */
   const pruneHistory = (): void => {
     const state = store.getCanonicalSnapshot();
     const current = state.history.entries[state.history.index];
-    const keeps = (entry: HistoryEntry) =>
-      slotNames(catalog.surfaces).every((slot) => {
-        const shown = new Set(
-          linksOf(state.surfaces[slot]?.committed ?? null).map((link) =>
-            locationText(link)
-          )
-        );
-        return linksOf(entryCommitted(entry, slot)).every((link) => {
-          const availability = gate.of(link);
-          return (
-            tiles.isLive(link) &&
-            (isOpenable(availability) ||
-              (availability.kind === "retained" &&
-                shown.has(locationText(link))))
-          );
-        });
-      });
+    const shownIn = (slot: string) => state.surfaces[slot]?.committed ?? null;
     const drop = state.history.entries
-      .filter((entry) => entry !== current && !keeps(entry))
+      .filter((entry) => entry !== current && !canShow(entry, shownIn))
       .map((entry) => entry.key);
     if (drop.length > 0) {
       store.dispatch({ drop, kind: "prune-history" });
@@ -260,20 +264,18 @@ export function createNavigationRuntime<Facts, Deps>(
     pruneHistory();
   };
 
-  // Facts that make a committed link unavailable close its slot in place: the user did not navigate.
+  // Facts that make a tab or a committed link unavailable close it in place: the user did not navigate.
   options.facts.subscribe(() => {
+    tiles.closeUnavailableTabs();
     const state = store.getCanonicalSnapshot();
-    let closed = false;
     for (const slot of slotNames(catalog.surfaces)) {
       const links = linksOf(state.surfaces[slot]?.committed ?? null);
       if (links.some((link) => gate.of(link).kind === "unavailable")) {
         store.dispatch({ history: "replace", kind: "close", surface: slot });
-        closed = true;
       }
     }
-    if (closed) {
-      afterCommit();
-    }
+    // Also when nothing closed: history can hold screens that are blocked now.
+    afterCommit();
   });
 
   const navigation = createStore<PresentedState>(store.getState(), {
@@ -455,6 +457,7 @@ export function createNavigationRuntime<Facts, Deps>(
 
   if (options.history !== undefined) {
     connectHistory(context, options.history, {
+      canShow,
       restore: (index) => restoreTo(context, index),
       untouched: () => !navigated && untouched(store.getCanonicalSnapshot()),
       ready: () => tiles.reader.settled(),

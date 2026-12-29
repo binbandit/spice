@@ -142,7 +142,15 @@ export const connectBrowserHistory = <S extends Surfaces>(
     // An entry the runtime no longer has (dropped from its history, or from before connecting): open its URL.
     const link = options.fromUrl(currentUrl());
     if (link !== null) {
-      detach(runtime.actions.open(link, { history: "replace" }));
+      detach(openOrStay(link));
+    }
+  };
+
+  /** Opens the URL the browser moved to; when it cannot open, the URL goes back to what is shown. */
+  const openOrStay = async (link: Link) => {
+    const outcome = await runtime.actions.open(link, { history: "replace" });
+    if (outcome === "dropped") {
+      follow();
     }
   };
 

@@ -74,8 +74,13 @@ export interface Tiles {
   ) => Promise<NavOutcome> | null;
   /** What a following slot keys on: a tileset route stands for its focused tab. */
   readonly keyLink: (link: Link) => Link | null;
-  /** False for a route whose tileset is gone (history drops such entries). */
-  readonly isLive: (link: Link) => boolean;
+  /** Closes every tab the facts made unavailable. */
+  readonly closeUnavailableTabs: () => void;
+  /**
+   * False for a route whose tileset is gone (history drops such entries). A per-key route that is `shown` stays: its
+   * slot closes in place.
+   */
+  readonly isLive: (link: Link, shown: boolean) => boolean;
   readonly afterCommit: () => void;
   /**
    * Rekeys a following slot: its per-key row moves (or merges) first, then `move` moves the follow memory, given
@@ -104,9 +109,14 @@ const loadSaved = async (
   }
   core.finishLoading();
   for (const layout of loaded ?? []) {
-    const [first] = listTilePanes(layout.panes);
-    if (core.rowOf(layout.id) === null && first !== undefined) {
-      core.addRow(layout, layout.focus ?? first.id);
+    const panes = core.withoutUnavailable(layout.panes);
+    const [first] = panes === null ? [] : listTilePanes(panes);
+    if (
+      core.rowOf(layout.id) === null &&
+      panes !== null &&
+      first !== undefined
+    ) {
+      core.addRow({ ...layout, panes }, layout.focus ?? first.id);
     }
   }
   afterCommit();
@@ -123,6 +133,7 @@ export const createTiles = (
   const {
     addRow,
     canBeTab,
+    canOpen,
     catalog,
     isPerKey,
     closeTileset,
@@ -157,7 +168,8 @@ export const createTiles = (
       if (
         route === null ||
         isPerKey(route) ||
-        listTilePanes(panes).length === 0
+        listTilePanes(panes).length === 0 ||
+        !listTilePanes(panes).every((pane) => pane.tabs.every(canOpen))
       ) {
         return null;
       }
@@ -221,10 +233,10 @@ export const createTiles = (
         closed = memory.takeClosed(options.tilesets)
       ) {
         const row = rowOf(closed.tilesetId);
-        if (row === null) {
+        const { tab } = closed;
+        if (row === null || !canOpen(tab)) {
           continue;
         }
-        const { tab } = closed;
         const existing = listTilePanes(row.layout.panes).find(
           (pane) => tabIndex(pane, tab) !== -1
         );
@@ -343,9 +355,15 @@ export const createTiles = (
   return {
     actions,
     afterCommit,
-    isLive: (link) => {
+    closeUnavailableTabs: core.closeUnavailableTabs,
+    isLive: (link, shown) => {
       const id = routeIdOf(link);
-      return id === null || core.isLoading() || rowOf(id) !== null;
+      return (
+        id === null ||
+        core.isLoading() ||
+        rowOf(id) !== null ||
+        (shown && isPerKey(entryOf(catalog, link)))
+      );
     },
     keep,
     keyLink: (link) => {

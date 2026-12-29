@@ -35,6 +35,17 @@ const textsOf = (row: TileRow): Set<string | null> =>
     )
   );
 
+/** The tabs `next` has that `previous` lacks. */
+export const addedTabs = (
+  previous: TileRow,
+  next: TileRow
+): readonly Link[] => {
+  const known = textsOf(previous);
+  return listTilePanes(next.layout.panes).flatMap((pane) =>
+    pane.tabs.filter((tab) => !known.has(locationText(tab)))
+  );
+};
+
 /** The tabs a row change takes off screen: those `next` lost, and active ones it no longer shows. */
 export const departingTabs = (
   previous: TileRow,

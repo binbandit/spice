@@ -144,7 +144,7 @@ export interface TilesetActions extends TileActions {
   readonly tileset: (tilesetId: string) => TileActions;
   /** Tile actions on the tileset `slot` shows. */
   readonly tilesetOn: (slot: string) => TileActions;
-  /** A tileset for `tab` laid out as `panes`, its route opened unless `open: false`; null when `tab` cannot be a tab. */
+  /** A tileset for `tab` laid out as `panes`, its route opened unless `open: false`; null when a tab cannot open as one. */
   readonly createTileset: (
     tab: Link,
     panes: Panes,

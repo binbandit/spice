@@ -11,7 +11,8 @@ import { catalogOf, entrypoint, paramsSchema } from "@/support/catalog";
 import { navigation } from "@/support/navigation";
 import { runtimeOf } from "@/support/runtime";
 
-const { declareSurfaces, listTilePanes, locationText } = navigation;
+const { available, declareSurfaces, listTilePanes, locationText, retained } =
+  navigation;
 
 const perKeyRoute = (folder: string) =>
   entrypoint<{ readonly tilesetId?: string }>(folder, {
@@ -22,7 +23,13 @@ const chat = entrypoint<{ readonly id: string }>("/features/chat/workspace", {
   params: paramsSchema(type({ id: "string" })),
 });
 const panel = perKeyRoute("/features/panel/rhs");
-const page = entrypoint<{ readonly url: string }>("/features/page/rhs", {
+const page = entrypoint<
+  { readonly url: string },
+  undefined,
+  { readonly sunset?: boolean }
+>("/features/page/rhs", {
+  availability: ({ sunset }) =>
+    sunset === true ? retained("sunset") : available(),
   params: paramsSchema(type({ url: "string" })),
   tileset: true,
 });
@@ -174,7 +181,42 @@ describe("rows per key", () => {
   });
 });
 
+test("saved history that shows a key's row that is gone comes back without it", async () => {
+  const link = chat.declaration.link({ id: "A" });
+  const rhs = panel.declaration.link({ tilesetId: "t-1" });
+  const { state } = runtimeOf([chat, panel, page], {
+    runtime: {
+      follow: { rhs: (key) => locationText(key) },
+      history: {
+        load: () =>
+          Promise.resolve({
+            entries: [{ key: "1", rhs, workspace: link }],
+            index: 0,
+          }),
+        save: () => null,
+      },
+    },
+    surfaces: following,
+  });
+  await flushMicrotasks();
+  expect(state().surfaces.workspace?.committed).toEqual(link);
+  expect(state().surfaces.rhs?.committed).toBeNull();
+});
+
 describe("rekey", () => {
+  test("rekey merges tabs that cannot be opened anew: they were open already", async () => {
+    const harness = keyedRuntime();
+    await openChat(harness, "A");
+    await openPage(harness, "1");
+    await openChat(harness, "B");
+    await openPage(harness, "2");
+    harness.facts.set({ sunset: true });
+    await harness.step(() =>
+      harness.actions.rekey("rhs", { from: keyOf("A"), to: keyOf("B") })
+    );
+    expect(harness.rowFor("B")?.tabs).toEqual(["2", "1"]);
+  });
+
   test("rekey moves a key's row to a key without one; the row keeps its name", async () => {
     const harness = keyedRuntime();
     await openChat(harness, "A");

@@ -382,6 +382,18 @@ describe("availability", () => {
     expect(errors).toHaveLength(2);
   });
 
+  test("back never shows an entry that facts made unavailable, though nothing on screen closed", async () => {
+    const { actions, facts, state } = runtimeOf([gated, home], {
+      facts: { allowed: true },
+    });
+    await actions.open(gated.declaration.link());
+    await actions.open(home.declaration.link());
+    facts.set({ allowed: false });
+    await actions.back();
+    expect(state().surfaces.workspace?.committed).toBeNull();
+    expect(state().history.index).toBe(0);
+  });
+
   test("a retained link can stay committed but cannot be opened anew", async () => {
     const legacy = entrypoint<
       undefined,

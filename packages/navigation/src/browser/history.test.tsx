@@ -6,8 +6,10 @@ import { createStore } from "@usespice/core";
 import { type } from "arktype";
 
 import { createSpiceApp } from "@/app";
+import { available, unavailable } from "@/availability";
 import { connectBrowserHistory } from "@/browser/history";
 import { defineEntrypoint } from "@/entrypoints/declaration";
+import { locationText } from "@/links/link";
 import type { Link as LinkValue } from "@/links/link";
 import { useLeaveGuard } from "@/react/hooks";
 import { Link } from "@/react/link";
@@ -21,7 +23,18 @@ const settle = (): Promise<undefined> => {
 
 const ignore = (): undefined => undefined;
 
-const chat = defineEntrypoint<{ readonly id: string }>({
+interface Facts {
+  /** The location text of a screen that is unavailable. */
+  readonly blocked?: string | null;
+}
+const chat = defineEntrypoint<
+  { readonly id: string },
+  undefined,
+  unknown,
+  Facts
+>({
+  availability: ({ blocked }, link) =>
+    locationText(link) === blocked ? unavailable("off") : available(),
   params: { "~standard": type({ id: "string" })["~standard"] },
 });
 const Guard = () => {
@@ -35,7 +48,7 @@ const ChatView = ({ params }: { readonly params: { readonly id: string } }) => (
   </p>
 );
 
-const appOf = () =>
+const appOf = (facts = createStore<Facts>({}, { name: "facts" })) =>
   createSpiceApp(
     [
       {
@@ -49,7 +62,7 @@ const appOf = () =>
     ],
     {
       navigation: {
-        facts: createStore({}, { name: "facts" }),
+        facts,
         onEntrypointError: ignore,
       },
     }
@@ -124,6 +137,20 @@ test("opens push URLs, replaces rewrite the current one, and the browser's back 
   await settle();
   expect(window.location.pathname).toBe("/chat/a");
   expect(workspaceId(app)).toBe("a");
+});
+
+test("a browser back to a screen that is unavailable now keeps the shown screen and its URL", async () => {
+  const facts = createStore<Facts>({}, { name: "facts" });
+  const app = appOf(facts);
+  connect(app);
+  await app.runtime.actions.open(chat.link({ id: "a" }));
+  await app.runtime.actions.open(chat.link({ id: "b" }));
+  facts.set({ blocked: locationText(chat.link({ id: "a" })) });
+  window.history.back();
+  await settle();
+  await settle();
+  expect(workspaceId(app)).toBe("b");
+  expect(window.location.pathname).toBe("/chat/b");
 });
 
 test("the runtime's own back moves the browser with it", async () => {

@@ -5,7 +5,7 @@ File-based navigation for React apps built on `@usespice/core`. Entrypoints are 
 - **Links are identities.** A link's canonical text is `<slot>:<entrypointId>[?<params JSON>]`, with sorted keys, no `undefined`, `-0` as `0`, and frozen params. Only links this package made (a catalog's `link()`, `parseLocation`, the codecs) have one.
 - **Every async step re-checks its ticket.** A newer navigation over the same slot supersedes an older one: its signal aborts, the loader runs it owned are let go, and it resolves `dropped` once its loader settles. It never commits.
 - **Opens and history presents commit as transitions**, tagged `<prefix>:open|replace|close|back|forward` plus `<prefix>:workspace-only` or `<prefix>:overlay-only`. They carry no tags at all when neither of those slots changed. Pending tickets, closes and pops commit as default updates.
-- **History** holds at most 50 entries and never two equal ones in a row. It keeps only links that can still open (a retained link survives while it is committed). Follow memory holds at most 200 keys per slot.
+- **History** holds at most 50 entries and never two equal ones in a row. It keeps only links that can still open (a retained link survives while it is committed), and saved history loads by the same rule. Follow memory holds at most 200 keys per slot.
 - **Codecs never throw.** `decodeHistory` and `parseTileSet` return what is valid plus typed drops, re-validated against the current catalog.
 
 ## API
@@ -18,7 +18,7 @@ File-based navigation for React apps built on `@usespice/core`. Entrypoints are 
 | `createNavigationRuntime(catalog, options, { clock? })` | `{ catalog, store, navigation, actions, tilesets, slots }`, see below. |
 | `createSpiceApp(modules, { surfaces?, links?, navigation, stores?, clock? })` | Catalog plus runtime plus what `<Spice.Root>` provides. |
 | `redirect(link, { history? })`, `external(url)`, `handled()` | What a loader (returns or throws a redirect) or `resolve` hook gives back. |
-| `available()`, `hidden()`, `retained(reason)`, `unavailable(reason)` | Availability policy results; the policies along an entry's path fold outermost first. |
+| `available()`, `hidden()`, `retained(reason)`, `unavailable(reason)` | Availability policy results; the policies along an entry's path fold outermost first. Facts that make a link `unavailable` close the slots and tabs that show it. |
 | `locationText`, `sameLink`, `parseLocation(catalog, text)` | Link identity and its inverse. |
 | `encodeHistory` / `decodeHistory`, `encodeTileSet` / `parseTileSet`, `listTilePanes`, `focusedTileTab` | Versioned JSON (`HISTORY_CODEC_VERSION`, `TILESET_CODEC_VERSION` = 1). |
 | `Spice.Root`, `Spice.Workspace`, `Spice.Overlay`, `Spice.Slot`, `Spice.Tile` | Rendering: slots as `<Activity>` layers (retained recents hidden), tiles kept alive per `keep`. |
