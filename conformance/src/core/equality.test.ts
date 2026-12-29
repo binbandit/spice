@@ -23,10 +23,10 @@ const layered = (width: number, leaf: unknown, levels = 40): unknown => {
   return value;
 };
 
-/** A record of 1,000 fields that counts how often its fields are listed. */
-const countedRecord = () => {
+/** A record that counts how often its fields are listed. */
+const countedRecord = (size: number) => {
   const fields = Object.fromEntries(
-    Array.from({ length: 1000 }, (_, index) => [`field${index}`, index])
+    Array.from({ length: size }, (_, index) => [`field${index}`, index])
   );
   const counted = {
     lists: 0,
@@ -161,10 +161,12 @@ describe("contentEquals", () => {
     }
   });
 
-  test("looks into a record a few times at most, however many paths or laps lead back to it", () => {
+  // Listing the record once per path or lap would take between 512 and 216,000 times.
+  test("looks into a record a bounded number of times, however many paths or laps lead back to it", () => {
     const shapes: ((record: unknown) => unknown)[] = [
       (record) => layered(2, record, 15),
       (record) => layered(60, record, 3),
+      (record) => Array.from({ length: 512 }, (_, id) => ({ id, record })),
       (record) => {
         const parent: Record<string, unknown> = {};
         parent.self = parent;
@@ -178,10 +180,16 @@ describe("contentEquals", () => {
       },
     ];
     for (const shape of shapes) {
-      const { record } = countedRecord();
-      const counted = countedRecord();
-      expect(contentEquals(shape(counted.record), shape(record))).toBe(true);
-      expect(counted.lists).toBeLessThanOrEqual(4);
+      const large = countedRecord(1000);
+      expect(
+        contentEquals(shape(large.record), shape(countedRecord(1000).record))
+      ).toBe(true);
+      expect(large.lists).toBeLessThanOrEqual(4);
+      const small = countedRecord(1);
+      expect(
+        contentEquals(shape(small.record), shape(countedRecord(1).record))
+      ).toBe(true);
+      expect(small.lists).toBeLessThanOrEqual(600);
     }
   });
 

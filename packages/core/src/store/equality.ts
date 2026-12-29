@@ -1,48 +1,45 @@
 import { isPlainObject } from "@/store/guards";
 
-/** How many pairs a walk compares at most before it starts remembering them. */
-const MAX_UNTRACKED = 50_000;
+/** Array items, Map entries, Set members and object keys a walk compares before it starts remembering pairs. */
+const UNTRACKED_ENTRIES = 1024;
 /** How deep a walk recurses before it leaves a pair for later. */
 const MAX_DEPTH = 64;
-/** A Set holds no pairs to recurse into, and one this small costs less to compare again than to remember. */
-const SMALL_SET = 16;
 
 /**
  * One comparison. Two values are equal when every pair reachable from them matches, so pairs may be compared in any
- * order, and more than once. Ordinary data meets each pair once, so nothing is remembered until a pair turns up
- * again (shared data and cycles do that), or the walk gets deep or long.
+ * order, and more than once. A small value allocates nothing per pair; a larger one remembers its pairs from some
+ * point on and compares each at most once more, however many paths or cycles lead back to it.
  */
 interface Walk {
   /** What is left to compare: the two values, then any pair that was too deep to recurse into. */
   readonly pending: (readonly [a: object, b: object])[];
-  /** The pairs compared since the walk started remembering them, or null before that. */
-  seen: Map<object, Set<object>> | null;
-  /** How many pairs were compared before that. */
-  compared: number;
-  /** One of those pairs, to notice when it comes round again. */
-  sampleA: object | null;
-  sampleB: object | null;
-  /** The count at which the next pair becomes the sample; it doubles each time. */
-  nextSample: number;
+  /** Each remembered object with its partner; nearly always it only ever has one. */
+  readonly partners: Map<object, object>;
+  /** The further partners of those that have more. */
+  readonly others: Map<object, Set<object>>;
+  untracked: number;
 }
 
-/** Whether to remember pairs from this one on. */
-const startsTracking = (
-  walk: Walk,
-  a: object,
-  b: object,
-  depth: number
-): boolean => {
-  if (a === walk.sampleA && b === walk.sampleB) {
+/** Remembers a pair; false when it was remembered already. */
+const remember = (walk: Walk, a: object, b: object): boolean => {
+  const partner = walk.partners.get(a);
+  if (partner === undefined) {
+    walk.partners.set(a, b);
     return true;
   }
-  walk.compared += 1;
-  if (walk.compared === walk.nextSample) {
-    walk.nextSample *= 2;
-    walk.sampleA = a;
-    walk.sampleB = b;
+  if (partner === b) {
+    return false;
   }
-  return depth === MAX_DEPTH || walk.compared > MAX_UNTRACKED;
+  const others = walk.others.get(a);
+  if (others === undefined) {
+    walk.others.set(a, new Set([b]));
+    return true;
+  }
+  if (others.has(b)) {
+    return false;
+  }
+  others.add(b);
+  return true;
 };
 
 /**
@@ -50,29 +47,14 @@ const startsTracking = (
  * coming back to a large one costs nothing.
  */
 const skips = (walk: Walk, a: object, b: object, depth: number): boolean => {
-  if (walk.seen === null) {
-    if (!startsTracking(walk, a, b, depth)) {
-      return false;
-    }
-    walk.seen = new Map();
-  } else if (depth === 0) {
-    // Taken from `pending`, where it was remembered already.
-    return false;
-  }
-  const partners = walk.seen.get(a);
-  if (partners?.has(b)) {
-    return true;
-  }
-  if (partners === undefined) {
-    walk.seen.set(a, new Set([b]));
-  } else {
-    partners.add(b);
-  }
   if (depth === MAX_DEPTH) {
-    walk.pending.push([a, b]);
+    if (remember(walk, a, b)) {
+      walk.pending.push([a, b]);
+    }
     return true;
   }
-  return false;
+  // At depth 0 it comes from `pending`, where it was remembered already.
+  return walk.untracked <= 0 && depth > 0 && !remember(walk, a, b);
 };
 
 const arraysEqual = (
@@ -87,6 +69,7 @@ const arraysEqual = (
   if (skips(walk, a, b, depth)) {
     return true;
   }
+  walk.untracked -= a.length;
   for (let index = 0; index < a.length; index += 1) {
     if (!equal(a[index], b[index], walk, depth + 1)) {
       return false;
@@ -107,6 +90,7 @@ const mapsEqual = (
   if (skips(walk, a, b, depth)) {
     return true;
   }
+  walk.untracked -= a.size;
   for (const [key, value] of a) {
     if (!(b.has(key) && equal(value, b.get(key), walk, depth + 1))) {
       return false;
@@ -124,9 +108,10 @@ const setsEqual = (
   if (a.size !== b.size) {
     return false;
   }
-  if (a.size > SMALL_SET && skips(walk, a, b, depth)) {
+  if (skips(walk, a, b, depth)) {
     return true;
   }
+  walk.untracked -= a.size;
   for (const member of a) {
     if (!b.has(member)) {
       return false;
@@ -148,6 +133,7 @@ const objectsEqual = (
   if (keys.length !== Object.keys(b).length) {
     return false;
   }
+  walk.untracked -= keys.length;
   for (const key of keys) {
     if (!(Object.hasOwn(b, key) && equal(a[key], b[key], walk, depth + 1))) {
       return false;
@@ -202,12 +188,10 @@ export const contentEquals = (a: unknown, b: unknown): boolean => {
     return false;
   }
   const walk: Walk = {
-    compared: 0,
-    nextSample: 1,
+    others: new Map(),
+    partners: new Map(),
     pending: [[a, b]],
-    sampleA: null,
-    sampleB: null,
-    seen: null,
+    untracked: UNTRACKED_ENTRIES,
   };
   for (
     let pair = walk.pending.pop();
