@@ -3,6 +3,7 @@ import { checkCount, checkDuration, checkPolicyName } from "@/checks";
 import { realClock } from "@/clock";
 import type { Clock, Disposable } from "@/clock";
 import { RetryExhaustedError } from "@/retry-exhausted-error";
+import { TimerSlot } from "@/timer-slot";
 
 /** A server's hint for the next delay: use exactly this, or wait at least this long. */
 export interface DelayHint {
@@ -147,9 +148,9 @@ export const createRetryPolicy = (options: RetryPolicyOptions): RetryPolicy => {
       waiting.reject(abortReason(signal, name));
       return { delayMs, dispose: ignore, elapsed: waiting.promise };
     }
-    // Whichever of the timer and the abort comes first settles the wait and undoes the other. Both start out as
-    // nothing to undo, so neither can run before the other exists.
-    let timer: Disposable = nothingToDispose;
+    // Whichever of the timer and the abort comes first settles the wait and undoes the other. The slot also
+    // drops a timer that arrives after the abort.
+    const timer = new TimerSlot();
     let listening: Disposable = nothingToDispose;
     let open = true;
     const settle = (): boolean => {
@@ -167,14 +168,16 @@ export const createRetryPolicy = (options: RetryPolicyOptions): RetryPolicy => {
       }
     };
     listening = onAbort(signal, (reason) => cancel(reason ?? abortError(name)));
-    timer = clock.schedule(
-      delayMs,
-      () => {
-        if (settle()) {
-          waiting.resolve(undefined);
-        }
-      },
-      { keepEventLoopAlive }
+    timer.arm(
+      clock.schedule(
+        delayMs,
+        () => {
+          if (settle()) {
+            waiting.resolve(undefined);
+          }
+        },
+        { keepEventLoopAlive }
+      )
     );
     return {
       delayMs,
