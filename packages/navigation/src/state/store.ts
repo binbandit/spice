@@ -97,27 +97,27 @@ export const createNavigationStore = (
     readonly audience: readonly Listener[];
   }[] = [];
   let delivering = false;
+  let failures: unknown[] = [];
+  const run = (step: () => void) => {
+    try {
+      step();
+    } catch (error) {
+      failures.push(error);
+    }
+  };
 
   /**
    * Tells `onCommit` about a commit, then delivers the queue, including what is added to it meanwhile. A dispatch made
-   * during that leaves its event to the dispatch already delivering, which also throws the first error of a listener
-   * or of its own `onCommit`, once everything is delivered.
+   * during that leaves its event to the dispatch already delivering, which also throws the first error of all of
+   * them, once everything is delivered.
    */
   const deliver = (kind: DispatchKind): void => {
-    if (delivering) {
-      onCommit?.(kind);
+    const nested = delivering;
+    delivering = true;
+    run(() => onCommit?.(kind));
+    if (nested) {
       return;
     }
-    delivering = true;
-    const failures: unknown[] = [];
-    const run = (step: () => void) => {
-      try {
-        step();
-      } catch (error) {
-        failures.push(error);
-      }
-    };
-    run(() => onCommit?.(kind));
     for (const { audience, event } of queue) {
       for (const listener of audience) {
         if (listeners.has(listener)) {
@@ -125,10 +125,12 @@ export const createNavigationStore = (
         }
       }
     }
+    const thrown = failures;
     queue.length = 0;
+    failures = [];
     delivering = false;
-    if (failures.length > 0) {
-      throw failures[0];
+    if (thrown.length > 0) {
+      throw thrown[0];
     }
   };
 

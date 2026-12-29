@@ -429,6 +429,35 @@ describe("store events", () => {
     expect(await Promise.all(nested)).toEqual(["presented"]);
   });
 
+  test.each(["event listener", "navigation store reader"])(
+    "an error of a navigation store reader about a navigation made by another %s goes to the outermost dispatch",
+    async (origin) => {
+      const { actions, runtime } = slots();
+      await actions.open(chatLink("a"));
+      await actions.open(search.declaration.link());
+      await flushMicrotasks();
+      const nested: Promise<unknown>[] = [];
+      const react = () => {
+        const { overlay, workspace } = runtime.navigation.get();
+        if (overlay === null && workspace !== null) {
+          nested.push(actions.close("workspace"));
+        }
+      };
+      if (origin === "event listener") {
+        runtime.store.subscribe(react);
+      } else {
+        runtime.navigation.subscribe(react);
+      }
+      runtime.navigation.subscribe(() => {
+        if (runtime.navigation.get().workspace === null) {
+          throw new Error("reader failed");
+        }
+      });
+      await expect(actions.close("overlay")).rejects.toThrow("reader failed");
+      expect(await Promise.all(nested)).toEqual(["presented"]);
+    }
+  );
+
   test("an error of a navigation store reader comes before the ones of event listeners, which all still run", () => {
     const { runtime } = slots();
     const { dispatch, subscribe } = runtime.store;
