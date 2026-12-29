@@ -171,7 +171,7 @@ notes.get().peek("n1"); // the same member
 ```
 
 - The parent's value is an immutable membership snapshot (`size`, `has`, `peek`, `keys`). Each membership change publishes a new one.
-- `keep(context, collect)` is asked whenever a member becomes unheld (and right after it is created); it returns a cancel for when the member is held again. **Without `keep`, members live until the family is disposed.**
+- `keep(context, collect)` is asked whenever a member becomes unheld (and right after it is created); it returns a cancel, which runs once: when the member is held again, collected or disposed. **Without `keep`, members live until the family is disposed.**
 - A collected member freezes: `get()` keeps returning its last value and writes do nothing.
 - `onObserved({ key, member })` on the family runs per member, like a store's `onObserved`: the place to start and stop a per-key watch.
 - Name members `${family}:${key}` so devtools group them.
