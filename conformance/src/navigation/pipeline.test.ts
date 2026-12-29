@@ -450,6 +450,55 @@ describe("prepare", () => {
     expect(causes).toEqual(["prepare", "open"]);
   });
 
+  test("preparing a loaded link again runs no loader, and only the newest 50 unopened links are kept", async () => {
+    const loaded: string[] = [];
+    const page = entrypoint<{ readonly id: string }, string>(
+      "/features/page/workspace",
+      {
+        loader: ({ params }) => {
+          loaded.push(params.id);
+          return Promise.resolve("value");
+        },
+        params: idParams,
+      }
+    );
+    const { actions } = runtimeOf([page]);
+    const hover = async (id: number) => {
+      const leave = actions.prepare(page.declaration.link({ id: String(id) }));
+      await flushMicrotasks();
+      leave();
+    };
+    await hover(0);
+    await hover(0);
+    expect(loaded).toEqual(["0"]);
+    await Promise.all(Array.from({ length: 50 }, (_, at) => hover(at + 1)));
+    await hover(51);
+    loaded.length = 0;
+    await hover(51);
+    await hover(0);
+    expect(loaded).toEqual(["0"]);
+  });
+
+  test("prepare warms the link that an open would show", async () => {
+    const loaded: string[] = [];
+    const page = entrypoint<{ readonly id: string }, string>(
+      "/features/page/workspace",
+      {
+        loader: ({ params }) => {
+          loaded.push(params.id);
+          return "value";
+        },
+        params: idParams,
+      }
+    );
+    const { actions } = runtimeOf([page], {
+      runtime: { resolveLink: () => page.declaration.link({ id: "latest" }) },
+    });
+    actions.prepare(page.declaration.link({ id: "old" }));
+    await flushMicrotasks();
+    expect(loaded).toEqual(["latest"]);
+  });
+
   test("the preload hook runs with the open's cause", async () => {
     const causes: string[] = [];
     const hooked = entrypoint("/features/hooked/workspace", {

@@ -333,7 +333,7 @@ Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a gu
 | --- | --- |
 | `open(link, { history?, disposition?, pane? })` | Check availability, resolve, load, ask leave guards and commit. `history: "replace"` rewrites the current entry. |
 | `replace(link)` | `open` with `history: "replace"`. |
-| `prepare(link)` | Warm a screen (code, loader, preload); returns a cancel. |
+| `prepare(link)` | Warm a screen (code, loader, preload); returns a cancel. Preparing it again reuses the loaded value, and an open during the load shares it. A later open loads fresh data. |
 | `invalidate(link)` | Drop a cached loader result. |
 | `close(slot)`, `dismiss(slot)` | Back to the slot's idle screen; `dismiss` goes back instead when the screen was opened over another one. |
 | `push(link)`, `pop(slot)` | Stack slots. |

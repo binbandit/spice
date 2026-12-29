@@ -17,10 +17,13 @@ const nothingToLoad = Tracked.fulfilled<ViewLoad>({
   value: undefined,
 });
 
+/** Settled runs that no view reads (prepared links nobody opened) are kept up to this many, the newest ones. */
+const MAX_UNREAD_RUNS = 50;
+
 /**
- * Loader runs per link text. An open or prepare reuses a run only while it is in flight; a settled run stays for
- * the views reading it. Views read per slot revision, so a newer run (a prepare) never replaces what a committed
- * view shows until the slot commits again.
+ * Loader runs per link text. An open reuses a run only while it is in flight, so it always shows fresh data; a prepare
+ * also reuses one that has a value. Views read per slot revision, so a newer run never replaces what a committed view
+ * shows until the slot commits again.
  */
 export class LoaderCache {
   readonly #catalog: Catalog;
@@ -56,8 +59,26 @@ export class LoaderCache {
         }
       }
     );
+    this.#latest.delete(key);
     this.#latest.set(key, run);
+    this.#dropUnread();
     return run;
+  }
+
+  /** A run for a hover or `prepare` of `link`: the one there is when it has a value or is in flight, or a new one. */
+  prepare(link: Link, cause: PreloadCause): LoaderRun | null {
+    const latest = this.#latest.get(this.#keyOf(link));
+    return latest?.outcome?.kind === "value" ? latest : this.start(link, cause);
+  }
+
+  #dropUnread(): void {
+    const unread = [...this.#latest].filter(
+      ([key, { outcome }]) =>
+        outcome !== null && !this.#shown.has(key) && !this.#viewers.has(key)
+    );
+    for (const [key] of unread.slice(0, -MAX_UNREAD_RUNS)) {
+      this.#latest.delete(key);
+    }
   }
 
   /** What a view at `revision` of its slot reads: the same thenable until the revision moves. */
@@ -72,6 +93,8 @@ export class LoaderCache {
       return nothingToLoad;
     }
     this.#shown.set(key, { revision, run });
+    // The view waits for it now, so a hover that ends does not abort it.
+    run.own();
     return run.value;
   }
 
@@ -109,7 +132,10 @@ export class LoaderCache {
 
   /** Forgets a run of `link` that ended without a value (an error view's retry); a value stays cached. */
   retry(link: Link): void {
-    const outcome = this.#latest.get(this.#keyOf(link))?.outcome;
+    const key = this.#keyOf(link);
+    // A later prepare may have a value already, while the view still shows the failure.
+    const outcome = (this.#shown.get(key)?.run ?? this.#latest.get(key))
+      ?.outcome;
     if (outcome !== undefined && outcome !== null && outcome.kind !== "value") {
       this.invalidate(link);
     }
