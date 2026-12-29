@@ -100,7 +100,9 @@ const restoreEntry = async (
     if (restored === undefined || outcome.kind === "value") {
       continue;
     }
-    const report = (error: unknown, source?: "loader") =>
+    const fail = (error: unknown, source?: "loader"): "dropped" => {
+      // Over before anyone hears of it, so a step they answer with counts from the screen on show.
+      attempt.end();
       context.report({
         entrypointId: restored.link.entrypointId,
         error,
@@ -108,20 +110,20 @@ const restoreEntry = async (
         surface: restored.slot,
         ...(source === undefined ? {} : { source }),
       });
-    if (outcome.kind !== "redirect") {
-      if (outcome.kind === "rejected") {
-        report(outcome.error, "loader");
-      }
+      return "dropped";
+    };
+    if (outcome.kind === "aborted") {
       return "dropped";
     }
+    if (outcome.kind === "rejected") {
+      return fail(outcome.error, "loader");
+    }
     if (hops >= MAX_REDIRECT_HOPS) {
-      report(new RedirectLimitError(hops + 1));
-      return "dropped";
+      return fail(new RedirectLimitError(hops + 1));
     }
     const target = outcome.redirect.link;
     if (entryOf(context.catalog, target) === null) {
-      report(new UnknownRedirectTargetError(target));
-      return "dropped";
+      return fail(new UnknownRedirectTargetError(target));
     }
     if (!isOpenable(context.gate.of(target))) {
       return "dropped";
@@ -145,17 +147,14 @@ const restoreEntry = async (
     // The redirect targets have loaders of their own to run before the entry shows.
     return restoreEntry(context, key, rewritten, attempt, hops + 1);
   }
-  const stored = context.store
-    .getCanonicalSnapshot()
-    .history.entries.find((candidate) => candidate.key === key);
+  const { entries } = context.store.getCanonicalSnapshot().history;
   // Pruned while it loaded.
-  if (stored === undefined) {
+  if (!entries.some((stored) => stored.key === key)) {
     return "dropped";
   }
+  // Without a redirect the entry shows as it is now: it can have changed too, for one when its screen closed.
   context.store.dispatch(
-    stored === entry
-      ? { key, kind: "present" }
-      : { entry, key, kind: "present" },
+    hops === 0 ? { key, kind: "present" } : { entry, key, kind: "present" },
     "transition"
   );
   context.afterCommit();
