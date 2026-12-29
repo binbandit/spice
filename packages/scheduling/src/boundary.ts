@@ -4,7 +4,7 @@ import type { Clock, Disposable } from "@/clock";
 
 export interface BoundaryPolicy {
   readonly name: string;
-  /** Runs `fn` once at the boundary unless disposed first. */
+  /** Runs `fn` once at the boundary unless disposed first; the process stays alive until then. */
   readonly arm: (fn: () => void) => Disposable;
   /** Resolves at the next boundary. */
   readonly settled: () => Promise<void>;
@@ -39,7 +39,7 @@ export const createTaskBoundaryPolicy = (options: {
   const arm =
     options.boundary === "microtask"
       ? armMicrotask
-      : (fn: () => void) => clock.schedule(0, fn);
+      : (fn: () => void) => clock.schedule(0, fn, { keepEventLoopAlive: true });
   return Object.freeze({
     arm,
     name: options.name,

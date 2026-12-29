@@ -34,6 +34,7 @@ export const timerClock = () => {
   let order = 0;
   const timers: Timer[] = [];
   const delays: number[] = [];
+  const keepsAlive: boolean[] = [];
   const clock = {
     /** Moves time forward by `ms`, running every timer that falls due (including ones they schedule). */
     advance: (ms: number) => {
@@ -53,11 +54,18 @@ export const timerClock = () => {
     },
     /** Every delay passed to `schedule`, in call order. */
     delays,
+    /** Whether each `schedule` call asked to keep the process alive, in call order. */
+    keepsAlive,
     monotonicNow: () => now,
     now: () => now,
     pending: () => timers.filter((timer) => timer.active).length,
-    schedule: (delayMs: number, run: () => void) => {
+    schedule: (
+      delayMs: number,
+      run: () => void,
+      options?: { readonly keepEventLoopAlive?: boolean }
+    ) => {
       delays.push(delayMs);
+      keepsAlive.push(options?.keepEventLoopAlive === true);
       order += 1;
       const timer: Timer = { active: true, at: now + delayMs, order, run };
       timers.push(timer);

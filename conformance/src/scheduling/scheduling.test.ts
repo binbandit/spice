@@ -73,6 +73,22 @@ describe("task boundary policies", () => {
     expect(log).toEqual(["microtask", "task"]);
   });
 
+  test("a task boundary keeps the process alive until it runs or is disposed", async () => {
+    const clock = timerClock();
+    const policy = createTaskBoundaryPolicy({
+      boundary: "task",
+      clock,
+      name: "test.task",
+    });
+    policy.arm(() => null).dispose();
+    expect(clock.pending()).toBe(0);
+    const settled = policy.settled();
+    expect(clock.keepsAlive).toEqual([true, true]);
+    clock.advance(0);
+    await settled;
+    expect(clock.pending()).toBe(0);
+  });
+
   test("disposing an armed boundary cancels it, and settled() resolves at the boundary", async () => {
     const policy = createTaskBoundaryPolicy({
       boundary: "microtask",
@@ -185,6 +201,36 @@ describe("deadline policy", () => {
     ).rejects.toBe(reason);
     expect(started).toBe(false);
   });
+
+  test.each([
+    [{}, true],
+    [{ keepEventLoopAlive: true }, true],
+    [{ keepEventLoopAlive: false }, false],
+  ] as const)(
+    "a run under %o keeps the process alive: %p, and never past its end",
+    async (extra, keepsAlive) => {
+      const clock = timerClock();
+      const policy = createDeadlinePolicy({
+        ...extra,
+        clock,
+        name: "test.deadline",
+        timeoutMs: 100,
+      });
+      await policy.run(() => Promise.resolve("early"));
+      expect(clock.pending()).toBe(0);
+      const controller = new AbortController();
+      const running = policy.run(
+        () => deferred<string>().promise,
+        controller.signal
+      );
+      expect(clock.pending()).toBe(1);
+      const reason = new Error("stop");
+      controller.abort(reason);
+      await expect(running).rejects.toBe(reason);
+      expect(clock.pending()).toBe(0);
+      expect(clock.keepsAlive).toEqual([keepsAlive, keepsAlive]);
+    }
+  );
 
   test("timeoutMs must be a finite non-negative number", () => {
     expect(() =>
@@ -320,6 +366,41 @@ describe("retry policy", () => {
     await expect(running).rejects.toBe(reason);
   });
 
+  test.each([{ maxAttempts: 3 }, { mode: "until-signal" }] as const)(
+    "runWithRetry keeps the process alive between attempts unless the policy opts out (%o)",
+    async (ending) => {
+      const waitOf = async (policy: {
+        readonly keepEventLoopAlive?: boolean;
+      }) => {
+        const clock = timerClock();
+        const controller = new AbortController();
+        const running = createRetryPolicy({
+          ...options,
+          ...ending,
+          ...policy,
+          clock,
+        }).runWithRetry(
+          () => Promise.reject(new Error("again")),
+          controller.signal
+        );
+        await flushMicrotasks();
+        const waiting = clock.pending();
+        const reason = new Error("enough");
+        controller.abort(reason);
+        const released = clock.pending() === 0;
+        await expect(running).rejects.toBe(reason);
+        return { keepsAlive: clock.keepsAlive, released, waiting };
+      };
+      const held = { keepsAlive: [true], released: true, waiting: 1 };
+      expect(await waitOf({})).toEqual(held);
+      expect(await waitOf({ keepEventLoopAlive: true })).toEqual(held);
+      expect(await waitOf({ keepEventLoopAlive: false })).toEqual({
+        ...held,
+        keepsAlive: [false],
+      });
+    }
+  );
+
   test("options are validated", () => {
     expect(() => createRetryPolicy({ ...options, maxAttempts: 0 })).toThrow(
       "maxAttempts must be a positive integer below Number.MAX_SAFE_INTEGER"
@@ -345,6 +426,8 @@ describe("retry policy", () => {
       message: "Operation aborted for test.retry",
       name: "AbortError",
     });
+    // Like any clock timer, a wait on its own never keeps the process alive.
+    expect(clock.keepsAlive).toEqual([false, false]);
   });
 });
 

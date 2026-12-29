@@ -34,6 +34,11 @@ export interface RetryPolicyOptions {
     error: unknown,
     attempt: number
   ) => DelayHint | undefined;
+  /**
+   * Whether `runWithRetry` keeps the process alive while it waits between attempts (default true). Pass false for
+   * background work that must not hold a process open.
+   */
+  readonly keepEventLoopAlive?: boolean;
   readonly clock?: Clock;
 }
 
@@ -41,6 +46,7 @@ export interface RetryPolicy {
   readonly name: string;
   /** The delay before retrying after `attempt` (1-based). */
   readonly delayMsFor: (attempt: number, hint?: DelayHint) => number;
+  /** Waits out the delay after `attempt`. Like any clock timer, the wait on its own never keeps a process alive. */
   readonly schedule: (
     attempt: number,
     signal?: AbortSignal,
@@ -91,6 +97,8 @@ export const createRetryPolicy = (options: RetryPolicyOptions): RetryPolicy => {
   const clock = options.clock ?? realClock;
   const random = options.random ?? Math.random;
   const shouldRetry = options.shouldRetry ?? (() => true);
+  // Somebody awaits the run, and between attempts nothing but the wait's timer stands for it.
+  const keepAliveBetweenAttempts = options.keepEventLoopAlive ?? true;
 
   // The window a delay is drawn from: the backoff delay with jitter below it, moved by a hint, never past the cap.
   const window = (
@@ -124,10 +132,11 @@ export const createRetryPolicy = (options: RetryPolicyOptions): RetryPolicy => {
     return high > low ? low + random() * (high - low) : low;
   };
 
-  const schedule = (
+  const startWait = (
     attempt: number,
-    signal?: AbortSignal,
-    hint?: DelayHint
+    signal: AbortSignal | undefined,
+    hint: DelayHint | undefined,
+    keepEventLoopAlive: boolean
   ): RetryWait => {
     const delayMs = delayMsFor(attempt, hint);
     const waiting = Promise.withResolvers<undefined>();
@@ -158,11 +167,15 @@ export const createRetryPolicy = (options: RetryPolicyOptions): RetryPolicy => {
       }
     };
     listening = onAbort(signal, (reason) => cancel(reason ?? abortError(name)));
-    timer = clock.schedule(delayMs, () => {
-      if (settle()) {
-        waiting.resolve(undefined);
-      }
-    });
+    timer = clock.schedule(
+      delayMs,
+      () => {
+        if (settle()) {
+          waiting.resolve(undefined);
+        }
+      },
+      { keepEventLoopAlive }
+    );
     return {
       delayMs,
       dispose: () => cancel(abortError(name)),
@@ -198,10 +211,11 @@ export const createRetryPolicy = (options: RetryPolicyOptions): RetryPolicy => {
         if (maxAttempts !== null && count >= maxAttempts) {
           throw new RetryExhaustedError(name, count, { cause: error });
         }
-        const wait = schedule(
+        const wait = startWait(
           count,
           signal,
-          options.delayHintFrom?.(error, count)
+          options.delayHintFrom?.(error, count),
+          keepAliveBetweenAttempts
         );
         try {
           await wait.elapsed;
@@ -214,5 +228,11 @@ export const createRetryPolicy = (options: RetryPolicyOptions): RetryPolicy => {
     return attempt(1);
   };
 
-  return Object.freeze({ delayMsFor, name, runWithRetry, schedule });
+  return Object.freeze({
+    delayMsFor,
+    name,
+    runWithRetry,
+    schedule: (attempt: number, signal?: AbortSignal, hint?: DelayHint) =>
+      startWait(attempt, signal, hint, false),
+  });
 };
