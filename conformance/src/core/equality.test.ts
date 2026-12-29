@@ -5,6 +5,31 @@ import { impl } from "@/support/harness";
 
 const { contentEquals } = impl.core;
 
+/** Nodes that each point at the next, the last one back at the first. */
+const ring = (values: readonly number[]) => {
+  const nodes = values.map((value) => ({ next: {}, value }));
+  for (const [index, node] of nodes.entries()) {
+    node.next = nodes[(index + 1) % nodes.length] ?? node;
+  }
+  return nodes[0];
+};
+
+/** 40 arrays, each holding the next one `width` times, around `leaf`. */
+const layered = (width: number, leaf: unknown): unknown => {
+  let value = leaf;
+  for (let level = 0; level < 40; level += 1) {
+    value = Array<unknown>(width).fill(value);
+  }
+  return value;
+};
+
+/** A long list with one row marked read. */
+const longList = (readId: number) =>
+  Array.from({ length: 60_000 }, (_, id) => ({
+    id,
+    meta: { read: id === readId },
+  }));
+
 describe("contentEquals", () => {
   test("compares arrays and plain objects by content, recursively", () => {
     expect(contentEquals({ a: [1, { b: "x" }] }, { a: [1, { b: "x" }] })).toBe(
@@ -78,5 +103,61 @@ describe("contentEquals", () => {
     const b: { self?: unknown; n: number } = { n: 1 };
     b.self = b;
     expect(contentEquals(a, b)).toBe(true);
+  });
+
+  test("a cycle equals the same cycle unrolled, and differs when any lap would", () => {
+    expect(contentEquals(ring([1, 2]), ring([1, 2, 1, 2, 1, 2]))).toBe(true);
+    expect(contentEquals(ring([1, 1]), ring([1, 1, 1]))).toBe(true);
+    expect(contentEquals(ring([1, 2]), ring([1, 2, 1]))).toBe(false);
+    const long = Array.from({ length: 5000 }, (_, index) => index);
+    expect(contentEquals(ring(long), ring(long))).toBe(true);
+    expect(contentEquals(ring(long), ring([...long.slice(0, -1), -1]))).toBe(
+      false
+    );
+  });
+
+  test("compares values nested deeper than the call stack", () => {
+    const wrappers: ((inner: unknown) => unknown)[] = [
+      (inner) => [inner],
+      (inner) => ({ inner }),
+      (inner) => new Map([["inner", inner]]),
+    ];
+    for (const wrap of wrappers) {
+      const nested = (leaf: number) => {
+        let value: unknown = leaf;
+        for (let level = 0; level < 100_000; level += 1) {
+          value = wrap(value);
+        }
+        return value;
+      };
+      expect(contentEquals(nested(1), nested(1))).toBe(true);
+      expect(contentEquals(nested(1), nested(2))).toBe(false);
+    }
+  });
+
+  // Walking every path through these would take 2 ** 40 or 10 ** 40 steps.
+  test("compares a node reached along many paths without walking every path", () => {
+    for (const width of [2, 10]) {
+      const graph = layered(width, { leaf: 1 });
+      expect(contentEquals(graph, structuredClone(graph))).toBe(true);
+      expect(contentEquals(graph, layered(width, { leaf: 2 }))).toBe(false);
+    }
+  });
+
+  // Comparing the members on even a few thousand of the paths would outlast the test's timeout many times over.
+  test("compares a large Set reached along many paths without comparing it on each", () => {
+    const members = Array.from({ length: 300_000 }, (_, index) => index);
+    const graph = layered(2, new Set(members));
+    expect(contentEquals(graph, layered(2, new Set(members)))).toBe(true);
+    expect(contentEquals(graph, layered(2, new Set([...members, -1])))).toBe(
+      false
+    );
+  });
+
+  test("finds a difference anywhere in a long list", () => {
+    expect(contentEquals(longList(-1), longList(-1))).toBe(true);
+    for (const changed of [0, 30_000, 59_999]) {
+      expect(contentEquals(longList(-1), longList(changed))).toBe(false);
+    }
   });
 });
