@@ -159,7 +159,8 @@ export const routeOpen = (
   if (shown === null) {
     return null;
   }
-  core.context.loaders.start(link, "open");
+  // The tab needs it from now on, so a hover that ends does not abort it.
+  core.context.loaders.start(link, "open")?.own();
   return placeTab(core, shown, link, options, signal).then((written) =>
     written ? "presented" : "dropped"
   );

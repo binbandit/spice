@@ -122,7 +122,8 @@ export const keyedOpen = (
   if (key === null) {
     return null;
   }
-  core.context.loaders.start(link, "open");
+  // The tab needs it from now on, so a hover that ends does not abort it.
+  core.context.loaders.start(link, "open")?.own();
   const known = core.keyedRowOf(route.id, key);
   const id = known ?? rowForKey(core, route, key, [link]);
   if (known !== null) {

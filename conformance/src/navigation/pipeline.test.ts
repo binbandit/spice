@@ -479,6 +479,43 @@ describe("prepare", () => {
     expect(loaded).toEqual(["0"]);
   });
 
+  test("a hover that ends does not abort the loader of the tab it opened", async () => {
+    const signals: AbortSignal[] = [];
+    const doc = entrypoint<{ readonly id: string }, string>(
+      "/features/doc/workspace",
+      {
+        loader: (_link, { signal }) => {
+          signals.push(signal);
+          return deferred<string>().promise;
+        },
+        params: idParams,
+        tileset: true,
+      }
+    );
+    const grid = entrypoint<{ readonly tilesetId: string }>(
+      "/features/grid/workspace",
+      {
+        params: paramsSchema(type({ tilesetId: "string" })),
+        tileset: { role: "route" },
+      }
+    );
+    const { actions } = runtimeOf([doc, grid]);
+    const first = doc.declaration.link({ id: "a" });
+    const hovered = doc.declaration.link({ id: "b" });
+    actions.createTileset(first, {
+      active: 0,
+      id: "p1",
+      kind: "pane",
+      tabs: [first],
+      window: "main",
+    });
+    await flushMicrotasks();
+    const leave = actions.prepare(hovered);
+    expect(await actions.open(hovered)).toBe("presented");
+    leave();
+    expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+  });
+
   test("prepare warms the link that an open would show", async () => {
     const loaded: string[] = [];
     const page = entrypoint<{ readonly id: string }, string>(
