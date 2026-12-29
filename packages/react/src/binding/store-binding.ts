@@ -12,8 +12,9 @@ import {
 
 import { Binding } from "@/binding/binding";
 import type { ResourceLike } from "@/binding/guards";
-import { evaluate } from "@/binding/shown";
-import type { Equality, Selector, Shown } from "@/binding/shown";
+import { PendingRead } from "@/binding/pending-read";
+import { cellFor, evaluate, show } from "@/binding/shown";
+import type { Cell, Equality, Selector } from "@/binding/shown";
 import { resolveDeclaration, targetOf } from "@/binding/source";
 import type {
   Declared,
@@ -42,20 +43,24 @@ export const useBoundValue = (
   selector: Selector | undefined,
   equals: Equality | undefined
 ): unknown => {
-  const [cell, setCell] = useState<Shown>(() => evaluate(target, selector));
+  const [state, setCell] = useState<Cell>(() => evaluate(target, selector));
   // `setCell` never changes identity, so this is one binding per component.
   const binding = useMemo(() => new Binding(setCell), [setCell]);
-  const shown = binding.forRender(cell, target, selector, equals);
-  const { store } = shown;
+  const cell = cellFor(state, target, selector);
+  const shown = show(cell, selector, equals);
+  const { snapshot, store } = cell;
 
   useInsertionEffect(() => binding.hold(store), [binding, store]);
+  useInsertionEffect(() => binding.land(state), [binding, state]);
   useLayoutEffect(() => {
-    binding.settle(target, selector, equals, cell, shown);
-  }, [binding, target, selector, equals, cell, shown]);
+    binding.settle(target, selector, equals, state, cell, shown);
+  }, [binding, target, selector, equals, state, cell, shown]);
   useEffect(() => binding.observe(store), [binding, store]);
 
   // `use` runs on every render, so a render that suspended and one that resumes call the same hooks in order.
-  const settled = use(shown.kind === "pending" ? shown.read.thenable : noWait);
+  const settled = use(
+    snapshot instanceof PendingRead ? snapshot.thenable : noWait
+  );
   if (shown.kind === "pending") {
     return selector === undefined ? settled : selector(settled);
   }

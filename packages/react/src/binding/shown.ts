@@ -9,66 +9,47 @@ import { brandedSymbol } from "@/brand";
 export type Selector = (value: unknown) => unknown;
 export type Equality = (a: unknown, b: unknown) => boolean;
 
+// Stands in for a snapshot a cell does not have: reading it threw, or the binding let it go.
 const unread: unique symbol = Symbol(brandedSymbol("binding.unread"));
 
 interface ShownBase {
-  readonly store: ReadableStore<unknown>;
   readonly version: number;
   readonly selector: Selector | undefined;
 }
 
-/** One render's view of a store: the snapshot it read at `version` and what the selector made of it. */
+/**
+ * What one render shows: what `selector` made of the snapshot at `version`. It does not hold that snapshot, because
+ * React keeps the last two renders of a component alive for as long as it stays mounted.
+ */
 export type Shown =
-  | (ShownBase & {
-      readonly kind: "value";
-      readonly snapshot: unknown;
-      readonly value: unknown;
-    })
-  | (ShownBase & {
-      readonly kind: "error";
-      readonly snapshot: unknown;
-      readonly error: unknown;
-    })
-  | (ShownBase & { readonly kind: "pending"; readonly read: PendingRead });
+  | (ShownBase & { readonly kind: "value"; readonly value: unknown })
+  | (ShownBase & { readonly kind: "error"; readonly error: unknown })
+  | (ShownBase & { readonly kind: "pending" });
 
-/** Compare what a render would see without discarding a newer snapshot or version. */
-export const sameSelection = (
-  base: Shown,
-  next: Shown,
-  equals: Equality | undefined
-): boolean => {
-  if (base.store !== next.store) {
-    return false;
-  }
-  switch (next.kind) {
-    case "pending": {
-      return base.kind === "pending" && base.read === next.read;
-    }
-    case "error": {
-      return base.kind === "error" && Object.is(base.error, next.error);
-    }
-    default: {
-      return (
-        base.kind === "value" && (equals ?? Object.is)(base.value, next.value)
-      );
-    }
-  }
-};
+/**
+ * A binding's React state: the newest delivered snapshot that reads as `shown`. Only commits and deliveries change
+ * one. A render never does, since React may throw that render away.
+ */
+export interface Cell {
+  readonly store: ReadableStore<unknown>;
+  version: number;
+  snapshot: unknown;
+  shown: Shown;
+}
 
 const select = (
-  store: ReadableStore<unknown>,
   version: number,
   snapshot: unknown,
   selector: Selector | undefined
 ): Shown => {
   if (snapshot instanceof PendingRead) {
-    return { kind: "pending", read: snapshot, selector, store, version };
+    return { kind: "pending", selector, version };
   }
   try {
     const value = selector === undefined ? snapshot : selector(snapshot);
-    return { kind: "value", selector, snapshot, store, value, version };
+    return { kind: "value", selector, value, version };
   } catch (error) {
-    return { error, kind: "error", selector, snapshot, store, version };
+    return { error, kind: "error", selector, version };
   }
 };
 
@@ -76,29 +57,94 @@ const select = (
 export const evaluate = (
   target: Target,
   selector: Selector | undefined
-): Shown => {
+): Cell => {
   const store = storeOf(target);
   const version = store.version();
   let snapshot: unknown;
   try {
     snapshot = readTarget(target);
   } catch (error) {
-    return { error, kind: "error", selector, snapshot: unread, store, version };
+    const shown: Shown = { error, kind: "error", selector, version };
+    return { shown, snapshot: unread, store, version };
   }
-  return select(store, version, snapshot, selector);
+  const shown = select(version, snapshot, selector);
+  return { shown, snapshot, store, version };
 };
 
-/** Re-selects the snapshot `shown` already holds with a new selector (no new read, so no tearing). */
-export const rebase = (
-  shown: Shown,
+/** `next` with the value `base` already shows when both are equal, so its identity is kept. Null when they differ. */
+export const keepEqual = (
+  base: Shown,
+  next: Shown,
+  equals: Equality | undefined
+): Shown | null => {
+  switch (next.kind) {
+    case "pending": {
+      return base.kind === "pending" ? next : null;
+    }
+    case "error": {
+      return base.kind === "error" && Object.is(base.error, next.error)
+        ? next
+        : null;
+    }
+    default: {
+      if (
+        base.kind !== "value" ||
+        !(equals ?? Object.is)(base.value, next.value)
+      ) {
+        return null;
+      }
+      return Object.is(base.value, next.value)
+        ? next
+        : { ...next, value: base.value };
+    }
+  }
+};
+
+/** The cell a render reads: the one in React state, or a fresh read when that one cannot answer. */
+export const cellFor = (
+  state: Cell,
   target: Target,
   selector: Selector | undefined
+): Cell =>
+  state.store !== storeOf(target) ||
+  (state.snapshot === unread && state.shown.selector !== selector)
+    ? evaluate(target, selector)
+    : state;
+
+/** What `selector` shows of a cell. It selects from the snapshot the cell holds (no new read, so no tearing). */
+export const show = (
+  cell: Cell,
+  selector: Selector | undefined,
+  equals: Equality | undefined
 ): Shown => {
-  if (shown.kind === "pending") {
-    return shown;
+  if (cell.shown.selector === selector) {
+    return cell.shown;
   }
-  if (shown.snapshot === unread) {
-    return evaluate(target, selector);
+  const next = select(cell.version, cell.snapshot, selector);
+  return keepEqual(cell.shown, next, equals) ?? next;
+};
+
+/** Moves a cell on to a newer delivery that shows the same, which lets its older snapshot go. False if it differs. */
+export const advance = (
+  cell: Cell,
+  next: Cell,
+  equals: Equality | undefined
+): boolean => {
+  // Another first load suspends on its own promise, so it needs a render.
+  if (next.shown.kind === "pending" && next.snapshot !== cell.snapshot) {
+    return false;
   }
-  return select(shown.store, shown.version, shown.snapshot, selector);
+  const shown = keepEqual(cell.shown, next.shown, equals);
+  if (shown === null) {
+    return false;
+  }
+  cell.version = next.version;
+  cell.snapshot = next.snapshot;
+  cell.shown = shown;
+  return true;
+};
+
+/** Lets the snapshot of a cell React no longer renders go. */
+export const release = (cell: Cell): void => {
+  cell.snapshot = unread;
 };

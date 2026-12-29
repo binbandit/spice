@@ -4,7 +4,14 @@
 import { describe, expect, test } from "bun:test";
 
 import { act, screen } from "@testing-library/react";
-import { StrictMode, Suspense, use, useLayoutEffect, useState } from "react";
+import {
+  StrictMode,
+  Suspense,
+  startTransition,
+  use,
+  useLayoutEffect,
+  useState,
+} from "react";
 
 import type { Commit, HoldableStore } from "@/impl/types";
 import { deferred, flushMicrotasks, never } from "@/support/async";
@@ -97,6 +104,39 @@ const renderSuspendingReader = (store: HoldableStore<number>) => {
     </Suspense>
   );
 };
+
+/** Suspends forever while `held`, so a transition that turns it on stays pending. */
+const Held = ({ held }: { readonly held: boolean }) => {
+  if (held) {
+    use(never);
+  }
+  return null;
+};
+
+const HeldAtOne = ({ store }: { readonly store: HoldableStore<Pair> }) => (
+  <Held held={useStoreValue(store, selectA) === 1} />
+);
+
+/** Counts how many of the snapshots passed through `track` are still in memory. */
+const trackedSnapshots = () => {
+  const refs: WeakRef<object>[] = [];
+  const track = <T extends object>(snapshot: T): T => {
+    refs.push(new WeakRef(snapshot));
+    return snapshot;
+  };
+  const countLive = async () => {
+    // A tracked snapshot stays alive until the task that created its WeakRef ends.
+    await flushMicrotasks();
+    Bun.gc(true);
+    await flushMicrotasks();
+    Bun.gc(true);
+    return refs.filter((ref) => ref.deref() !== undefined).length;
+  };
+  return { countLive, track };
+};
+// The collector may miss the odd snapshot, so the tests write far more of them than they allow to stay.
+const fewSnapshots = 3;
+const manyWrites = 60;
 
 /** A resource whose reads are answered by hand. */
 const manualResource = () => {
@@ -245,6 +285,68 @@ describe("delivery", () => {
     await actOn(() => rerender(view(true)));
     await actOn(() => rerender(view(true)));
     expect(screen.getByText("2")).toBeTruthy();
+  });
+
+  test("a write between a selector change and layout that only the new selector sees is shown", async () => {
+    const store = createStore<Pair>({ a: 0, b: 1 });
+    const Writer = ({ active }: { readonly active: boolean }) => {
+      useLayoutEffect(() => {
+        if (active) {
+          store.set({ a: 0, b: 2 });
+        }
+      }, [active]);
+      return null;
+    };
+    const view = (active: boolean) => (
+      <>
+        <Writer active={active} />
+        <PairReader store={store} select={active ? selectB : selectA} />
+      </>
+    );
+    const { rerender } = await renderInAct(view(false));
+    await actOn(() => rerender(view(true)));
+    expect(screen.getByText("2")).toBeTruthy();
+  });
+
+  test("a selector change while a transition is pending sees the latest skipped write, not the transition", async () => {
+    const store = createStore<Pair>({ a: 0, b: 1 });
+    const view = (select: (pair: Pair) => number) => (
+      <Suspense fallback={<span>fallback</span>}>
+        <HeldAtOne store={store} />
+        <PairReader store={store} select={select} />
+      </Suspense>
+    );
+    const { rerender } = await renderInAct(view(selectA));
+    await actOn(() => store.set({ a: 0, b: 2 }));
+    await actOn(() => store.set({ a: 1, b: 3 }, { commit: "transition" }));
+    await actOn(() => rerender(view(selectB)));
+    expect(screen.getByText("2")).toBeTruthy();
+    await actOn(() => store.set({ a: 2, b: 4 }));
+    expect(screen.getByText("4")).toBeTruthy();
+  });
+
+  test("a render React throws away leaves the committed reader and its selector alone", async () => {
+    const store = createStore<Pair>({ a: 0, b: 1 });
+    const commits: unknown[] = [];
+    const Reader = ({ field }: { readonly field: keyof Pair }) => {
+      const value = useStoreValue(store, (pair) => pair[field]);
+      useCommitLog(commits, `${field}${value}`);
+      return null;
+    };
+    const view = (field: keyof Pair, held: boolean) => (
+      <Suspense fallback={<span>fallback</span>}>
+        <Reader field={field} />
+        <Held held={held} />
+      </Suspense>
+    );
+    const { rerender } = await renderInAct(view("a", false));
+    await actOn(() => startTransition(() => rerender(view("b", true))));
+    await actOn(() => store.set({ a: 0, b: 2 }));
+    expect(commits).toEqual(["a0"]);
+    await actOn(() => store.set({ a: 3, b: 2 }));
+    expect(commits).toEqual(["a0", "a3"]);
+    await actOn(() => rerender(view("b", false)));
+    expect(commits).toEqual(["a0", "a3", "b2"]);
   });
 
   test("a selector error on a skipped snapshot reaches the boundary and a retry recovers", async () => {
@@ -415,6 +517,76 @@ describe("delivery", () => {
     expect(screen.getByText("A")).toBeTruthy();
     await actOn(() => rerender(<Reader field="b" />));
     expect(screen.getByText("B")).toBeTruthy();
+  });
+});
+
+describe("readers keep only the snapshot they may still need", () => {
+  test("selections that last changed at different times all let their old snapshots go, without a render", async () => {
+    const { countLive, track } = trackedSnapshots();
+    const store = createStore(track({ n: 0, title: "same" }));
+    const commits: unknown[] = [];
+    const Reader = ({ from }: { readonly from: number }) => {
+      const label = useStoreValue(store, ({ n, title }) =>
+        n < from ? "early" : title
+      );
+      useCommitLog(commits, from);
+      return <span>{label}</span>;
+    };
+    // Each reader has its own parent element. React then keeps the state from before a reader's last render.
+    const rows = Array.from({ length: 20 }, (_, from) => (
+      <p key={from}>
+        <Reader from={from} />
+      </p>
+    ));
+    await renderInAct(rows);
+    for (let n = 1; n <= manyWrites; n += 1) {
+      act(() => store.set(track({ n, title: "same" })));
+    }
+    expect(screen.getAllByText("same")).toHaveLength(rows.length);
+    // Every reader mounts once, and all but the first change their selection once.
+    expect(commits).toHaveLength(rows.length * 2 - 1);
+    expect(await countLive()).toBeLessThanOrEqual(fewSnapshots);
+  });
+
+  test("a selection that never changes does not keep the render that first made it", async () => {
+    const { countLive, track } = trackedSnapshots();
+    const frames = createStore(track({ key: "title", n: 0 }));
+    const labels = createStore<Record<string, string>>({ title: "label" });
+    const Reader = () => {
+      const frame = useStoreValue(frames);
+      // This selector closes over `frame`, so keeping the selector would keep that frame.
+      const label = useStoreValue(labels, (all) => all[frame.key]);
+      return (
+        <span>
+          {label} {frame.n}
+        </span>
+      );
+    };
+    const { rerender } = await renderInAct(null);
+    // One more reader mounts with every frame, so each makes its first selection from another one.
+    for (let n = 1; n <= manyWrites; n += 1) {
+      act(() => frames.set(track({ key: "title", n })));
+      rerender(Array.from({ length: n }, (_, index) => <Reader key={index} />));
+    }
+    expect(screen.getAllByText(`label ${manyWrites}`)).toHaveLength(manyWrites);
+    expect(await countLive()).toBeLessThanOrEqual(fewSnapshots);
+  });
+
+  test("a reader in a hidden Activity lets old snapshots go too", async () => {
+    const { countLive, track } = trackedSnapshots();
+    const store = createStore<Pair>(track({ a: 0, b: 0 }));
+    const view = (mode: "visible" | "hidden") => (
+      <Gate mode={mode}>
+        <PairReader store={store} select={selectA} />
+      </Gate>
+    );
+    const { container, rerender } = await renderInAct(view("visible"));
+    await actOn(() => rerender(view("hidden")));
+    for (let a = 1; a <= manyWrites; a += 1) {
+      act(() => store.set(track({ a, b: 0 })));
+    }
+    expect(container.textContent).toBe(`${manyWrites}`);
+    expect(await countLive()).toBeLessThanOrEqual(fewSnapshots);
   });
 });
 
