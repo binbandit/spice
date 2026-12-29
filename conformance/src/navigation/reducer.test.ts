@@ -4,7 +4,7 @@ import { describe, expect, test } from "bun:test";
 
 import { type } from "arktype";
 
-import type { Link } from "@/impl/navigation-types";
+import type { Link, NavigationEvent } from "@/impl/navigation-types";
 import { flushMicrotasks } from "@/support/async";
 import { brand } from "@/support/brand";
 import { entrypoint, paramsSchema } from "@/support/catalog";
@@ -338,5 +338,85 @@ describe("transition types", () => {
         event.kind === "default" ? event.command.kind : "transition"
       )
     ).toEqual(["open-pending", "transition"]);
+  });
+});
+
+const chatLink = (id: string) => chat.declaration.link({ id });
+
+/** A default event's command, or `transition`. */
+const heardAs = (event: NavigationEvent): string =>
+  event.kind === "default" ? event.command.kind : event.kind;
+
+describe("store events", () => {
+  test("every listener hears every event in dispatch order, while a listener's own dispatch commits at once", async () => {
+    const { actions, runtime, state } = slots();
+    await actions.open(search.declaration.link());
+    const heard: string[] = [];
+    // Closes the overlay whenever the workspace moves.
+    runtime.store.subscribe((event) => {
+      if (event.kind === "transition") {
+        void actions.close("overlay");
+        expect(state().surfaces.overlay?.committed).toBeNull();
+        expect(runtime.store.getState().overlay).toBeNull();
+      }
+    });
+    runtime.store.subscribe((event) => heard.push(heardAs(event)));
+    await actions.open(chatLink("a"));
+    expect(heard).toEqual(["open-pending", "transition", "close"]);
+    expect(runtime.navigation.get()).toBe(runtime.store.getState());
+  });
+
+  test("a listener that throws keeps no event from the others; dispatch throws its first error once all are delivered", () => {
+    const { runtime, state } = slots();
+    const { dispatch, subscribe } = runtime.store;
+    const heard: string[] = [];
+    let failures = 0;
+    subscribe((event) => {
+      if (event.kind === "transition") {
+        dispatch({ history: "push", kind: "close", surface: "workspace" });
+      }
+      failures += 1;
+      throw new Error(`failure ${failures}`);
+    });
+    subscribe((event) => heard.push(heardAs(event)));
+    const open = () =>
+      dispatch(
+        { history: "push", kind: "open", link: chatLink("a") },
+        "transition"
+      );
+    expect(thrown(open).message).toBe("failure 1");
+    expect(heard).toEqual(["transition", "close"]);
+    expect(state().surfaces.workspace?.committed).toBeNull();
+    expect(thrown(open).message).toBe("failure 3");
+    expect(heard).toEqual(["transition", "close", "transition", "close"]);
+  });
+
+  test("a listener added during delivery hears what is dispatched from then on; a removed one hears nothing more", () => {
+    const { runtime } = slots();
+    const { dispatch, subscribe } = runtime.store;
+    const late: string[] = [];
+    const removed: string[] = [];
+    const hearLate = (event: NavigationEvent) => late.push(heardAs(event));
+    const stops: (() => void)[] = [];
+    subscribe((event) => {
+      if (event.kind === "transition") {
+        dispatch({ history: "push", kind: "close", surface: "workspace" });
+        for (const stop of stops) {
+          stop();
+        }
+        subscribe(hearLate);
+        dispatch({ history: "push", kind: "open", link: chatLink("b") });
+      }
+    });
+    stops.push(
+      subscribe((event) => removed.push(heardAs(event))),
+      subscribe(hearLate)
+    );
+    dispatch(
+      { history: "push", kind: "open", link: chatLink("a") },
+      "transition"
+    );
+    expect(late).toEqual(["open"]);
+    expect(removed).toEqual([]);
   });
 });

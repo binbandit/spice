@@ -23,15 +23,19 @@ export type NavigationEvent =
   | { readonly kind: "default"; readonly command: NavigationCommand }
   | { readonly kind: "transition"; readonly types: readonly string[] };
 
+type Listener = (event: NavigationEvent) => void;
+
 export interface NavigationStore<S extends Surfaces = Surfaces> {
   readonly getState: () => PresentedState<S>;
   readonly getCanonicalSnapshot: () => CanonicalState;
   /** The state `command` would produce, without committing it. */
   readonly preview: (command: NavigationCommand) => CanonicalState;
+  /**
+   * Commits `command` at once. Listeners hear events in dispatch order: a dispatch made by a listener is delivered
+   * after the event that listener is hearing.
+   */
   readonly dispatch: (command: NavigationCommand, kind?: DispatchKind) => void;
-  readonly subscribe: (
-    listener: (event: NavigationEvent) => void
-  ) => Unsubscribe;
+  readonly subscribe: (listener: Listener) => Unsubscribe;
 }
 
 const initialState = (
@@ -82,7 +86,42 @@ export const createNavigationStore = (
 ): NavigationStore => {
   let state = initialState(kinds, idle, context);
   let presented = presentState(state, null);
-  const listeners = new Set<(event: NavigationEvent) => void>();
+  const listeners = new Set<Listener>();
+  // What is still to deliver, each event with the listeners subscribed when it was dispatched.
+  const queue: {
+    readonly event: NavigationEvent;
+    readonly audience: readonly Listener[];
+  }[] = [];
+  let delivering = false;
+
+  /**
+   * Delivers the queue, including what listeners add to it meanwhile. A listener that throws keeps nothing from the
+   * rest: the first error is rethrown once everything is delivered.
+   */
+  const deliver = (): void => {
+    if (delivering) {
+      return;
+    }
+    delivering = true;
+    let failure: { readonly error: unknown } | null = null;
+    for (const { audience, event } of queue) {
+      for (const listener of audience) {
+        if (listeners.has(listener)) {
+          try {
+            listener(event);
+          } catch (error) {
+            failure ??= { error };
+          }
+        }
+      }
+    }
+    queue.length = 0;
+    delivering = false;
+    if (failure !== null) {
+      throw failure.error;
+    }
+  };
+
   return {
     dispatch: (command, kind = "default") => {
       const next = reduce(state, command, context);
@@ -95,19 +134,18 @@ export const createNavigationStore = (
           : { command, kind };
       state = next;
       presented = presentState(state, presented);
-      // A snapshot: a listener added while this event goes out hears the next one, not this one.
-      // oxlint-disable-next-line unicorn/no-useless-spread -- the copy is the snapshot
-      for (const listener of [...listeners]) {
-        listener(event);
-      }
+      queue.push({ audience: [...listeners], event });
+      deliver();
     },
     getCanonicalSnapshot: () => state,
     getState: () => presented,
     preview: (command) => reduce(state, command, context),
     subscribe: (listener) => {
-      listeners.add(listener);
+      // Its own function per subscription: one added again must not hear what was queued before.
+      const subscribed: Listener = (event) => listener(event);
+      listeners.add(subscribed);
       return () => {
-        listeners.delete(listener);
+        listeners.delete(subscribed);
       };
     },
   };
