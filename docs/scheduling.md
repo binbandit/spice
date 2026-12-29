@@ -5,8 +5,8 @@
 | Policy | What it does |
 | --- | --- |
 | `createTaskBoundaryPolicy({ name, boundary: "microtask" \| "task" })` | `arm(fn)` runs at the boundary; `settled()` resolves there. Spice's own store boundaries are built on it. |
-| `createDeadlinePolicy({ name, timeoutMs })` | `run(work(signal), signal?)` rejects with `DeadlineExceededError` and aborts `work`'s signal. |
-| `createRetryPolicy({ name, maxAttempts \| mode: "until-signal", initialDelayMs, maxDelayMs, backoffFactor?, jitter?, shouldRetry? })` | `runWithRetry(run(attempt, signal), signal?)`; `RetryExhaustedError` carries the last error as `cause`. |
+| `createDeadlinePolicy({ name, timeoutMs, keepEventLoopAlive? })` | `run(work(signal), signal?)` rejects with `DeadlineExceededError` and aborts `work`'s signal. |
+| `createRetryPolicy({ name, maxAttempts \| mode: "until-signal", initialDelayMs, maxDelayMs, backoffFactor?, jitter?, shouldRetry?, keepEventLoopAlive? })` | `runWithRetry(run(attempt, signal), signal?)`; `RetryExhaustedError` carries the last error as `cause`. |
 | `createDebouncePolicy({ name, delayMs })` | `wrap(fn)` runs the latest call after a quiet period. |
 | `createIdlePolicy({ name, idleMs })` | `arm(fn)` with `kick()` to postpone. |
 | `createTtlPolicy({ name, ttlMs })` | `arm(key, fn)` per key: expiry timers. |
@@ -42,6 +42,10 @@ export const pull = (signal: AbortSignal) =>
     signal
   );
 ```
+
+In a script or CLI, `runWithRetry` keeps the process alive while it waits between attempts, and a deadline's `run` keeps it alive until the work settles or the deadline passes. Aborting the signal a run was given releases the process at once, so give the deadline the same signal as the retry, as `pull` does. For background work that must not hold a process open, such as a reconnect loop, pass `keepEventLoopAlive: false` to both policies.
+
+Work armed on a task boundary also holds the process until it runs. A retry policy's `schedule()` on its own never does, and neither do the debounce, idle, TTL and cadence policies, a cadence's backoff included.
 
 Polling while something is shown, slower when the window is in the background and paused while it is hidden:
 

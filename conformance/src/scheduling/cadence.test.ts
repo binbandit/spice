@@ -380,6 +380,8 @@ describe("failures", () => {
     await advance(1000);
     await advance(100);
     expect(ticks).toEqual([0, 1000, 1100, 1300, 2300, 2400]);
+    // Neither the intervals nor the backoff keep the process alive.
+    expect(clock.keepsAlive).not.toContain(true);
   });
 });
 

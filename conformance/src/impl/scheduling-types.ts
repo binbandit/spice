@@ -13,7 +13,7 @@ export interface SchedulingClock extends Clock {
 }
 export interface BoundaryPolicy {
   readonly name: string;
-  /** Runs `fn` once at the boundary unless disposed first. */
+  /** Runs `fn` once at the boundary unless disposed first; the process stays alive until then. */
   readonly arm: (fn: () => void) => Disposable;
   /** Resolves at the next boundary. */
   readonly settled: () => Promise<void>;
@@ -48,6 +48,8 @@ export interface RetryPolicyOptions {
     error: unknown,
     attempt: number
   ) => DelayHint | undefined;
+  /** Whether `runWithRetry` keeps the process alive between attempts. Default true. */
+  readonly keepEventLoopAlive?: boolean;
   readonly clock?: SchedulingClock;
 }
 export interface RetryPolicy {
@@ -195,7 +197,11 @@ export interface SchedulingApi {
     options: Named & { readonly boundary: "microtask" | "task" }
   ) => BoundaryPolicy;
   readonly createDeadlinePolicy: (
-    options: Named & { readonly timeoutMs: number }
+    options: Named & {
+      readonly timeoutMs: number;
+      /** Whether `run` keeps the process alive until it settles. Default true. */
+      readonly keepEventLoopAlive?: boolean;
+    }
   ) => DeadlinePolicy;
   readonly createRetryPolicy: (options: RetryPolicyOptions) => RetryPolicy;
   readonly createDebouncePolicy: (
