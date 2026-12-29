@@ -40,7 +40,7 @@ src/
 
 1. **Data flows one way: backend -> edge -> store -> component.** Components never call edges or `fetch`. They read stores (`useStoreValue`, `useMemberValue`, `useMemberSnapshot`) and call commands from `useStoreHandle(declaration)`.
 2. **Stores load on demand.** Start subscriptions in `onObserved` (return the cleanup), read through resources. Never load in a component effect.
-3. **Commits.** Use `default` for direct responses to input, `transition` (the default for resources and `ingest`) for data from the backend.
+3. **Commits.** Use `default` for direct responses to input, `transition` (the default for resources and `ingest`) for data from the backend. Select values that must match in one `useStoreValue` call (with `contentEquals`): separate reads can briefly differ while a transition renders.
 4. **Name every store** (`name` for the handle's `value` store, `<name>.<part>` for the rest, `<family>:<key>` for members) so devtools and agents can find it.
 5. **Change the contract in `src/edges/` first**, then the handler in `src/backend/`, then the store. The server validates arguments; `fail(code, detail)` for expected failures.
 6. **Screens are files.** `src/features/<feature>/<slot>/entrypoint.ts` + `view.tsx`. Never hand-register routes. Use `<Link to={entry.link(params)}>` and `useAppNavigation()`.

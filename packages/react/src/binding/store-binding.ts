@@ -13,7 +13,7 @@ import {
 import { Binding } from "@/binding/binding";
 import type { ResourceLike } from "@/binding/guards";
 import { PendingRead } from "@/binding/pending-read";
-import { cellFor, evaluate, show } from "@/binding/shown";
+import { cellFor, evaluate, show, visible } from "@/binding/shown";
 import type { Cell, Equality, Selector } from "@/binding/shown";
 import { resolveDeclaration, targetOf } from "@/binding/source";
 import type {
@@ -35,39 +35,46 @@ const noWait = Object.assign(Promise.resolve(undefined), {
 });
 
 /**
- * Binds the calling component to a target. Each render shows one cell (one snapshot), so a component never tears;
- * a changed selector includes any skipped delivery, and a changed store reads fresh.
+ * Binds the calling component to a target. Each render shows one reading (one snapshot). A changed selector includes
+ * skipped deliveries, except a transition that other readers still wait for, and a changed store reads fresh.
  */
 export const useBoundValue = (
   target: Target,
   selector: Selector | undefined,
   equals: Equality | undefined
 ): unknown => {
-  const [state, setCell] = useState<Cell>(() => evaluate(target, selector));
+  const [state, setCell] = useState<Cell>(() => ({
+    ahead: null,
+    now: evaluate(target, selector),
+  }));
   // `setCell` never changes identity, so this is one binding per component.
   const binding = useMemo(() => new Binding(setCell), [setCell]);
   const cell = cellFor(state, target, selector);
-  const shown = show(cell, selector, equals);
-  const { snapshot, store } = cell;
+  const reading = visible(cell);
+  const shown = show(reading, selector, equals);
+  const { snapshot, store, version } = reading;
 
   useInsertionEffect(() => binding.hold(store), [binding, store]);
-  useInsertionEffect(() => binding.land(state), [binding, state]);
+  useInsertionEffect(() => {
+    binding.commit(target, selector, equals, state, cell, version, shown);
+  }, [binding, target, selector, equals, state, cell, version, shown]);
   useLayoutEffect(() => {
-    binding.settle(target, selector, equals, state, cell, shown);
-  }, [binding, target, selector, equals, state, cell, shown]);
+    binding.catchUp(state, shown);
+  }, [binding, state, shown]);
   useEffect(() => binding.observe(store), [binding, store]);
 
   // `use` runs on every render, so a render that suspended and one that resumes call the same hooks in order.
   const settled = use(
     snapshot instanceof PendingRead ? snapshot.thenable : noWait
   );
-  if (shown.kind === "pending") {
+  const { result } = shown;
+  if (result.kind === "pending") {
     return selector === undefined ? settled : selector(settled);
   }
-  if (shown.kind === "error") {
-    throw shown.error;
+  if (result.kind === "error") {
+    throw result.error;
   }
-  return shown.value;
+  return result.value;
 };
 
 type Equals<T> = (a: T, b: T) => boolean;

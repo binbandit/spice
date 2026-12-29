@@ -289,6 +289,7 @@ Then look at the feature in a real browser, light and dark, at real size. A feat
 - **Throwing plain errors from `read`.** Only `ClassifiedFailure` becomes a `failed` snapshot; anything else rejects as a bug. Map expected failures (`EdgeCallFailure` codes) to `ClassifiedFailure` inside `read`.
 - **Writing a store during render with a default commit.** Use `{ commit: "transition" }`.
 - **Selectors that build new objects** re-render every commit unless you pass `contentEquals` (or your own `equals`).
+- **Separate reads of one store** can briefly differ while a transition renders. Select values that must match in one call.
 - **Families without `keep`** never release members.
 - **Loaders that ignore `signal`.** A superseded open waits for its loader; honor the signal.
 - **Params that are not plain data** (class instances, `Date`, functions) give a link with no text; keep params JSON-shaped.

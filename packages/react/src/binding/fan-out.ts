@@ -8,7 +8,8 @@ import type {
 import { startTransition } from "react";
 
 export interface Receiver {
-  readonly deliver: (store: ReadableStore<unknown>, kind: CommitKind) => void;
+  /** Returns whether the selection changed, so that React has to render. */
+  readonly deliver: (fanOut: FanOut, kind: CommitKind) => boolean;
 }
 
 /**
@@ -16,25 +17,40 @@ export interface Receiver {
  * commit is delivered to all of them inside one `startTransition`.
  */
 export class FanOut {
-  readonly #store: ReadableStore<unknown>;
+  readonly store: ReadableStore<unknown>;
   readonly #receivers = new Set<Receiver>();
   #release: Unsubscribe | null = null;
   #observers = 0;
   #observation: Unsubscribe | null = null;
+  // The newest version a reader asked React to show in a transition, and the newest one React committed for a reader.
+  #requested = 0;
+  #landed = 0;
 
   constructor(store: ReadableStore<unknown>) {
-    this.#store = store;
+    this.store = store;
   }
 
   get holdable(): boolean {
-    return isHoldableStore(this.#store);
+    return isHoldableStore(this.store);
+  }
+
+  /**
+   * Whether a render may go past `version`: a newer one is on screen already, or no reader waits for a transition, whose
+   * data an urgent render must not show.
+   */
+  isPast(version: number): boolean {
+    return this.#landed > version || this.#landed >= this.#requested;
+  }
+
+  land(version: number): void {
+    this.#landed = Math.max(this.#landed, version);
   }
 
   /** Holdable stores are joined through `holdCommits` (no demand); others through `subscribeCommits`. */
   join(receiver: Receiver): Unsubscribe {
     this.#receivers.add(receiver);
     if (this.#receivers.size === 1) {
-      const store = this.#store;
+      const { store } = this;
       this.#release = isHoldableStore(store)
         ? store.holdCommits(this.#onCommit)
         : store.subscribeCommits(this.#onCommit);
@@ -50,7 +66,7 @@ export class FanOut {
   /** Counts a binding whose passive effects are mounted; the first one creates demand on the store. */
   observe(): Unsubscribe {
     this.#observers += 1;
-    const store = this.#store;
+    const { store } = this;
     if (this.#observers === 1 && isHoldableStore(store)) {
       this.#observation = store.observeWork();
     }
@@ -68,22 +84,29 @@ export class FanOut {
     };
   }
 
+  /** Delivers the store's current value to every reader in one transition. */
+  deliverTransition(): void {
+    startTransition(() => {
+      if (this.#deliver("transition")) {
+        this.#requested = this.store.version();
+      }
+    });
+  }
+
   readonly #onCommit = (commit: Commit): void => {
     if (commit.kind === "transition") {
-      startTransition(this.#deliverTransition);
+      this.deliverTransition();
     } else {
       this.#deliver("default");
     }
   };
 
-  readonly #deliverTransition = (): void => {
-    this.#deliver("transition");
-  };
-
-  #deliver(kind: CommitKind): void {
+  #deliver(kind: CommitKind): boolean {
+    let rendering = false;
     for (const receiver of this.#receivers) {
-      receiver.deliver(this.#store, kind);
+      rendering = receiver.deliver(this, kind) || rendering;
     }
+    return rendering;
   }
 }
 

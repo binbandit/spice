@@ -1,8 +1,8 @@
 import type { CommitKind, ReadableStore, Unsubscribe } from "@usespice/core";
 
 import { fanOutFor } from "@/binding/fan-out";
-import type { Receiver } from "@/binding/fan-out";
-import { advance, evaluate, keepEqual, release, show } from "@/binding/shown";
+import type { FanOut, Receiver } from "@/binding/fan-out";
+import { evaluate, release, show } from "@/binding/shown";
 import type { Cell, Equality, Selector, Shown } from "@/binding/shown";
 import type { Target } from "@/binding/source";
 
@@ -17,13 +17,17 @@ import type { Target } from "@/binding/source";
  */
 export class Binding implements Receiver {
   readonly #setCell: (cell: Cell) => void;
-  // The cells React may still render, oldest first: the committed one, then those waiting in its queue. Deliveries
-  // compare against the last one.
-  readonly #cells: Cell[] = [];
+  // The last cell given to React, which deliveries compare against. The earlier ones React may still render are the
+  // committed one and those waiting in its queue, oldest first.
+  #last: Cell | null = null;
+  readonly #earlier: Cell[] = [];
   #target: Target | null = null;
   #selector: Selector | undefined;
   #equals: Equality | undefined;
+  // The last cell waits for a transition.
   #transitionPending = false;
+  // The committed render left out a transition that its selector would show differently.
+  #leftBehind = false;
 
   constructor(setCell: (cell: Cell) => void) {
     this.#setCell = setCell;
@@ -36,53 +40,79 @@ export class Binding implements Receiver {
   }
 
   /**
-   * Insertion effect, which unlike a layout effect also runs in hidden Activity trees: `cell` is the committed state.
-   * React applies a state queue in order, so no later render goes back to a cell before it.
+   * Insertion effect, so it also runs in hidden Activity trees (and must not set state): React committed a render that
+   * showed `shown` from `cell` at `version`, with `state` as its state. That is the baseline for deliveries from here.
    */
-  land(cell: Cell): void {
-    const landed = this.#cells.indexOf(cell);
-    if (landed === -1) {
-      // The first commit: the cell came from `useState`, not from a delivery.
-      this.#cells.push(cell);
-      return;
-    }
-    for (const older of this.#cells.splice(0, landed)) {
-      release(older);
-    }
-    if (cell === this.#cells.at(-1)) {
-      this.#transitionPending = false;
-    }
-  }
-
-  /** Layout effect: what this commit rendered (`shown`, from `cell`) becomes the baseline for deliveries. */
-  settle(
+  commit(
     target: Target,
     selector: Selector | undefined,
     equals: Equality | undefined,
     state: Cell,
     cell: Cell,
+    version: number,
     shown: Shown
   ): void {
     this.#target = target;
     this.#selector = selector;
     this.#equals = equals;
     if (cell !== state) {
-      // The store changed, so this render read the new one. React's state follows it from here.
-      this.#present(cell, "default");
+      // The render read the store afresh. React's state takes that over, and cells still in its queue are out of date.
+      if (this.#last !== null) {
+        this.#earlier.push(this.#last);
+      }
+      this.#release(this.#earlier.length);
+      this.#last = state;
+      state.now = cell.now;
+      release(cell);
+    } else if (this.#last === null) {
+      this.#last = state;
+    } else {
+      // React applies a state queue in order, so it never goes back to a cell before the committed one.
+      const older =
+        state === this.#last
+          ? this.#earlier.length
+          : this.#earlier.indexOf(state);
+      if (older > 0) {
+        this.#release(older);
+        fanOutFor(state.now.store).land(version);
+      }
+    }
+    if (state === this.#last) {
+      this.#transitionPending = false;
+    }
+    if (state.ahead?.version === version) {
+      state.now = state.ahead;
+      state.ahead = null;
+    }
+    const { ahead, now } = state;
+    // A delivery may have moved the cell on after this render, compared with the previous selector only.
+    const latest =
+      now.version === version ? shown : show(now, selector, equals, shown);
+    state.now = { ...now, shown: latest };
+    if (ahead !== null) {
+      const next = show(ahead, selector, equals, latest);
+      this.#leftBehind = next.result !== latest.result;
+      state.ahead = this.#leftBehind ? null : { ...ahead, shown: next };
+    }
+  }
+
+  /** Layout effect: asks for another render when this one showed less than was delivered. */
+  catchUp(state: Cell, shown: Shown): void {
+    if (state !== this.#last) {
+      // A newer cell is waiting, and its render selects again.
       return;
     }
-    if (shown.version === cell.version) {
-      cell.shown = shown;
-      return;
-    }
-    // A delivery moved the cell on between this render and its layout, compared with the previous selector only. When a
-    // newer cell is already waiting, its render selects again anyway.
-    const latest = show(cell, selector, equals);
-    const kept = keepEqual(shown, latest, equals);
-    if (kept !== null) {
-      cell.shown = kept;
-    } else if (cell === this.#cells.at(-1)) {
-      this.#present({ ...cell, shown: latest }, "default");
+    if (shown.result !== state.now.shown.result) {
+      this.#render({ ...state }, "default");
+    } else if (this.#leftBehind) {
+      const fanOut = fanOutFor(state.now.store);
+      if (fanOut.isPast(state.now.version)) {
+        // A transition landed with this commit.
+        this.deliver(fanOut, "default");
+      } else {
+        // Every reader takes part, because React commits transitions together only if they share a component's state.
+        fanOut.deliverTransition();
+      }
     }
   }
 
@@ -95,8 +125,9 @@ export class Binding implements Receiver {
     const fanOut = fanOutFor(store);
     const leave = fanOut.holdable ? null : fanOut.join(this);
     const stopObserving = fanOut.observe();
-    if (store.version() !== this.#cells.at(-1)?.version) {
-      this.deliver(store, "default");
+    const newest = this.#last?.ahead ?? this.#last?.now;
+    if (store.version() !== newest?.version) {
+      this.deliver(fanOut, "default");
     }
     return () => {
       stopObserving();
@@ -104,23 +135,49 @@ export class Binding implements Receiver {
     };
   }
 
-  deliver(store: ReadableStore<unknown>, kind: CommitKind): void {
+  deliver(fanOut: FanOut, kind: CommitKind): boolean {
     const target = this.#target;
-    const last = this.#cells.at(-1);
-    // Before its first layout effect a binding has not committed anything to compare against.
-    if (target === null || last?.store !== store) {
-      return;
+    const last = this.#last;
+    // Before its first commit a binding has nothing to compare against.
+    if (target === null || last?.now.store !== fanOut.store) {
+      return false;
     }
-    const next = evaluate(target, this.#selector);
-    // Confirm even an equal selection when a transition is pending so an urgent render sees the newer version.
-    if (this.#transitionPending || !advance(last, next, this.#equals)) {
-      this.#present(next, kind);
+    this.#leftBehind = false;
+    if (last.ahead !== null && fanOut.isPast(last.now.version)) {
+      last.now = last.ahead;
     }
+    last.ahead = null;
+    const { now } = last;
+    const next = evaluate(target, this.#selector, this.#equals, now.shown);
+    if (next.shown.result !== now.shown.result) {
+      this.#render({ ahead: null, now: next }, kind);
+      return true;
+    }
+    if (kind === "transition") {
+      last.ahead = next;
+    } else {
+      last.now = next;
+    }
+    if (this.#transitionPending) {
+      // Ask again for the cell that waits: an urgent delivery must show now, and another transition must land together
+      // with the ones before it.
+      this.#render(last, kind);
+    }
+    return false;
   }
 
-  #present(next: Cell, kind: CommitKind): void {
-    this.#cells.push(next);
+  #render(cell: Cell, kind: CommitKind): void {
+    if (this.#last !== null && this.#last !== cell) {
+      this.#earlier.push(this.#last);
+    }
+    this.#last = cell;
     this.#transitionPending = kind === "transition";
-    this.#setCell(next);
+    this.#setCell(cell);
+  }
+
+  #release(count: number): void {
+    for (const cell of this.#earlier.splice(0, count)) {
+      release(cell);
+    }
   }
 }
