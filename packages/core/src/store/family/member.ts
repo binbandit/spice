@@ -134,14 +134,16 @@ export class Member<K, M> implements MemberEntry<K, M> {
    */
   #askKeep(): void {
     const { keep } = this.#host.spec;
-    if (keep === undefined || this.#phase !== "live") {
+    if (keep === undefined || this.#phase !== "live" || this.#held > 0) {
       return;
     }
+    this.#endKeep();
     let ended = false;
     let cancel: ObservedCleanup = releaseNothing;
     const end = () => {
       if (!ended) {
         ended = true;
+        this.#endKeep = releaseNothing;
         cancel?.();
       }
     };

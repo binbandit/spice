@@ -242,6 +242,23 @@ describe("collection", () => {
     expect(family.get().has("a")).toBe(true);
   });
 
+  test("a listener that briefly holds a member as it is added leaves one keep waiting", () => {
+    const log: string[] = [];
+    const kept = createStore(
+      storeFamily<string, Store<number>>({
+        create: () => createStore(0),
+        keep: () => {
+          log.push("ask");
+          return () => log.push("cancel");
+        },
+      }),
+      { name: "kept" }
+    );
+    kept.subscribe(() => memberOf(kept, "a").subscribe(() => {})());
+    memberOf(kept, "a");
+    expect(log).toEqual(["ask", "cancel", "ask"]);
+  });
+
   test("each time keep is asked it is cancelled once: when the member is held again, collected or disposed", () => {
     const log: string[] = [];
     const collects: (() => void)[] = [];
