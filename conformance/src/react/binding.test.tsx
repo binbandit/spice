@@ -3,7 +3,7 @@
 
 import { describe, expect, test } from "bun:test";
 
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import {
   StrictMode,
   Suspense,
@@ -120,25 +120,39 @@ const HeldAtOne = ({ store }: { readonly store: HoldableStore<Pair> }) => (
   <Held held={useStoreValue(store, selectA) === 1} />
 );
 
-/** Reads `a` twice once `both` is set (`b` before that), and suspends while the first read is above `limit`. */
-const TwoReads = ({
+/** Shows nothing, but logs what each commit read. */
+const LoggedReader = ({
+  commits,
   store,
-  both,
-  limit,
+  select,
+}: {
+  readonly commits: unknown[];
+  readonly store: HoldableStore<Pair>;
+  readonly select: (pair: Pair) => number;
+}) => {
+  useCommitLog(commits, useStoreValue(store, select));
+  return null;
+};
+
+const elsewhere = createStore<Pair>({ a: 0, b: 0 });
+const waysToLeave = [
+  "unmounts",
+  "switches stores",
+  "hits an error boundary",
+] as const;
+/** Holds a transition that sets `a` to 1, until `leaves` takes the reader that waits for it away. */
+const HeldUntilItLeaves = ({
+  store,
+  leaves,
 }: {
   readonly store: HoldableStore<Pair>;
-  readonly both: boolean;
-  readonly limit: number;
+  readonly leaves: (typeof waysToLeave)[number] | undefined;
 }) => {
-  const left = useStoreValue(store, selectA);
-  const right = useStoreValue(store, both ? selectA : selectB);
-  if (left > limit) {
-    use(never);
+  if (leaves === "hits an error boundary") {
+    throw new Error("gone");
   }
-  return (
-    <span>
-      {left},{right}
-    </span>
+  return leaves === "unmounts" ? null : (
+    <HeldAtOne store={leaves === undefined ? store : elsewhere} />
   );
 };
 
@@ -162,22 +176,13 @@ const trackedSnapshots = () => {
 // The collector may miss the odd snapshot, so the tests write far more of them than they allow to stay.
 const fewSnapshots = 3;
 const manyWrites = 60;
+const newestAndOneOlder = 2;
 
 /** Makes `manyWrites` writes one after another, each with its own React update. */
 const writeEach = async (write: (count: number) => void) => {
   for (let count = 1; count <= manyWrites; count += 1) {
     // oxlint-disable-next-line no-await-in-loop -- each write needs to land before the next one
     await actOn(() => write(count));
-  }
-};
-
-/** Lets React schedule its own work, so a transition renders in time slices that other tasks can interrupt. */
-const withoutAct = async (run: () => Promise<void>) => {
-  Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", false);
-  try {
-    await run();
-  } finally {
-    Reflect.set(globalThis, "IS_REACT_ACT_ENVIRONMENT", true);
   }
 };
 
@@ -351,25 +356,6 @@ describe("delivery", () => {
     expect(screen.getByText("2")).toBeTruthy();
   });
 
-  test("a write during the render of a selector change is shown when only the new selector sees it", async () => {
-    const store = createStore<Pair>({ a: 0, b: 1 });
-    const Writer = ({ value }: { readonly value: number }) => {
-      if (store.get().b !== value) {
-        store.set({ a: 0, b: value });
-      }
-      return null;
-    };
-    const view = (select: (pair: Pair) => number, value: number) => (
-      <>
-        <PairReader select={select} store={store} />
-        <Writer value={value} />
-      </>
-    );
-    const { rerender } = await renderInAct(view(selectA, 1));
-    await actOn(() => rerender(view(selectB, 2)));
-    expect(screen.getByText("2")).toBeTruthy();
-  });
-
   test("a selector change while a transition is pending sees the latest skipped write, not the transition", async () => {
     const store = createStore<Pair>({ a: 0, b: 1 });
     const view = (select: (pair: Pair) => number) => (
@@ -387,142 +373,47 @@ describe("delivery", () => {
     expect(screen.getByText("4")).toBeTruthy();
   });
 
-  test("reads that switch to one field agree while transitions they skipped are pending", async () => {
-    const store = createStore<Pair>({ a: 0, b: 0 });
-    const view = (both: boolean) => (
-      <Suspense fallback={<span>fallback</span>}>
-        <TwoReads both={both} limit={0} store={store} />
-      </Suspense>
-    );
-    const { rerender } = await renderInAct(view(false));
-    // The second read skips the first two transitions and waits for the third.
-    await actOn(() => store.set({ a: 1, b: 0 }, { commit: "transition" }));
-    await actOn(() => store.set({ a: 2, b: 0 }, { commit: "transition" }));
-    await actOn(() => store.set({ a: 3, b: 1 }, { commit: "transition" }));
-    await actOn(() => rerender(view(true)));
-    expect(screen.getByText("0,0")).toBeTruthy();
-  });
-
-  test("reads that switch to one field agree on a transition that already landed", async () => {
-    const store = createStore<Pair>({ a: 0, b: 0 });
-    const view = (both: boolean) => (
-      <Suspense fallback={<span>fallback</span>}>
-        <TwoReads both={both} limit={1} store={store} />
-      </Suspense>
-    );
-    const { rerender } = await renderInAct(view(false));
-    // The second read skips the first transition, which lands, and waits for the second.
-    await actOn(() => store.set({ a: 1, b: 0 }, { commit: "transition" }));
-    await actOn(() => store.set({ a: 2, b: 1 }, { commit: "transition" }));
-    await actOn(() => rerender(view(true)));
-    expect(screen.getByText("1,1")).toBeTruthy();
-  });
-
-  test("a selector change shows a transition the reader skipped at once when none waits", async () => {
-    const store = createStore<Pair>({ a: 0, b: 1 });
-    const commits: unknown[] = [];
-    const Reader = ({
-      select,
-    }: {
-      readonly select: (pair: Pair) => number;
-    }) => {
-      useCommitLog(commits, useStoreValue(store, select));
-      return null;
-    };
-    const { rerender } = await renderInAct(<Reader select={selectA} />);
-    await actOn(() => store.set({ a: 0, b: 2 }, { commit: "transition" }));
-    await actOn(() => rerender(<Reader select={selectB} />));
-    expect(commits).toEqual([0, 2]);
-  });
-
-  test("a selector change does not show a transition the reader skipped before the other readers do", async () => {
-    const store = createStore<Pair>({ a: 0, b: 1 });
-    const HeldAtTwo = () => <Held held={useStoreValue(store, selectB) === 2} />;
-    const view = (select: (pair: Pair) => number) => (
-      <Suspense fallback={<span>fallback</span>}>
-        <HeldAtTwo />
-        <PairReader select={select} store={store} />
-        <PairReader select={selectB} store={store} />
-      </Suspense>
-    );
-    const { container, rerender } = await renderInAct(view(selectA));
-    await actOn(() => store.set({ a: 0, b: 2 }, { commit: "transition" }));
-    await actOn(() => rerender(view(selectB)));
-    expect(container.textContent).toBe("11");
-    await actOn(() => store.set({ a: 0, b: 3 }, { commit: "transition" }));
-    expect(container.textContent).toBe("33");
-  });
-
-  test("a selector change shows nothing older than what landed while a newer transition waits", async () => {
-    const store = createStore<Pair>({ a: 0, b: 0 });
-    // Publishes the second transition while React renders the first, and keeps the time slice busy until it ends.
-    const Interrupted = () => {
-      const a = useStoreValue(store, selectA);
-      if (a === 1 && store.get().b === 0) {
-        store.set({ a: 1, b: 1 }, { commit: "transition" });
-        Bun.sleepSync(20);
-      }
-      return <span>{a}</span>;
-    };
-    const HeldAtB = () => <Held held={useStoreValue(store, selectB) === 1} />;
-    const view = (select: (pair: Pair) => number) => (
-      <Suspense fallback={<span>fallback</span>}>
-        <Interrupted />
-        <HeldAtB />
-        <PairReader select={select} store={store} />
-      </Suspense>
-    );
-    const { container, rerender } = await renderInAct(view(() => 0));
-    await withoutAct(async () => {
-      store.set({ a: 1, b: 0 }, { commit: "transition" });
-      await waitFor(() => expect(container.textContent).toBe("10"));
-    });
-    await actOn(() => rerender(view(selectA)));
-    expect(container.textContent).toBe("11");
-  });
-
-  test("a transition that changes a value and a selector never paints readers that disagree", async () => {
-    const store = createStore<Pair>({ a: 0, b: 0 });
-    const field = createStore<"a" | "b">("a");
-    const painted: (string | null)[] = [];
-    const App = () => {
-      const select = useStoreValue(field) === "a" ? selectA : selectB;
-      return (
-        <>
-          <PairReader select={selectB} store={store} />
+  test.each([
+    ["lands", { a: 1, b: 0 }],
+    ["gives way to a newer one", { a: 2, b: 0 }],
+    ["is overtaken by an urgent write", { a: 2, b: 0 }],
+  ] as const)(
+    "separate reads agree again once a pending transition %s",
+    async (ending, last) => {
+      const { countLive, track } = trackedSnapshots();
+      const store = createStore<Pair>(track({ a: 0, b: 0 }));
+      const gate = deferred<undefined>();
+      const HeldUntilOpen = () => {
+        if (useStoreValue(store, selectA) === 1) {
+          use(gate.promise);
+        }
+        return null;
+      };
+      const view = (select: (pair: Pair) => number) => (
+        <Suspense fallback={<span>fallback</span>}>
+          <HeldUntilOpen />
+          <PairReader select={selectA} store={store} />
           <PairReader select={select} store={store} />
-        </>
+        </Suspense>
       );
-    };
-    const { container } = await renderInAct(<App />);
-    const observer = new MutationObserver(() => {
-      painted.push(container.textContent);
-    });
-    observer.observe(container, { characterData: true, subtree: true });
-    await withoutAct(async () => {
-      store.set({ a: 0, b: 1 }, { commit: "transition" });
-      field.set("b", { commit: "transition" });
-      await waitFor(() => expect(container.textContent).toBe("11"));
-    });
-    observer.disconnect();
-    expect(painted).toEqual(["11"]);
-  });
-
-  test("transitions a suspended reader skips stay pending for the other readers", async () => {
-    const store = createStore<Pair>({ a: 0, b: 0 });
-    const { container } = await renderInAct(
-      <Suspense fallback={<span>fallback</span>}>
-        <HeldAtOne store={store} />
-        <PairReader store={store} select={selectA} />
-        <PairReader store={store} select={selectB} />
-      </Suspense>
-    );
-    await actOn(() => store.set({ a: 1, b: 0 }, { commit: "transition" }));
-    await actOn(() => store.set({ a: 1, b: 1 }, { commit: "transition" }));
-    expect(container.textContent).toBe("00");
-    await actOn(() => store.set({ a: 2, b: 1 }, { commit: "transition" }));
-    expect(container.textContent).toBe("21");
-  });
+      const { container, rerender } = await renderInAct(view(selectB));
+      await actOn(() =>
+        store.set(track({ a: 1, b: 0 }), { commit: "transition" })
+      );
+      await actOn(() => rerender(view(selectA)));
+      await actOn(() => {
+        if (ending === "lands") {
+          gate.resolve(undefined);
+        } else {
+          store.set(track({ ...last }), {
+            commit: ending.startsWith("gives") ? "transition" : "default",
+          });
+        }
+      });
+      expect(container.textContent).toBe(`${last.a}${last.a}`);
+      expect(await countLive()).toBe(1);
+    }
+  );
 
   test("a render React throws away leaves the committed reader and its selector alone", async () => {
     const store = createStore<Pair>({ a: 0, b: 1 });
@@ -575,31 +466,20 @@ describe("delivery", () => {
     expect(screen.getByText("3")).toBeTruthy();
   });
 
-  test("a transition left waiting on a store does not come back after a switch to another store and back", async () => {
+  test("a reader that switches stores while a transition waits follows the new store", async () => {
     const first = createStore<Pair>({ a: 0, b: 0 });
-    const second = createStore<Pair>({ a: 9, b: 9 });
-    const gate = deferred<undefined>();
-    const HeldUntilOpen = () => {
-      if (useStoreValue(first, selectB) === 1) {
-        use(gate.promise);
-      }
-      return null;
-    };
+    const second = createStore<Pair>({ a: 8, b: 8 });
     const view = (store: HoldableStore<Pair>) => (
       <Suspense fallback={<span>fallback</span>}>
-        <HeldUntilOpen />
+        <HeldAtOne store={first} />
         <PairReader select={selectA} store={store} />
       </Suspense>
     );
     const { container, rerender } = await renderInAct(view(first));
-    await actOn(() => first.set({ a: 1, b: 1 }, { commit: "transition" }));
+    await actOn(() => first.set({ a: 1, b: 0 }, { commit: "transition" }));
     await actOn(() => rerender(view(second)));
-    await actOn(() => first.set({ a: 2, b: 1 }, { commit: "transition" }));
-    await actOn(() => rerender(view(first)));
-    await actOn(() => gate.resolve(undefined));
-    expect(container.textContent).toBe("2");
-    await actOn(() => first.set({ a: 3, b: 1 }));
-    expect(container.textContent).toBe("3");
+    await actOn(() => second.set({ a: 9, b: 9 }));
+    expect(container.textContent).toBe("9");
   });
 
   test("skipped versions stay local to their store and mount under StrictMode", async () => {
@@ -637,22 +517,6 @@ describe("delivery", () => {
     await actOn(() => store.set({ a: 2, b: 2 }));
     expect(commits).toEqual([1, 2]);
     expect(screen.getByText("a 2")).toBeTruthy();
-  });
-
-  test("an equal selection does not re-render after a transition landed either", async () => {
-    const store = createStore<Pair>({ a: 0, b: 0 });
-    const rendered: number[] = [];
-    const Reader = () => {
-      const a = useStoreValue(store, selectA);
-      rendered.push(a);
-      return <span>{a}</span>;
-    };
-    await renderInAct(<Reader />);
-    await actOn(() => store.set({ a: 1, b: 0 }, { commit: "transition" }));
-    expect(rendered).toEqual([0, 1]);
-    await actOn(() => store.set({ a: 1, b: 1 }));
-    await actOn(() => store.set({ a: 1, b: 2 }, { commit: "transition" }));
-    expect(rendered).toEqual([0, 1]);
   });
 
   test("a custom equals decides whether a new selection re-renders", async () => {
@@ -756,9 +620,9 @@ describe("delivery", () => {
   test("28. a write between render and the passive effect is caught up by version, with one commit hold", async () => {
     const inner = createStore(0, { name: "early" });
     const { counts, store } = countingStore(inner);
-    // Runs before the reader holds commits, so this publish is not delivered to it.
+    // Runs between the reader's render and its passive effect.
     const EarlyWriter = () => {
-      useInsertionEffect(() => {
+      useLayoutEffect(() => {
         inner.set(1);
       }, []);
       return null;
@@ -772,6 +636,75 @@ describe("delivery", () => {
     );
     expect(screen.getByText("value 1")).toBeTruthy();
     expect(counts.holds).toBe(1);
+  });
+
+  test("a write before the reader joined its store is caught up", async () => {
+    const store = createStore(0);
+    const EarlyWriter = () => {
+      useInsertionEffect(() => {
+        store.set(1);
+      }, []);
+      return null;
+    };
+    const Reader = () => <span>value {useStoreValue(store)}</span>;
+    await renderInAct(
+      <>
+        <EarlyWriter />
+        <Reader />
+      </>
+    );
+    expect(screen.getByText("value 1")).toBeTruthy();
+  });
+
+  test("a store whose read throws is not read twice in one render", async () => {
+    const restore = muteConsoleError();
+    const calls: string[] = [];
+    const broken: HoldableStore<number> = {
+      ...countingStore(createStore(0)).store,
+      get: () => {
+        calls.push("read");
+        throw new Error("no read");
+      },
+    };
+    const Reader = () => {
+      calls.push("render");
+      return <span>{useStoreValue(broken)}</span>;
+    };
+    await renderInAct(
+      <ErrorBoundary>
+        <Reader />
+      </ErrorBoundary>
+    );
+    restore();
+    expect(screen.getByText("caught: no read")).toBeTruthy();
+    expect(calls).toContain("read");
+    expect(calls.join(" ")).not.toContain("read read");
+  });
+
+  test("a store whose read starts to throw reaches the boundary with that error, whatever the selector", async () => {
+    const restore = muteConsoleError();
+    const inner = createStore({ n: 0 });
+    const store: HoldableStore<{ readonly n: number }> = {
+      ...countingStore(inner).store,
+      get: () => {
+        const value = inner.get();
+        if (value.n > 0) {
+          throw new Error("no read");
+        }
+        return value;
+      },
+    };
+    const Reader = () => (
+      <span>{useStoreValue(store, ({ n }) => n.toFixed(1))}</span>
+    );
+    await renderInAct(
+      <ErrorBoundary>
+        <Reader />
+      </ErrorBoundary>
+    );
+    await actOn(() => inner.set({ n: 1 }));
+    restore();
+    expect(screen.getByText("caught: no read")).toBeTruthy();
   });
 
   test("components reading one store share one commit hold and one observation", async () => {
@@ -879,29 +812,6 @@ describe("readers keep only the snapshot they may still need", () => {
     expect(await countLive()).toBeLessThanOrEqual(fewSnapshots);
   });
 
-  test("readers that skipped only transitions let their old snapshots go too", async () => {
-    const { countLive, track } = trackedSnapshots();
-    const store = createStore(track({ n: 0 }));
-    const readers = Array.from({ length: 20 }, (_, from) => from);
-    const Reader = ({ from }: { readonly from: number }) => (
-      <span>
-        {useStoreValue(store, ({ n }) => (n < from ? "early" : "on"))}
-      </span>
-    );
-    await renderInAct(
-      readers.map((from) => (
-        <p key={from}>
-          <Reader from={from} />
-        </p>
-      ))
-    );
-    await writeEach((n) => {
-      store.set(track({ n }), { commit: "transition" });
-    });
-    expect(screen.getAllByText("on")).toHaveLength(readers.length);
-    expect(await countLive()).toBeLessThanOrEqual(fewSnapshots);
-  });
-
   test("a suspended reader does not keep a snapshot of every equal transition that follows", async () => {
     const { countLive, track } = trackedSnapshots();
     const store = createStore<Pair>(track({ a: 0, b: 0 }));
@@ -915,6 +825,82 @@ describe("readers keep only the snapshot they may still need", () => {
     });
     expect(await countLive()).toBeLessThanOrEqual(fewSnapshots);
   });
+
+  test.each(waysToLeave)(
+    "a transition is over for the other readers when the one it suspended %s",
+    async (leaves) => {
+      const restore = muteConsoleError();
+      const { countLive, track } = trackedSnapshots();
+      const store = createStore<Pair>(track({ a: 0, b: 0 }));
+      const commits: unknown[] = [];
+      const view = (
+        count: number,
+        select: (pair: Pair) => number,
+        left?: typeof leaves
+      ) => (
+        <>
+          <ErrorBoundary>
+            <Suspense fallback={<span>fallback</span>}>
+              <HeldUntilItLeaves leaves={left} store={store} />
+            </Suspense>
+          </ErrorBoundary>
+          {Array.from({ length: count }, (_, index) => (
+            <p key={index}>
+              <LoggedReader commits={commits} select={select} store={store} />
+            </p>
+          ))}
+        </>
+      );
+      const { rerender } = await renderInAct(view(1, selectB));
+      await actOn(() =>
+        store.set(track({ a: 1, b: 0 }), { commit: "transition" })
+      );
+      await actOn(() => rerender(view(1, selectB, leaves)));
+      // Each reader mounts on another snapshot and skips the transitions after it.
+      await writeEach((count) => {
+        store.set(track({ a: count + 1, b: 0 }), { commit: "transition" });
+        rerender(view(count, selectB, leaves));
+      });
+      expect(await countLive()).toBeLessThanOrEqual(newestAndOneOlder);
+      commits.length = 0;
+      await actOn(() => rerender(view(manyWrites, selectA, leaves)));
+      expect(commits).toEqual(Array(manyWrites).fill(manyWrites + 1));
+      restore();
+    }
+  );
+
+  test.each(waysToLeave)(
+    "a transition is over for a new root when the reader it suspended %s",
+    async (leaves) => {
+      const restore = muteConsoleError();
+      const { countLive, track } = trackedSnapshots();
+      const store = createStore<Pair>(track({ a: 0, b: 0 }));
+      const commits: unknown[] = [];
+      const first = (left?: typeof leaves) => (
+        <ErrorBoundary>
+          <Suspense fallback={<span>fallback</span>}>
+            <HeldUntilItLeaves leaves={left} store={store} />
+          </Suspense>
+        </ErrorBoundary>
+      );
+      const second = (select: (pair: Pair) => number) => (
+        <LoggedReader commits={commits} select={select} store={store} />
+      );
+      const { rerender } = await renderInAct(first());
+      await actOn(() =>
+        store.set(track({ a: 1, b: 0 }), { commit: "transition" })
+      );
+      await actOn(() => rerender(first(leaves)));
+      const root = await renderInAct(second(selectB));
+      await actOn(() =>
+        store.set(track({ a: 2, b: 0 }), { commit: "transition" })
+      );
+      expect(await countLive()).toBeLessThanOrEqual(newestAndOneOlder);
+      await actOn(() => root.rerender(second(selectA)));
+      expect(commits).toEqual([0, 2]);
+      restore();
+    }
+  );
 
   test("readers that switch to a store at different times keep no older snapshot", async () => {
     const { countLive, track } = trackedSnapshots();
@@ -935,22 +921,6 @@ describe("readers keep only the snapshot they may still need", () => {
       rerender([...after.slice(0, b), ...before.slice(b)]);
     });
     expect(container.textContent).toBe("1".repeat(manyWrites));
-    expect(await countLive()).toBeLessThanOrEqual(fewSnapshots);
-  });
-
-  test("readers that mount at different times skip transitions without keeping an older snapshot", async () => {
-    const { countLive, track } = trackedSnapshots();
-    const store = createStore<Pair>(track({ a: 1, b: 0 }));
-    const readers = Array.from({ length: manyWrites }, (_, index) => (
-      <p key={index}>
-        <PairReader select={selectA} store={store} />
-      </p>
-    ));
-    const { rerender } = await renderInAct(null);
-    await writeEach((b) => {
-      store.set(track({ a: 1, b }), { commit: "transition" });
-      rerender(readers.slice(0, b));
-    });
     expect(await countLive()).toBeLessThanOrEqual(fewSnapshots);
   });
 
@@ -1045,20 +1015,12 @@ describe("demand follows mounted effects", () => {
   test("a reader that was hidden from the start is revealed with the writes it missed", async () => {
     const store = createStore<Pair>({ a: 1, b: 1 });
     const commits: unknown[] = [];
-    const Reader = ({
-      select,
-    }: {
-      readonly select: (pair: Pair) => number;
-    }) => {
-      useCommitLog(commits, useStoreValue(store, select));
-      return null;
-    };
     const view = (
       mode: "visible" | "hidden",
       select: (pair: Pair) => number
     ) => (
       <Gate mode={mode}>
-        <Reader select={select} />
+        <LoggedReader commits={commits} select={select} store={store} />
       </Gate>
     );
     const { rerender } = await renderInAct(view("hidden", selectA));
@@ -1071,13 +1033,9 @@ describe("demand follows mounted effects", () => {
     const first = createStore<Pair>({ a: 1, b: 1 });
     const second = createStore<Pair>({ a: 5, b: 5 });
     const commits: unknown[] = [];
-    const Reader = ({ store }: { readonly store: HoldableStore<Pair> }) => {
-      useCommitLog(commits, useStoreValue(store, selectA));
-      return null;
-    };
     const view = (mode: "visible" | "hidden", store: HoldableStore<Pair>) => (
       <Gate mode={mode}>
-        <Reader store={store} />
+        <LoggedReader commits={commits} select={selectA} store={store} />
       </Gate>
     );
     const { rerender } = await renderInAct(view("visible", first));

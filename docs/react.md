@@ -4,9 +4,9 @@
 
 What every binding guarantees:
 
-- **One snapshot per read.** A `useStoreValue` call shows one snapshot of its store, never a mix. Separate reads of a store normally agree too, but while a `transition` commit is still rendering, a read that mounts, switches stores or changes its selector can briefly show another version than the rest. Select values that must match in one call.
-- **Equal selections skip renders.** A skipped write still updates the snapshot and version available to the next selector. Switching from a title to a body after a body-only edit shows the new body immediately, or together with the other readers if they still wait for that edit in a transition. Selector errors reach error boundaries during render.
-- **Demand follows passive effects.** A mounted reader observes the store; a reader in a hidden `<Activity>` stops observing (its loading and watching stop) but keeps receiving commits.
+- **One snapshot per read.** A `useStoreValue` call shows one snapshot of its store, never a mix. Separate reads of a store can show different versions until a pending `transition` commit lands, which takes a while if it suspends: a read that mounts, switches stores or changes its selector meanwhile can already show the newest value while the others still show the one before. Select values that must match in one call.
+- **Equal selections skip renders.** A skipped write still updates the snapshot and version available to the next selector. Switching from a title to a body after a body-only edit shows the new body immediately. Selector errors reach error boundaries during render.
+- **Demand follows passive effects.** A mounted reader observes the store; a reader in a hidden `<Activity>` stops observing (its loading and watching stop) but keeps receiving commits. A store of your own without `holdCommits` delivers none while hidden, so its reader catches up only after it is shown.
 - **One shared subscription per store**, however many components read it.
 - **Resource values suspend once.** The first load suspends and reloads keep showing the last settled snapshot. A direct snapshot read includes loading and never suspends.
 

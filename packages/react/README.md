@@ -3,9 +3,9 @@
 React 19 bindings for `@usespice/core` stores, built on `useState` and effects rather than `useSyncExternalStore`, so transition commits stay transitions.
 
 - Every store has **one shared commit subscription** (a fan-out) however many components read it. A `default` commit renders urgently; a `transition` commit is delivered inside one `startTransition`, so React can keep the shown UI and interrupt it.
-- Each read shows **one snapshot** of its store. While a transition is still rendering, a read that mounts, switches stores or changes its selector can briefly show another version than its siblings, so select values that must match in one call (with `contentEquals`).
-- An equal selection skips a render but retains the newest snapshot and version, and lets the older ones go. Changing the selector reads that snapshot immediately, unless other readers still wait for it in a transition: then they show it together. Selector errors reach React error boundaries.
-- **Demand follows passive effects**: a mounted reader observes the store (starting its loading); a reader in a hidden `<Activity>` stops observing but keeps receiving commits, and catches up by version when shown.
+- Each read shows **one snapshot** of its store. Separate reads can show different versions until a pending transition lands, however long it suspends: one that mounts, switches stores or changes its selector meanwhile can already show the newest value. Select values that must match in one call (with `contentEquals`).
+- An equal selection skips a render but retains the newest snapshot and version, and lets the older ones go. Changing the selector reads that snapshot immediately. Selector errors reach React error boundaries.
+- **Demand follows passive effects**: a mounted reader observes the store (starting its loading); a reader in a hidden `<Activity>` stops observing but keeps receiving commits, and catches up by version when shown. A store without `holdCommits` delivers none while hidden, so its reader only catches up after it is shown.
 - **Resource values** suspend on first load and keep showing the last settled snapshot during refresh. Use `useMemberSnapshot` to render a family member's loading state directly.
 
 ## API

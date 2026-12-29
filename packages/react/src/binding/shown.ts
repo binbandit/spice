@@ -1,6 +1,5 @@
 import type { ReadableStore } from "@usespice/core";
 
-import { fanOutFor } from "@/binding/fan-out";
 import { PendingRead } from "@/binding/pending-read";
 import { readTarget, storeOf } from "@/binding/source";
 import type { Target } from "@/binding/source";
@@ -10,7 +9,6 @@ import { brandedSymbol } from "@/brand";
 export type Selector = (value: unknown) => unknown;
 export type Equality = (a: unknown, b: unknown) => boolean;
 
-// Stands in for a snapshot that is not there: reading it threw, or no render needs it any more.
 const unread: unique symbol = Symbol(brandedSymbol("binding.unread"));
 
 type Result =
@@ -30,115 +28,102 @@ export interface Shown {
   readonly keptBy: Equality | undefined;
 }
 
-/** One read of a store: its snapshot at `version`, and what a selector shows of it. */
-export interface Reading {
-  readonly store: ReadableStore<unknown>;
-  readonly version: number;
-  readonly snapshot: unknown;
-  readonly shown: Shown;
-}
-
 /**
- * A binding's React state: a selection and the newest reading that shows it. Only commits and deliveries change a cell.
- * A render never does, since React may throw that render away.
+ * A binding's React state: the newest snapshot that reads as `shown`. Only commits and deliveries change a cell. A
+ * render never does, since React may throw that render away.
  */
 export interface Cell {
-  now: Reading;
-  /** A newer transition that shows the same. React may not have committed it for every reader yet. */
-  ahead: Reading | null;
+  /** Null once the cell is released. */
+  store: ReadableStore<unknown> | null;
+  version: number;
+  /** `unread` when reading the store threw. */
+  snapshot: unknown;
+  shown: Shown;
 }
 
-const failed = (
-  error: unknown,
-  selector: Selector | undefined,
-  base: Shown | undefined
-): Shown => {
-  const kept =
-    base?.result.kind === "error" && Object.is(base.result.error, error);
-  const result = kept ? base.result : { error, kind: "error" as const };
-  return { keptBy: undefined, result, selector };
+const resultOf = (
+  snapshot: unknown,
+  selector: Selector | undefined
+): Result => {
+  if (snapshot instanceof PendingRead) {
+    return { kind: "pending" };
+  }
+  try {
+    const value = selector === undefined ? snapshot : selector(snapshot);
+    return { kind: "value", value };
+  } catch (error) {
+    return { error, kind: "error" };
+  }
 };
 
-/** What `selector` shows of a snapshot. It shares the result of `base` when that is equal. */
-const select = (
-  snapshot: unknown,
+const sameResult = (a: Result, b: Result, equals: Equality = Object.is) => {
+  if (a.kind === "value" && b.kind === "value") {
+    return equals(a.value, b.value);
+  }
+  if (a.kind === "error" && b.kind === "error") {
+    return Object.is(a.error, b.error);
+  }
+  return a.kind === b.kind;
+};
+
+/** Shows `result`, or the result `base` already shows when the two are equal. */
+const shownFor = (
+  result: Result,
   selector: Selector | undefined,
   equals?: Equality,
   base?: Shown
 ): Shown => {
-  const before = base?.result;
-  if (snapshot instanceof PendingRead) {
-    const result =
-      before?.kind === "pending" ? before : { kind: "pending" as const };
+  if (base === undefined || !sameResult(base.result, result, equals)) {
     return { keptBy: undefined, result, selector };
   }
-  let value: unknown;
-  try {
-    value = selector === undefined ? snapshot : selector(snapshot);
-  } catch (error) {
-    return failed(error, selector, base);
-  }
-  if (
-    base === undefined ||
-    before?.kind !== "value" ||
-    !(equals ?? Object.is)(before.value, value)
-  ) {
-    return { keptBy: undefined, result: { kind: "value", value }, selector };
-  }
-  const keptBy = Object.is(before.value, value) ? undefined : equals;
-  return base.selector === selector && base.keptBy === keptBy
-    ? base
-    : { keptBy, result: before, selector };
+  const keptBy = sameResult(base.result, result) ? undefined : equals;
+  return { keptBy, result: base.result, selector };
 };
 
-/** Reads the target now. Errors become part of the reading, so they reach error boundaries during render. */
+/** Reads the target now. Errors become part of what is shown, so they reach error boundaries during render. */
 export const evaluate = (
   target: Target,
   selector: Selector | undefined,
   equals?: Equality,
   base?: Shown
-): Reading => {
+): Cell => {
   const store = storeOf(target);
   const version = store.version();
-  let snapshot: unknown;
+  let snapshot: unknown = unread;
+  let result: Result;
   try {
     snapshot = readTarget(target);
+    result = resultOf(snapshot, selector);
   } catch (error) {
-    const shown = failed(error, selector, base);
-    return { shown, snapshot: unread, store, version };
+    result = { error, kind: "error" };
   }
-  const shown = select(snapshot, selector, equals, base);
+  const shown = shownFor(result, selector, equals, base);
   return { shown, snapshot, store, version };
 };
 
-/** What `selector` shows of a reading. It selects from the snapshot at hand (no new read, so no tearing). */
+/** What `selector` shows of a cell. It selects from the snapshot at hand (no new read, so no tearing). */
 export const show = (
-  { shown, snapshot }: Reading,
+  { shown, snapshot }: Cell,
   selector: Selector | undefined,
   equals: Equality | undefined,
   base = shown
 ): Shown =>
-  shown.selector === selector &&
-  (shown.keptBy === undefined || shown.keptBy === equals)
+  snapshot === unread ||
+  (shown.selector === selector &&
+    (shown.keptBy === undefined || shown.keptBy === equals))
     ? shown
-    : select(snapshot, selector, equals, base);
+    : shownFor(resultOf(snapshot, selector), selector, equals, base);
 
-/** The cell a render reads: React's state, or a fresh one for another store or a missing snapshot. */
-export const cellFor = (
-  state: Cell,
-  target: Target,
-  selector: Selector | undefined
-): Cell =>
-  state.now.store === storeOf(target) && state.now.snapshot !== unread
-    ? state
-    : { ahead: null, now: evaluate(target, selector) };
+/** Moves a cell on to what `next` holds. */
+export const moveOn = (cell: Cell, next: Cell): void => {
+  cell.store = next.store;
+  cell.version = next.version;
+  cell.snapshot = next.snapshot;
+  cell.shown = next.shown;
+};
 
-/** The newest reading a render may show, which leaves out a transition that other readers may still wait for. */
-export const visible = ({ ahead, now }: Cell): Reading =>
-  ahead !== null && fanOutFor(now.store).isPast(now.version) ? ahead : now;
-
-/** Lets a cell's snapshots go. Should a render still get this cell, it reads the store again. */
+/** Lets go of what a cell holds. Should React still render it, that render reads the store again. */
 export const release = (cell: Cell): void => {
-  cell.now = { ...cell.now, snapshot: unread };
-  cell.ahead = null;
+  cell.store = null;
+  cell.snapshot = unread;
 };

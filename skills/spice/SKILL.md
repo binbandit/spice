@@ -171,7 +171,7 @@ test("the list loads", async () => {
 - `useStoreValue(declaration)` reads the handle's `value` (a store, or a resource as its settled snapshot); read other parts as `useStoreValue(useStoreHandle(declaration).list)`.
 - Only `ClassifiedFailure` thrown from `read` becomes a `failed` snapshot; other errors reject.
 - A resource read suspends on its first load: put it under `<Suspense>` (a screen's `loading.tsx` counts).
-- Selectors returning new arrays or objects need `contentEquals`. Select values that must match in one call: separate reads of a store can briefly differ while a transition renders.
+- Selectors returning new arrays or objects need `contentEquals`. Select values that must match in one call: separate reads of a store can differ until a pending transition lands.
 - Families without `keep` never collect members.
 - Without the React Compiler, give `useExternalCoupling` / `useVisibleCoupling` explicit `deps`, and keep `run` stable in `useKeyedCoupling` / `useVisibleKeyedCoupling`.
 - Loaders must honor their `signal`.
