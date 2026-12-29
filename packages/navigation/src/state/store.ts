@@ -99,30 +99,36 @@ export const createNavigationStore = (
   let delivering = false;
 
   /**
-   * Delivers the queue, including what listeners add to it meanwhile. A listener that throws keeps nothing from the
-   * rest: the first error is rethrown once everything is delivered.
+   * Tells `onCommit` about a commit, then delivers the queue, including what is added to it meanwhile. A dispatch made
+   * during that leaves its event to the dispatch already delivering, which also throws the first error of a listener
+   * or of its own `onCommit`, once everything is delivered.
    */
-  const deliver = (): void => {
+  const deliver = (kind: DispatchKind): void => {
     if (delivering) {
+      onCommit?.(kind);
       return;
     }
     delivering = true;
-    let failure: { readonly error: unknown } | null = null;
+    const failures: unknown[] = [];
+    const run = (step: () => void) => {
+      try {
+        step();
+      } catch (error) {
+        failures.push(error);
+      }
+    };
+    run(() => onCommit?.(kind));
     for (const { audience, event } of queue) {
       for (const listener of audience) {
         if (listeners.has(listener)) {
-          try {
-            listener(event);
-          } catch (error) {
-            failure ??= { error };
-          }
+          run(() => listener(event));
         }
       }
     }
     queue.length = 0;
     delivering = false;
-    if (failure !== null) {
-      throw failure.error;
+    if (failures.length > 0) {
+      throw failures[0];
     }
   };
 
@@ -139,11 +145,7 @@ export const createNavigationStore = (
       state = next;
       presented = presentState(state, presented);
       queue.push({ audience: [...listeners], event });
-      try {
-        onCommit?.(kind);
-      } finally {
-        deliver();
-      }
+      deliver(kind);
     },
     getCanonicalSnapshot: () => state,
     getState: () => presented,

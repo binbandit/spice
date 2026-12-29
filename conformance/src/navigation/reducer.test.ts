@@ -408,6 +408,44 @@ describe("store events", () => {
     expect(heard).toEqual(["open", "close"]);
   });
 
+  test("an error goes to the dispatch it came from, not to one made while readers of the navigation store are told", async () => {
+    const { actions, runtime } = slots();
+    await actions.open(chatLink("a"));
+    await actions.open(search.declaration.link());
+    await flushMicrotasks();
+    const nested: Promise<unknown>[] = [];
+    runtime.navigation.subscribe(() => {
+      const { overlay, workspace } = runtime.navigation.get();
+      if (overlay === null && workspace !== null) {
+        nested.push(actions.close("workspace"));
+      }
+    });
+    runtime.store.subscribe((event) => {
+      if (event.kind === "default" && event.command.kind === "close") {
+        throw new Error(`${event.command.surface} failed`);
+      }
+    });
+    await expect(actions.close("overlay")).rejects.toThrow("overlay failed");
+    expect(await Promise.all(nested)).toEqual(["presented"]);
+  });
+
+  test("an error of a navigation store reader comes before the ones of event listeners, which all still run", () => {
+    const { runtime } = slots();
+    const { dispatch, subscribe } = runtime.store;
+    const heard: string[] = [];
+    runtime.navigation.subscribe(() => {
+      throw new Error("reader failed");
+    });
+    subscribe(() => {
+      throw new Error("listener failed");
+    });
+    subscribe((event) => heard.push(heardAs(event)));
+    const open = () =>
+      dispatch({ history: "push", kind: "open", link: chatLink("a") });
+    expect(thrown(open).message).toBe("reader failed");
+    expect(heard).toEqual(["open"]);
+  });
+
   test("a listener subscribed twice hears each event twice, and each unsubscribe ends one of them", () => {
     const { runtime } = slots();
     const { dispatch, subscribe } = runtime.store;
