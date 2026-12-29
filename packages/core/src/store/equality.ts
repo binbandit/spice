@@ -7,8 +7,8 @@ const MAX_DEPTH = 64;
 
 /**
  * One comparison. Two values are equal when every pair reachable from them matches, so pairs may be compared in any
- * order, and more than once. A small value allocates nothing per pair; a larger one remembers its pairs from some
- * point on and compares each at most once more, however many paths or cycles lead back to it.
+ * order, and more than once. A small value allocates nothing per pair; a larger or deeper one remembers its pairs from
+ * some point on and compares each at most once more, however many paths or cycles lead back to it.
  */
 interface Walk {
   /** What is left to compare: the two values, then any pair that was too deep to recurse into. */
@@ -48,6 +48,8 @@ const remember = (walk: Walk, a: object, b: object): boolean => {
  */
 const skips = (walk: Walk, a: object, b: object, depth: number): boolean => {
   if (depth === MAX_DEPTH) {
+    // The way back up can lead here again, so from now on the walk remembers.
+    walk.untracked = 0;
     if (remember(walk, a, b)) {
       walk.pending.push([a, b]);
     }
@@ -55,6 +57,16 @@ const skips = (walk: Walk, a: object, b: object, depth: number): boolean => {
   }
   // At depth 0 it comes from `pending`, where it was remembered already.
   return walk.untracked <= 0 && depth > 0 && !remember(walk, a, b);
+};
+
+/** Counts the entries of a pair before they are compared. The pair that uses up the rest is remembered first. */
+const count = (walk: Walk, a: object, b: object, entries: number): void => {
+  if (walk.untracked > 0) {
+    walk.untracked -= entries;
+    if (walk.untracked <= 0) {
+      remember(walk, a, b);
+    }
+  }
 };
 
 const arraysEqual = (
@@ -69,7 +81,7 @@ const arraysEqual = (
   if (skips(walk, a, b, depth)) {
     return true;
   }
-  walk.untracked -= a.length;
+  count(walk, a, b, a.length);
   for (let index = 0; index < a.length; index += 1) {
     if (!equal(a[index], b[index], walk, depth + 1)) {
       return false;
@@ -90,7 +102,7 @@ const mapsEqual = (
   if (skips(walk, a, b, depth)) {
     return true;
   }
-  walk.untracked -= a.size;
+  count(walk, a, b, a.size);
   for (const [key, value] of a) {
     if (!(b.has(key) && equal(value, b.get(key), walk, depth + 1))) {
       return false;
@@ -111,7 +123,7 @@ const setsEqual = (
   if (skips(walk, a, b, depth)) {
     return true;
   }
-  walk.untracked -= a.size;
+  count(walk, a, b, a.size);
   for (const member of a) {
     if (!b.has(member)) {
       return false;
@@ -133,7 +145,7 @@ const objectsEqual = (
   if (keys.length !== Object.keys(b).length) {
     return false;
   }
-  walk.untracked -= keys.length;
+  count(walk, a, b, keys.length);
   for (const key of keys) {
     if (!(Object.hasOwn(b, key) && equal(a[key], b[key], walk, depth + 1))) {
       return false;

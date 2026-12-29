@@ -6,7 +6,7 @@ import { impl } from "@/support/harness";
 const { contentEquals } = impl.core;
 
 /** Nodes that each point at the next, the last one back at the first. */
-const ring = (values: readonly number[]) => {
+const ring = (values: readonly unknown[]) => {
   const nodes = values.map((value) => ({ next: {}, value }));
   for (const [index, node] of nodes.entries()) {
     node.next = nodes[(index + 1) % nodes.length] ?? node;
@@ -193,11 +193,34 @@ describe("contentEquals", () => {
     }
   });
 
+  // Before it had seen many entries, the walk used to go round until each node had come up at the depth limit.
+  test("looks into the record of a small cycle once", () => {
+    for (const nodes of [1, 15]) {
+      const counted = countedRecord(1);
+      const around = (record: unknown) =>
+        ring(Array<unknown>(nodes).fill(record));
+      expect(
+        contentEquals(around(counted.record), around(countedRecord(1).record))
+      ).toBe(true);
+      expect(counted.lists).toBe(1);
+    }
+  });
+
   // Comparing the members on even a few thousand of the paths would outlast the test's timeout many times over.
-  test("compares a large Set reached along many paths without comparing it on each", () => {
+  test("compares a large Set reached along many paths once", () => {
     const members = Array.from({ length: 300_000 }, (_, index) => index);
+    let looked = 0;
+    class CountedSet extends Set<number> {
+      override has(member: number): boolean {
+        looked += 1;
+        return super.has(member);
+      }
+    }
     const graph = layered(2, new Set(members));
-    expect(contentEquals(graph, layered(2, new Set(members)))).toBe(true);
+    expect(contentEquals(graph, layered(2, new CountedSet(members)))).toBe(
+      true
+    );
+    expect(looked).toBe(members.length);
     expect(contentEquals(graph, layered(2, new Set([...members, -1])))).toBe(
       false
     );
