@@ -321,7 +321,8 @@ const Tile = ({
   const { internals } = useRoot("<Spice.Tile>");
   const slot = useContext(SlotContext);
   const within = useContext(ScopeContext);
-  const { keep } = internals;
+  const { keep, loaders } = internals;
+
   const key = layerKey(link);
   const mounted = useStoreValue(keep.mounted(slot));
   useLayoutEffect(
@@ -332,12 +333,22 @@ const Tile = ({
     () => ({ kind: "tile", link, within }) as const,
     [link, within]
   );
-  if (!active && keep.limits(slot) && !mounted.includes(key)) {
+  const rendered = active || !keep.limits(slot) || mounted.includes(key);
+  // Activity detaches the view effects when hidden, but the tile still holds its loader result.
+  useLayoutEffect(
+    () => (rendered ? loaders.view(link) : undefined),
+    [rendered, loaders, link]
+  );
+  if (!rendered) {
     return null;
   }
   return (
     <Activity mode={active ? "visible" : "hidden"}>
-      <EntrypointView link={link} revision={0} scope={scope} />
+      <EntrypointView
+        link={link}
+        revision={loaders.tileRevision(link)}
+        scope={scope}
+      />
     </Activity>
   );
 };

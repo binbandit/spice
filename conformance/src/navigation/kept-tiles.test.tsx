@@ -93,10 +93,15 @@ const step = (run: () => void) =>
 const mounted = () => screen.getByTestId("mounted").textContent;
 
 /** An app whose workspace keeps one hidden tile for a second, showing a tileset of the tabs `ids` (active `active`). */
-const keptTiles = async (ids: readonly string[], active = 0) => {
+const keptTiles = async (
+  ids: readonly string[],
+  active = 0,
+  extra: ReturnType<typeof entrypointModules> = []
+) => {
   const clock = timerClock();
   const app = createSpiceApp(
     [
+      ...extra,
       ...entrypointModules("/features/doc/workspace", doc as never, {
         view: TabView as never,
       }),
@@ -210,4 +215,48 @@ describe("kept tiles", () => {
     expect(guards.asked).toEqual([]);
     expect(tabIds()).toEqual(["a"]);
   });
+});
+
+const VersionView = ({
+  params,
+  preloaded,
+}: ViewProps<{ readonly id: string }, number>) => (
+  <p>
+    {params.id}:{preloaded}
+  </p>
+);
+
+test("opening a kept tab again shows the new loader result", async () => {
+  let version = 0;
+  const page = defineEntrypoint<{ readonly id: string }, number>({
+    loader: () => ++version,
+    params: paramsSchema(type({ id: "string" })),
+    tileset: true,
+  });
+  const { actions } = await keptTiles(
+    ["b"],
+    0,
+    entrypointModules("/features/page/workspace", page as never, {
+      view: VersionView as never,
+    })
+  );
+  const first = page.link({ id: "a" });
+  await actOn(async () => {
+    await actions.open(first);
+  });
+  expect(screen.getByText("a:1")).toBeTruthy();
+  actions.invalidate(first);
+  await actOn(async () => {
+    await actions.open(first);
+  });
+  expect(screen.getByText("a:2")).toBeTruthy();
+  await actOn(async () => {
+    await actions.open(tab("b"));
+  });
+  const leave = actions.prepare(first);
+  await actOn(async () => {
+    await actions.open(first);
+  });
+  leave();
+  expect(screen.getByText("a:3")).toBeTruthy();
 });

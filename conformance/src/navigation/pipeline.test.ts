@@ -451,6 +451,94 @@ describe("prepare", () => {
     expect(causes).toEqual(["prepare", "open"]);
   });
 
+  test("preparing a loaded link again runs no loader, and only the newest 50 unopened links are kept", async () => {
+    const loaded: string[] = [];
+    const page = entrypoint<{ readonly id: string }, string>(
+      "/features/page/workspace",
+      {
+        loader: ({ params }) => {
+          loaded.push(params.id);
+          return Promise.resolve("value");
+        },
+        params: idParams,
+      }
+    );
+    const { actions } = runtimeOf([page]);
+    const hover = async (id: number) => {
+      const leave = actions.prepare(page.declaration.link({ id: String(id) }));
+      await flushMicrotasks();
+      leave();
+    };
+    await hover(0);
+    await hover(0);
+    expect(loaded).toEqual(["0"]);
+    await Promise.all(Array.from({ length: 50 }, (_, at) => hover(at + 1)));
+    loaded.length = 0;
+    await hover(50);
+    await hover(0);
+    expect(loaded).toEqual(["0"]);
+  });
+
+  test("a hover that ends does not abort the loader of the tab it opened", async () => {
+    const signals: AbortSignal[] = [];
+    const doc = entrypoint<{ readonly id: string }, string>(
+      "/features/doc/workspace",
+      {
+        loader: (_link, { signal }) => {
+          signals.push(signal);
+          return deferred<string>().promise;
+        },
+        params: idParams,
+        tileset: true,
+      }
+    );
+    const grid = entrypoint<{ readonly tilesetId: string }>(
+      "/features/grid/workspace",
+      {
+        params: paramsSchema(type({ tilesetId: "string" })),
+        tileset: { role: "route" },
+      }
+    );
+    const { actions } = runtimeOf([doc, grid]);
+    const first = doc.declaration.link({ id: "a" });
+    const hovered = doc.declaration.link({ id: "b" });
+    actions.createTileset(first, {
+      active: 0,
+      id: "p1",
+      kind: "pane",
+      tabs: [first],
+      window: "main",
+    });
+    await flushMicrotasks();
+    const leave = actions.prepare(hovered);
+    expect(await actions.open(hovered)).toBe("presented");
+    leave();
+    expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+    actions.closeTabs(hovered);
+    await flushMicrotasks();
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
+  });
+
+  test("prepare warms the link that an open would show", async () => {
+    const loaded: string[] = [];
+    const page = entrypoint<{ readonly id: string }, string>(
+      "/features/page/workspace",
+      {
+        loader: ({ params }) => {
+          loaded.push(params.id);
+          return "value";
+        },
+        params: idParams,
+      }
+    );
+    const { actions } = runtimeOf([page], {
+      runtime: { resolveLink: () => page.declaration.link({ id: "latest" }) },
+    });
+    actions.prepare(page.declaration.link({ id: "old" }));
+    await flushMicrotasks();
+    expect(loaded).toEqual(["latest"]);
+  });
+
   test("the preload hook runs with the open's cause", async () => {
     const causes: string[] = [];
     const hooked = entrypoint("/features/hooked/workspace", {

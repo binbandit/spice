@@ -357,6 +357,47 @@ describe("Root and views", () => {
     expect(causes).toEqual(["open", "open"]);
   });
 
+  test("a tab keeps loading when the hover that started its loader ends, and retry works after another hover", async () => {
+    let gate = deferred<string>();
+    const doc = defineEntrypoint<{ readonly id: string }, string>({
+      loader: () => gate.promise,
+      params: idParams,
+      tileset: true,
+    });
+    const { app } = appOf(
+      entrypointModules("/features/doc/workspace", doc as never, {
+        error: ErrorButton as never,
+        view: ParamsView as never,
+      })
+    );
+    const link = doc.link({ id: "a" });
+    const { actions } = app.runtime;
+    const restore = muteConsoleError();
+    try {
+      const leave = actions.prepare(link);
+      await renderInAct(
+        <Spice.Root app={app}>
+          <Spice.Tile active link={link} />
+        </Spice.Root>
+      );
+      await actOn(leave);
+      await actOn(() => gate.reject(new Error("load failed")));
+    } finally {
+      restore();
+    }
+    expect(screen.getByText("view: load failed")).toBeTruthy();
+    gate = deferred<string>();
+    gate.resolve("loaded");
+    await actOn(() => {
+      actions.prepare(link);
+    });
+    await openInAct(async () => {
+      fireEvent.click(screen.getByText("view: load failed"));
+      await flushMicrotasks();
+    });
+    expect(screen.getByText("view a: loaded")).toBeTruthy();
+  });
+
   test("without error.tsx the default fallback says the view failed to load", async () => {
     const broken = defineEntrypoint();
     const { actions, app } = appOf(

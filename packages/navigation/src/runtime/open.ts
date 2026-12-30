@@ -178,18 +178,25 @@ export const runPreloadHook = (
 
 const noop = (): undefined => undefined;
 
-/** Starts what an open of `link` would (chunks, loader, preload hook) without opening it; returns the release. */
+/**
+ * Starts what an open of `link` would (chunks, loader, preload hook) without opening it; returns the release. A value
+ * loaded by an earlier prepare is enough, unless `fresh`.
+ */
 export const prepareLink = (
   context: RuntimeContext,
   link: Link,
-  cause: PreloadCause
+  cause: PreloadCause,
+  { fresh = false } = {}
 ): (() => void) => {
   const entry = entryOf(context.catalog, link);
   if (entry === null || !isOpenable(context.gate.of(link))) {
     return noop;
   }
   preloadChunks(context, entry);
-  const release = context.loaders.start(link, cause)?.own() ?? noop;
+  const run = fresh
+    ? context.loaders.start(link, cause)
+    : context.loaders.prepare(link, cause);
+  const release = run?.own() ?? noop;
   const controller = new AbortController();
   runPreloadHook(context, entry, link, cause, controller.signal);
   return () => {
@@ -351,7 +358,7 @@ export const openLink = async (
     runPreloadHook(context, entry, link, request.cause, attempt.signal);
     // Follow memory will put these back when the open commits: they load beside it, not after.
     for (const followed of followedInto(context, commandFor(link, request))) {
-      attempt.own(prepareLink(context, followed, "prepare"));
+      attempt.own(prepareLink(context, followed, "prepare", { fresh: true }));
     }
     const view = entry.view.load();
     const [outcome] = await Promise.all([

@@ -54,7 +54,7 @@ export interface RuntimeOptions<Facts, Deps> {
   readonly deps?: Deps;
   /** For every following slot: the key its memory files content under, from what the followed slot shows. */
   readonly follow?: Readonly<Record<string, (link: Link) => string | null>>;
-  /** Normalizes every opened link. */
+  /** Normalizes every link that is opened or prepared. */
   readonly resolveLink?: (link: Link) => Link;
   readonly onEntrypointError: (error: EntrypointError) => void;
   readonly openExternal?: (
@@ -442,7 +442,7 @@ export function createNavigationRuntime<Facts, Deps>(
       return popTop(slot);
     },
     prepare: (link, { cause = "prepare" } = {}) =>
-      prepareLink(context, link, cause),
+      prepareLink(context, options.resolveLink?.(link) ?? link, cause),
     // Pushes onto one slot run one after another, each starting when the previous settled.
     push: (link) => {
       assertStack(catalog, link.surface);

@@ -122,7 +122,6 @@ export const keyedOpen = (
   if (key === null) {
     return null;
   }
-  core.context.loaders.start(link, "open");
   const known = core.keyedRowOf(route.id, key);
   const id = known ?? rowForKey(core, route, key, [link]);
   if (known !== null) {
@@ -148,6 +147,7 @@ export const keyedOpen = (
           ...(options.history === undefined
             ? {}
             : { history: options.history }),
+          openedTab: link,
           signal,
         }
       )
@@ -157,6 +157,7 @@ export const keyedOpen = (
           : "dropped"
       );
   }
+  core.context.loaders.openTab(link);
   return showWhenCurrent(core, route, key, id, options);
 };
 

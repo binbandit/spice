@@ -101,6 +101,7 @@ const placeTab = (
 ): Promise<boolean> => {
   const { config, id, row } = shown;
   const writeOptions = {
+    openedTab: link,
     ...(options.history === undefined ? {} : { history: options.history }),
     signal,
   };
@@ -159,7 +160,6 @@ export const routeOpen = (
   if (shown === null) {
     return null;
   }
-  core.context.loaders.start(link, "open");
   return placeTab(core, shown, link, options, signal).then((written) =>
     written ? "presented" : "dropped"
   );

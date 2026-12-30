@@ -7,6 +7,12 @@ import type { ViewLoad } from "@/runtime/loader-run";
 import { LoaderRun } from "@/runtime/loader-run";
 import { Tracked } from "@/tracked";
 
+interface Viewers {
+  count: number;
+  revision: number;
+  release: (() => void) | undefined;
+}
+
 interface Shown {
   readonly revision: number;
   readonly run: LoaderRun;
@@ -17,17 +23,24 @@ const nothingToLoad = Tracked.fulfilled<ViewLoad>({
   value: undefined,
 });
 
+/** Settled runs that no view reads (prepared links nobody opened) are kept up to this many, the newest ones. */
+const MAX_UNREAD_RUNS = 50;
+
 /**
- * Loader runs per link text. An open or prepare reuses a run only while it is in flight; a settled run stays for
- * the views reading it. Views read per slot revision, so a newer run (a prepare) never replaces what a committed
- * view shows until the slot commits again.
+ * Loader runs per link text. An open reuses a run only while it is in flight, so it always shows fresh data; a prepare
+ * also reuses one that has a value. Views read per slot revision, so a newer run never replaces what a committed view
+ * shows until the slot commits again.
  */
 export class LoaderCache {
   readonly #catalog: Catalog;
   readonly #deps: unknown;
   readonly #latest = new Map<string, LoaderRun>();
   readonly #shown = new Map<string, Shown>();
-  readonly #viewers = new Map<string, number>();
+  readonly #tabs = new Map<
+    LoaderRun,
+    { readonly link: Link; readonly release: () => void }
+  >();
+  readonly #viewers = new Map<string, Viewers>();
   // Links without a text (params that are not plain data) still need a stable key while they live.
   readonly #anonymous = new WeakMap<Link, string>();
   #anonymousCount = 0;
@@ -56,8 +69,64 @@ export class LoaderCache {
         }
       }
     );
+    this.#latest.delete(key);
     this.#latest.set(key, run);
+    if (run.outcome === null) {
+      void run.settled.then(() => this.#dropUnread());
+    } else {
+      this.#dropUnread();
+    }
     return run;
+  }
+
+  /** A run for a hover or `prepare` of `link`: the one there is when it has a value or is in flight, or a new one. */
+  prepare(link: Link, cause: PreloadCause): LoaderRun | null {
+    const latest = this.#latest.get(this.#keyOf(link));
+    return latest?.outcome?.kind === "value" ? latest : this.start(link, cause);
+  }
+
+  #dropUnread(): void {
+    const unread = [...this.#latest].filter(
+      ([key, { outcome }]) =>
+        outcome !== null && !this.#shown.has(key) && !this.#viewers.has(key)
+    );
+    for (const [key] of unread.slice(0, -MAX_UNREAD_RUNS)) {
+      this.#latest.delete(key);
+    }
+  }
+
+  /** A tab owns its request only once the row accepts it. A kept view must also read the new result. */
+  openTab(link: Link): void {
+    const run = this.start(link, "open");
+    if (run === null) {
+      return;
+    }
+    // Invalidating the cached value must not reset a mounted tile's revision.
+    const viewers = this.#viewers.get(this.#keyOf(link));
+    if (viewers !== undefined) {
+      viewers.revision += 1;
+    }
+    if (run.outcome === null && !this.#tabs.has(run)) {
+      this.#tabs.set(run, { link, release: run.own() });
+      void run.settled.then(() => this.#tabs.delete(run));
+    }
+  }
+
+  pruneTabs(present: (link: Link) => boolean): void {
+    for (const [run, { link, release }] of this.#tabs) {
+      if (!present(link)) {
+        this.#tabs.delete(run);
+        const key = this.#keyOf(link);
+        if (this.#shown.get(key)?.run === run) {
+          this.#shown.delete(key);
+        }
+        release();
+      }
+    }
+  }
+
+  tileRevision(link: Link): number {
+    return this.#viewers.get(this.#keyOf(link))?.revision ?? 0;
   }
 
   /** What a view at `revision` of its slot reads: the same thenable until the revision moves. */
@@ -72,7 +141,18 @@ export class LoaderCache {
       return nothingToLoad;
     }
     this.#shown.set(key, { revision, run });
+    const viewers = this.#viewers.get(key);
+    if (viewers !== undefined) {
+      this.#hold(viewers, run);
+    }
     return run.value;
+  }
+
+  /** The view may mount before its chunk loads, or read a new run after a retry. */
+  #hold(viewers: Viewers, run: LoaderRun | undefined): void {
+    const previous = viewers.release;
+    viewers.release = run?.outcome === null ? run.own() : undefined;
+    previous?.();
   }
 
   /**
@@ -81,27 +161,37 @@ export class LoaderCache {
    */
   view(link: Link): () => void {
     const key = this.#keyOf(link);
-    this.#viewers.set(key, (this.#viewers.get(key) ?? 0) + 1);
+    const viewers = this.#viewers.get(key) ?? {
+      count: 0,
+      release: undefined,
+      revision: 0,
+    };
+    this.#viewers.set(key, viewers);
+    viewers.count += 1;
+    if (viewers.count === 1) {
+      this.#hold(viewers, this.#latest.get(key));
+    }
     let released = false;
     return () => {
       if (released) {
         return;
       }
       released = true;
-      const left = (this.#viewers.get(key) ?? 1) - 1;
-      this.#viewers.set(key, left);
-      if (left === 0) {
+      viewers.count -= 1;
+      if (viewers.count === 0) {
         queueMicrotask(() => this.#evictUnviewed(key));
       }
     };
   }
 
   #evictUnviewed(key: string): void {
-    if ((this.#viewers.get(key) ?? 0) > 0) {
+    const viewers = this.#viewers.get(key);
+    if (viewers?.count !== 0) {
       return;
     }
     this.#viewers.delete(key);
     this.#shown.delete(key);
+    viewers.release?.();
     if (this.#latest.get(key)?.outcome !== null) {
       this.#latest.delete(key);
     }
@@ -109,7 +199,10 @@ export class LoaderCache {
 
   /** Forgets a run of `link` that ended without a value (an error view's retry); a value stays cached. */
   retry(link: Link): void {
-    const outcome = this.#latest.get(this.#keyOf(link))?.outcome;
+    const key = this.#keyOf(link);
+    // A later prepare may have a value already, while the view still shows the failure.
+    const outcome = (this.#shown.get(key)?.run ?? this.#latest.get(key))
+      ?.outcome;
     if (outcome !== undefined && outcome !== null && outcome.kind !== "value") {
       this.invalidate(link);
     }
