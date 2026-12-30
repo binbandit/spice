@@ -1,4 +1,5 @@
-// Tilesets: pane operations, tab closing policies, previews, minimum panes and reopening closed tabs.
+// Tilesets: pane operations, tab closing policies, previews, minimum panes, reopening closed tabs, and tabs that
+// facts make unavailable.
 
 import { describe, expect, test } from "bun:test";
 
@@ -8,6 +9,7 @@ import type {
   Link,
   Panes,
   TileActions,
+  TileLayout,
   TileRow,
   TilesetRouteConfig,
 } from "@/impl/navigation-types";
@@ -16,12 +18,30 @@ import { catalogOf, entrypoint, paramsSchema } from "@/support/catalog";
 import { navigation } from "@/support/navigation";
 import { runtimeOf } from "@/support/runtime";
 
-const { listTilePanes, locationText } = navigation;
+const { available, listTilePanes, locationText, retained, unavailable } =
+  navigation;
 
-const doc = entrypoint<{ readonly id: string }>("/features/doc/workspace", {
-  params: paramsSchema(type({ id: "string" })),
-  tileset: true,
-});
+/** Facts name the ids whose docs are not plainly available. */
+interface DocFacts {
+  readonly retained?: string;
+  readonly unavailable?: string;
+}
+const doc = entrypoint<{ readonly id: string }, undefined, DocFacts>(
+  "/features/doc/workspace",
+  {
+    availability: (facts, link) => {
+      const { id } = link.params as { readonly id: string };
+      if (facts.unavailable?.includes(id) === true) {
+        return unavailable("off");
+      }
+      return facts.retained?.includes(id) === true
+        ? retained("sunset")
+        : available();
+    },
+    params: paramsSchema(type({ id: "string" })),
+    tileset: true,
+  }
+);
 const routeOf = (config: TilesetRouteConfig = {}) =>
   entrypoint<{ readonly tilesetId: string }>("/features/grid/workspace", {
     params: paramsSchema(type({ tilesetId: "string" })),
@@ -542,5 +562,165 @@ describe("close history", () => {
     expect(state().history.entries.at(-1)?.tiles).toMatchObject({
       [id]: { tab: null },
     });
+  });
+});
+
+describe("unavailable tabs", () => {
+  test("facts close the unavailable tabs of every tileset, shown or not, each row in one change", async () => {
+    const { first, harness, panesOf, second } = await twoTilesets();
+    const changes: string[] = [];
+    for (const tilesetId of [first, second]) {
+      harness.runtime.tilesets
+        .row(tilesetId)
+        .subscribe(() => changes.push(tilesetId));
+    }
+    const { length } = harness.state().history.entries;
+    harness.facts.set({ retained: "c", unavailable: "a" });
+    expect(panesOf(first)).toEqual(["p1:0:b", "p2:0:c"]);
+    expect(panesOf(second)).toEqual(["p1:0:c"]);
+    expect(changes).toEqual([first, second]);
+    expect(harness.state().history.entries).toHaveLength(length);
+    expect(committed(harness)).toBe(gridText(first));
+  });
+
+  test("a tileset left without tabs closes in place, and reopenClosedTab skips blocked tabs", async () => {
+    const { actions, facts, row, scoped, state, tabs } = await tilesetOf(
+      pane("p1", [tab("a"), tab("b"), tab("c")]),
+      { reopen: { max: 5 } }
+    );
+    scoped.closeTab("p1", 0);
+    scoped.closeTab("p1", 0);
+    facts.set({ unavailable: "b" });
+    expect(actions.reopenClosedTab()).toBe(true);
+    expect(tabs("p1").tabs).toEqual([docText("a"), docText("c")]);
+    const { length } = state().history.entries;
+    facts.set({ unavailable: "abc" });
+    expect(row()).toBeNull();
+    expect(state().surfaces.workspace?.committed).toBeNull();
+    expect(state().history.entries).toHaveLength(length);
+  });
+
+  test("tile actions cannot add a tab that cannot be opened", async () => {
+    const { harness, panesOf, second } = await twoTilesets();
+    const scoped = harness.actions.tileset(second);
+    const at = route.declaration.link({ tilesetId: "t-off" });
+    harness.facts.set({ retained: "y", unavailable: "x" });
+    for (const id of ["x", "y"]) {
+      const mixed = pane("p1", [tab("a"), tab(id)]);
+      scoped.openInPane(tab(id), "p1");
+      scoped.split("row", { tab: tab(id) });
+      scoped.setPanes(mixed);
+      harness.actions.retargetTabs(tab("a"), tab(id));
+      expect(harness.actions.createTileset(tab("a"), mixed)).toBeNull();
+      expect(harness.actions.createTilesetAt(at, tab(id))).toBe(false);
+    }
+    await flushMicrotasks();
+    expect(panesOf(second)).toEqual(["p1:0:ca"]);
+    expect(harness.runtime.tilesets.index.get()).toHaveLength(2);
+  });
+
+  test("saved tilesets and history load without what is unavailable", async () => {
+    const layoutOf = (id: string, ids: readonly string[]): TileLayout => ({
+      id,
+      name: id,
+      panes: pane("p1", ids.map(tab)),
+      route: route.declaration.link({ tilesetId: id }),
+    });
+    const entries = [
+      { key: "1", workspace: tab("a") },
+      { key: "2", workspace: tab("b") },
+      { key: "3", workspace: route.declaration.link({ tilesetId: "t-2" }) },
+    ];
+    const { runtime, state } = runtimeOf([doc, route], {
+      facts: { retained: "c", unavailable: "b" },
+      runtime: {
+        history: {
+          load: () => Promise.resolve({ entries, index: 2 }),
+          save: () => null,
+        },
+        tilesets: {
+          load: () =>
+            Promise.resolve([
+              layoutOf("t-1", ["a", "b", "c"]),
+              layoutOf("t-2", ["b"]),
+            ]),
+          save: () => null,
+        },
+      },
+    });
+    await flushMicrotasks();
+    expect(runtime.tilesets.index.get()).toEqual(["t-1"]);
+    expect(runtime.tilesets.row("t-1").get()?.layout.panes).toEqual(
+      pane("p1", [tab("a"), tab("c")])
+    );
+    expect(state().surfaces.workspace?.committed).toEqual(tab("a"));
+  });
+
+  test("tabs that are unavailable at boot stay saved until facts bring them back or close them", async () => {
+    const pairs = routeOf({ history: "tab", minPanes: 2 });
+    const history = Promise.withResolvers<null>();
+    let saves = 0;
+    catalogOf([doc, pairs]);
+    const splitOf = (left: Panes, right: string): Panes => ({
+      children: [left, pane("p2", [tab(right)])],
+      direction: "row",
+      kind: "split",
+    });
+    const layoutOf = (id: string, panes: Panes): TileLayout => ({
+      id,
+      name: id,
+      panes,
+      route: pairs.declaration.link({ tilesetId: id }),
+    });
+    const untouched = splitOf(pane("p1", [tab("a")]), "b");
+    const hidden = splitOf(pane("p1", [tab("b")]), "b");
+    const closing = splitOf(pane("p1", [tab("c")]), "c");
+    let saved: readonly TileLayout[] = [
+      layoutOf("t-1", untouched),
+      layoutOf("t-2", splitOf(pane("p1", [tab("a"), tab("b")]), "b")),
+      layoutOf("t-3", hidden),
+      layoutOf("t-4", closing),
+    ];
+    const savedPanes = () => saved.map(({ id, panes }) => [id, panes]);
+    const { actions, facts, runtime } = runtimeOf([doc, pairs], {
+      facts: { unavailable: "bc" },
+      runtime: {
+        history: {
+          load: () => history.promise,
+          save: () => {
+            saves += 1;
+          },
+        },
+        tilesets: {
+          load: () => Promise.resolve(saved),
+          save: (layouts) => {
+            saved = layouts;
+          },
+        },
+      },
+    });
+    const { index, row } = runtime.tilesets;
+    const shownPanes = () =>
+      index.get().map((id) => [id, row(id).get()?.layout.panes]);
+    await flushMicrotasks();
+    void actions.tileset("t-2").openInPane(tab("d"), "p1");
+    await flushMicrotasks();
+    expect(shownPanes()).toEqual([
+      ["t-1", pane("p1", [tab("a")])],
+      ["t-2", pane("p1", [tab("a"), tab("d")], 1)],
+    ]);
+    const edited = splitOf(pane("p1", [tab("a"), tab("b"), tab("d")], 2), "b");
+    const kept = [
+      ["t-1", untouched],
+      ["t-2", edited],
+      ["t-3", hidden],
+    ];
+    expect(savedPanes()).toEqual([...kept, ["t-4", closing]]);
+    facts.set({ unavailable: "c" });
+    await flushMicrotasks();
+    expect(shownPanes()).toEqual(kept);
+    expect(savedPanes()).toEqual(kept);
+    expect(saves).toBe(0);
+    history.resolve(null);
   });
 });

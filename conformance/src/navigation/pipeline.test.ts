@@ -238,6 +238,21 @@ describe("resolve", () => {
     }
   );
 
+  test("redirects cannot open grids that have no row", async () => {
+    const grid = entrypoint<{ readonly tilesetId: string }>(
+      "/features/grid/workspace",
+      {
+        params: paramsSchema(type({ tilesetId: "string" })),
+        tileset: "route",
+      }
+    );
+    const old = entrypoint("/features/old/workspace", {
+      resolve: () => redirect(grid.declaration.link({ tilesetId: "gone" })),
+    });
+    const { actions } = runtimeOf([old, grid]);
+    expect(await actions.open(old.declaration.link())).toBe("dropped");
+  });
+
   test("availability and resolve run before a tab joins a shown route", async () => {
     const route = entrypoint<{ readonly tilesetId: string }>(
       "/features/grid/workspace",
@@ -381,6 +396,18 @@ describe("availability", () => {
     facts.set({ changed: true });
     await actions.open(shaky.declaration.link());
     expect(errors).toHaveLength(2);
+  });
+
+  test("back never shows an entry that facts made unavailable, though nothing on screen closed", async () => {
+    const { actions, facts, state } = runtimeOf([gated, home], {
+      facts: { allowed: true },
+    });
+    await actions.open(gated.declaration.link());
+    await actions.open(home.declaration.link());
+    facts.set({ allowed: false });
+    await actions.back();
+    expect(state().surfaces.workspace?.committed).toBeNull();
+    expect(state().history.index).toBe(0);
   });
 
   test("a retained link can stay committed but cannot be opened anew", async () => {
@@ -1030,6 +1057,32 @@ describe("persistence", () => {
     { scratch: "single" },
     { persist: { scratch: false } }
   );
+
+  test("a superseded startup loader does not delay saving later navigation", async () => {
+    const gate = deferred<string>();
+    const slow = entrypoint<undefined, string>("/features/slow/workspace", {
+      loader: () => gate.promise,
+    });
+    const saved: HistoryRecord[] = [];
+    const { actions } = runtimeOf([slow, chat], {
+      runtime: {
+        history: {
+          load: () =>
+            Promise.resolve({
+              entries: [{ key: "old", workspace: slow.declaration.link() }],
+              index: 0,
+            }),
+          save: (record) => saved.push(record),
+        },
+      },
+    });
+    await flushMicrotasks();
+    const fresh = chat.declaration.link({ id: "fresh" });
+    await actions.open(fresh);
+    await flushMicrotasks();
+    expect(saved.at(-1)?.entries.at(-1)?.workspace).toEqual(fresh);
+    gate.resolve("late");
+  });
 
   test("21. history.save writes non-persisted slots as idle", async () => {
     const saved: HistoryRecord[] = [];

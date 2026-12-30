@@ -302,8 +302,11 @@ export const openLink = async (
     attempt.own(() => cancelPending(context, slot, attempt));
   }
   const current = () => attempt.current && (handoff?.valid() ?? true);
+  const canOpen = () =>
+    context.isLive(link) && isOpenable(context.gate.of(link));
+  const stillOpenable = () => current() && canOpen();
   try {
-    if (!(current() && isOpenable(context.gate.of(link)))) {
+    if (!stillOpenable()) {
       return "dropped";
     }
     // A tab with no resolver joins immediately, so successive opens in one turn can both place tabs.
@@ -318,10 +321,7 @@ export const openLink = async (
             attempt,
             request.disposition
           );
-    if (
-      !current() ||
-      (resolve !== undefined && !isOpenable(context.gate.of(link)))
-    ) {
+    if (!current() || (resolve !== undefined && !canOpen())) {
       return "dropped";
     }
     if (resolved.kind !== "continue") {
@@ -379,7 +379,6 @@ export const openLink = async (
       }
       return "dropped";
     }
-    const stillOpenable = () => current() && isOpenable(context.gate.of(link));
     if (!stillOpenable()) {
       return "dropped";
     }

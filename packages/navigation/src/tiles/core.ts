@@ -1,6 +1,7 @@
 import { createStore } from "@usespice/core";
 import type { Store } from "@usespice/core";
 
+import { isOpenable } from "@/availability";
 import { BRAND } from "@/brand";
 import { recordOf } from "@/catalog/records";
 import type { EntryRecord } from "@/catalog/records";
@@ -22,13 +23,18 @@ import {
   activateTab,
   findPane,
   focusedTileTab,
+  insertTab,
   listTilePanes,
   removePane,
   removeTab,
+  replaceTabs,
   siblingPaneOf,
+  splitPane,
   updatePane,
+  withoutEmptyPanes,
 } from "@/tiles/panes";
 import {
+  addedTabs,
   departingTabs,
   emptied,
   focusOf,
@@ -42,6 +48,8 @@ export interface WriteOptions {
   readonly signal?: AbortSignal;
   readonly openedTab?: Link;
   readonly onAccept?: (id: string, row: TileRow) => void;
+  /** The tabs it adds were open already (in another row, or saved), so they need not be openable anew. */
+  readonly moves?: boolean;
 }
 
 /** Routes with `rows: "per-key"`: one row per follow key of their slot. */
@@ -84,6 +92,53 @@ export const createTilesCore = (
   };
   const rowOf = (id: string): TileRow | null => rows.get(id)?.get() ?? null;
 
+  /**
+   * Saved rows with tabs that were unavailable at boot, and what is shown of them. Facts may still be on their way
+   * then, so nothing shows those tabs, but they stay saved until facts change.
+   */
+  const withheld = new Map<
+    string,
+    { readonly saved: TileRow; readonly shown: TileRow | null }
+  >();
+
+  /**
+   * The row with its withheld tabs: laid out as saved while its panes are untouched, else each back in its pane (a
+   * pane that is gone comes back beside the focused one).
+   */
+  const wholeRow = (id: string): TileRow | null => {
+    const row = rowOf(id);
+    const held = withheld.get(id);
+    if (held === undefined || row === null) {
+      return row ?? held?.saved ?? null;
+    }
+    const { saved, shown } = held;
+    if (row.layout.panes === shown?.layout.panes) {
+      const focus = row.focus === shown.focus ? saved.focus : row.focus;
+      return withPanes(row, saved.layout.panes, focus);
+    }
+    const known = new Set(
+      shown === null
+        ? []
+        : listTilePanes(shown.layout.panes).flatMap((pane) => pane.tabs)
+    );
+    let { panes } = row.layout;
+    for (const pane of listTilePanes(saved.layout.panes)) {
+      const tabs = pane.tabs.filter((tab) => !known.has(tab));
+      if (tabs.length > 0 && findPane(panes, pane.id) === null) {
+        const back = { ...pane, active: 0, tabs };
+        panes = splitPane(panes, row.focus, "right", back);
+        continue;
+      }
+      for (const tab of tabs) {
+        const at = pane.tabs.indexOf(tab);
+        panes = updatePane(panes, pane.id, (into) =>
+          insertTab(into, tab, { activate: false, index: at })
+        );
+      }
+    }
+    return withPanes(row, panes);
+  };
+
   const routeIdOf = (link: Link): string | null => {
     const entry = entryOf(catalog, link);
     if (entry?.tileset !== "route" || !isRecord(link.params)) {
@@ -123,9 +178,10 @@ export const createTilesCore = (
   /** The key a following slot files its content under right now. */
   const followKeyOf = (slot: string): string | null =>
     store.getCanonicalSnapshot().followKeys[slot] ?? null;
+  const canOpen = (link: Link): boolean => isOpenable(context.gate.of(link));
   const canBeTab = (link: Link): EntryRecord | null => {
     const entry = entryOf(catalog, link);
-    return entry?.tileset === true ? entry : null;
+    return entry?.tileset === true && canOpen(link) ? entry : null;
   };
 
   /** Tileset ids shown in a slot right now, with the slot showing each. */
@@ -150,8 +206,8 @@ export const createTilesCore = (
   };
   let saveQueued = false;
   const layouts = (): readonly TileLayout[] =>
-    index.get().flatMap((id) => {
-      const row = rowOf(id);
+    [...new Set([...index.get(), ...withheld.keys()])].flatMap((id) => {
+      const row = wholeRow(id);
       return row === null ? [] : [{ ...row.layout, focus: row.focus }];
     });
   const persist = (): void => {
@@ -201,11 +257,10 @@ export const createTilesCore = (
   };
 
   const removeRow = (id: string): void => {
-    const row = rows.get(id);
-    if (row?.get() === null || row === undefined) {
+    if (!withheld.delete(id) && rowOf(id) === null) {
       return;
     }
-    row.set(null);
+    rowStore(id).set(null);
     index.set(index.get().filter((known) => known !== id));
     memory.forget(id);
     rowsChanged();
@@ -224,7 +279,8 @@ export const createTilesCore = (
   /** A row below its route's `minPanes` closes the route: the focused tab takes the slot instead. */
   const closeBelowMinimum = (id: string, row: TileRow): void => {
     const minimum = configOf(id)?.minPanes ?? 1;
-    if (listTilePanes(row.layout.panes).length >= minimum) {
+    // Withheld tabs may bring its other panes back.
+    if (withheld.has(id) || listTilePanes(row.layout.panes).length >= minimum) {
       return;
     }
     const slot = shownTilesets().get(id);
@@ -312,7 +368,10 @@ export const createTilesCore = (
     if (
       rowOf(id) !== current ||
       result === current ||
-      options.signal?.aborted === true
+      options.signal?.aborted === true ||
+      (result !== null &&
+        options.moves !== true &&
+        !addedTabs(current, result).every(canOpen))
     ) {
       return false;
     }
@@ -326,6 +385,41 @@ export const createTilesCore = (
       commitRow(id, result, options);
     }
     return true;
+  };
+
+  /** The row without its unavailable tabs (the same object when it has none); null when it closes for want of tabs. */
+  const withoutUnavailable = (row: TileRow): TileRow | null => {
+    const kept = replaceTabs(row.layout.panes, (tab) =>
+      context.gate.of(tab).kind === "unavailable" ? null : tab
+    );
+    if (kept === row.layout.panes) {
+      return row;
+    }
+    const panes = withoutEmptyPanes(kept);
+    if (panes !== null) {
+      return withPanes(row, panes);
+    }
+    return isPerKey(routeOfRow(row)) ? emptied(row) : null;
+  };
+
+  /**
+   * Closes every tab the facts made unavailable, shown or not, and brings back the withheld ones that are available
+   * now. No leave guard is asked: the user did not navigate.
+   */
+  const applyFacts = (): void => {
+    for (const id of new Set([...index.get(), ...withheld.keys()])) {
+      const row = rowOf(id);
+      const whole = wholeRow(id);
+      withheld.delete(id);
+      const next = whole === null ? null : withoutUnavailable(whole);
+      if (row !== null) {
+        commitChange(id, row, next, { moves: true });
+      } else if (next === null) {
+        persist();
+      } else {
+        addRow(next.layout, next.focus);
+      }
+    }
   };
 
   /** Guard the exact change that was proposed. A later edit must never close a different tab at the same index. */
@@ -497,6 +591,22 @@ export const createTilesCore = (
     persist();
   };
 
+  /** Adds a saved row, withholding its unavailable tabs. */
+  const restoreRow = (layout: TileLayout): void => {
+    const [first] = listTilePanes(layout.panes);
+    if (rowOf(layout.id) !== null || first === undefined) {
+      return;
+    }
+    const saved = { focus: layout.focus ?? first.id, layout };
+    const shown = withoutUnavailable(saved);
+    if (shown !== saved) {
+      withheld.set(layout.id, { saved, shown });
+    }
+    if (shown !== null) {
+      addRow(shown.layout, shown.focus);
+    }
+  };
+
   const openRoute = (route: Link): void => {
     detach(host.open(route));
   };
@@ -507,7 +617,9 @@ export const createTilesCore = (
     host,
     isLoading: () => loading,
     addRow,
+    applyFacts,
     canBeTab,
+    canOpen,
     closeTileset,
     commitChange,
     configOf,
@@ -526,6 +638,8 @@ export const createTilesCore = (
     persist,
     remember,
     removeRow,
+    restoreRow,
+    hasRow: (id: string) => rowOf(id) !== null || withheld.has(id),
     routeEntryFor,
     routeIdOf,
     rowOf,

@@ -110,7 +110,7 @@ Options (all optional):
 | `loader(link, { signal, deps, cause })` | Data the view needs before it shows. Returns a value (the view's `preloaded` prop), or a `redirect(...)` (returned or thrown). Must honor `signal`. |
 | `preload(link, { signal, deps, cause })` | Fire-and-forget warming, in parallel with the loader. `cause` is `open`, `restore`, `prepare` or `intent` (hover/focus on a `Link`). |
 | `resolve(link, { signal, deps, disposition })` | Runs after availability, before tile placement or loading. Return `redirect(link)`, `external(url)`, `handled()`, or nothing to continue. |
-| `availability(facts, link)` | `available()`, `hidden()` (openable, not advertised), `retained(reason)` (stays if open, cannot be opened anew) or `unavailable(reason)` (blocked, and closed when facts change). |
+| `availability(facts, link)` | `available()`, `hidden()` (openable, not advertised), `retained(reason)` (stays if open, cannot be opened anew) or `unavailable(reason)` (blocked; open screens and tabs close when facts change). |
 | `tileset` | `true` for screens that open as tabs in panes; `"route"` or `{ role: "route", ... }` for the screen that hosts a tileset. |
 | `viewBoundary` | Share one error boundary between screens. |
 
@@ -404,6 +404,8 @@ export const disconnect = connectBrowserHistory(app.runtime, {
 For multiple windows, call `createSpiceApp` once per root with the same module declarations and separate history providers. Each runtime retains its own links, loaders, guards and tile rows. Unmounting one root releases its views independently. If using browser history, also call that window's disconnect function.
 
 `navigation.history` takes `load()` and `save(history)`. `encodeHistory(catalog, history)` gives versioned JSON; `decodeHistory(catalog, raw)` never throws: it re-validates every link against the current catalog and returns what survived plus typed `dropped` entries. Renaming a screen or changing its params schema just drops old entries.
+
+When facts make a screen `unavailable`, its tabs close in every tileset, shown or not, and history drops its entries, so back never returns to it. Leave guards are not asked. At startup, unavailable tabs stay out of the visible rows but remain in the saved layout until facts change. That update restores tabs that are now available and removes any that are still unavailable. History only loads entries that can be shown. Set the facts your policies need before `load` resolves, or return `retained(reason)` while the answer is unknown.
 
 ## Tilesets: panes and tabs
 

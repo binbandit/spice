@@ -1,10 +1,8 @@
-import type { Catalog } from "@/catalog/catalog";
 import { followersOf, slotNames, unsavedSlots } from "@/catalog/surfaces";
 import type { Surfaces } from "@/catalog/surfaces";
 import { detach } from "@/detach";
-import { entryOf } from "@/runtime/context";
 import type { RuntimeContext } from "@/runtime/context";
-import { linksOf } from "@/state/committed";
+import type { Committed } from "@/state/committed";
 import { noRows } from "@/state/follow";
 import { entryCommitted, sameEntry } from "@/state/history";
 import type {
@@ -67,21 +65,33 @@ export interface HistoryPersistence {
   readonly onLoadError?: (error: unknown) => void;
 }
 
-/** Whether every link of `entry` names an entrypoint `catalog` has. */
-const isKnown = (catalog: Catalog, entry: HistoryEntry): boolean =>
-  slotNames(catalog.surfaces).every((slot) =>
-    linksOf(entryCommitted(entry, slot)).every(
-      (link) => entryOf(catalog, link) !== null
-    )
-  );
+/** What restoring saved history at boot needs from the runtime. */
+interface Boot {
+  /** Whether `entry` can show, given what each slot shows already. */
+  readonly canShow: (
+    entry: HistoryEntry,
+    shownIn: (slot: string) => Committed
+  ) => boolean;
+  readonly restore: (index: number) => Promise<unknown>;
+  readonly untouched: () => boolean;
+  readonly ready: () => Promise<unknown>;
+}
 
-const install = (context: RuntimeContext, record: HistoryRecord): number => {
-  // Entries naming entrypoints this catalog no longer has are left out; the index keeps its place.
-  const known = (entry: HistoryEntry) => isKnown(context.catalog, entry);
-  const kept = record.entries.filter(known);
+const install = (
+  context: RuntimeContext,
+  record: HistoryRecord,
+  boot: Boot
+): number => {
+  // Entries that cannot show (blocked, or no longer in this catalog) are left out; the index keeps its place. The
+  // saved current entry was open, so what it shows may stay when it is retained.
+  const current = record.entries[record.index];
+  const shownIn = (slot: string) =>
+    current === undefined ? null : entryCommitted(current, slot);
+  const shows = (entry: HistoryEntry) => boot.canShow(entry, shownIn);
+  const kept = record.entries.filter(shows);
   const index = Math.max(
     0,
-    record.entries.slice(0, record.index + 1).filter(known).length - 1
+    record.entries.slice(0, record.index + 1).filter(shows).length - 1
   );
   context.store.dispatch({
     entries: kept,
@@ -95,11 +105,7 @@ const install = (context: RuntimeContext, record: HistoryRecord): number => {
 const loadSaved = async (
   context: RuntimeContext,
   persistence: HistoryPersistence,
-  boot: {
-    readonly restore: (index: number) => Promise<unknown>;
-    readonly untouched: () => boolean;
-    readonly ready: () => Promise<unknown>;
-  }
+  boot: Boot
 ): Promise<void> => {
   let record: HistoryRecord | null;
   try {
@@ -111,7 +117,8 @@ const loadSaved = async (
     return;
   }
   if (record !== null && boot.untouched()) {
-    await boot.restore(install(context, record));
+    // A superseded screen loader can outlive the restore. Only installation must precede saving.
+    detach(boot.restore(install(context, record, boot)));
   }
 };
 
@@ -122,29 +129,34 @@ const loadSaved = async (
 export const connectHistory = (
   context: RuntimeContext,
   persistence: HistoryPersistence,
-  boot: {
-    readonly restore: (index: number) => Promise<unknown>;
-    readonly untouched: () => boolean;
-    readonly ready: () => Promise<unknown>;
-  }
+  boot: Boot
 ): void => {
   const { store } = context;
   let queued = false;
   let saved: Pick<CanonicalState, "history" | "follow"> | null = null;
-  store.subscribe(() => {
-    if (queued) {
+  // Applying facts to saved tabs can change focus before history.load has returned.
+  let loading = true;
+  const save = () => {
+    queued = false;
+    const state = store.getCanonicalSnapshot();
+    if (saved?.history === state.history && saved.follow === state.follow) {
       return;
     }
+    saved = { follow: state.follow, history: state.history };
+    persistence.save(savedHistory(state));
+  };
+  store.subscribe(() => {
+    if (!queued && !loading) {
+      queueMicrotask(save);
+    }
     queued = true;
-    queueMicrotask(() => {
-      queued = false;
-      const state = store.getCanonicalSnapshot();
-      if (saved?.history === state.history && saved.follow === state.follow) {
-        return;
-      }
-      saved = { follow: state.follow, history: state.history };
-      persistence.save(savedHistory(state));
-    });
   });
-  detach(loadSaved(context, persistence, boot));
+  detach(
+    loadSaved(context, persistence, boot).finally(() => {
+      loading = false;
+      if (queued) {
+        queueMicrotask(save);
+      }
+    })
+  );
 };

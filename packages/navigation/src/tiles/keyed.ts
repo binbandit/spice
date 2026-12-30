@@ -230,7 +230,7 @@ export const rekeyRow = (
     core.persist();
     return nothing;
   }
-  void core.write(toId, (current) => merged(current, fromRow));
+  void core.write(toId, (current) => merged(current, fromRow), { moves: true });
   const remembered = core.store
     .getCanonicalSnapshot()
     .follow[route.surface]?.find(([key]) => key === change.from)?.[1];

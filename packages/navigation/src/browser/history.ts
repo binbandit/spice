@@ -123,14 +123,18 @@ export const connectBrowserHistory = <S extends Surfaces>(
     remember(state);
   };
 
-  const onPopState = (event: { readonly state: unknown }) => {
+  const syncUrl = () => {
     const state = store.getCanonicalSnapshot();
+    const entry = currentEntry(state);
+    if (entry !== null) {
+      history.replaceState(tagged(entry.key), "", urlOf(state));
+    }
+  };
+
+  const onPopState = (event: { readonly state: unknown }) => {
     if (ownPops > 0) {
       ownPops -= 1;
-      const entry = currentEntry(state);
-      if (entry !== null) {
-        history.replaceState(tagged(entry.key), "", urlOf(state));
-      }
+      syncUrl();
       return;
     }
     const key = entryKeyOf(event.state);
@@ -140,10 +144,20 @@ export const connectBrowserHistory = <S extends Surfaces>(
       detach(restoreOrStay(key, known));
       return;
     }
+    requested = null;
     // An entry the runtime no longer has (dropped from its history, or from before connecting): open its URL.
     const link = options.fromUrl(currentUrl());
     if (link !== null) {
-      detach(runtime.actions.open(link, { history: "replace" }));
+      detach(openOrStay(link));
+    }
+  };
+
+  /** Opens the URL the browser moved to; when it cannot open or its tileset is gone, the URL goes back to what is shown. */
+  const openOrStay = async (link: Link) => {
+    if (
+      (await runtime.actions.open(link, { history: "replace" })) === "dropped"
+    ) {
+      syncUrl();
     }
   };
 
@@ -152,8 +166,10 @@ export const connectBrowserHistory = <S extends Surfaces>(
     const outcome = await runtime.actions.goTo(key);
     if (outcome === "dropped" && requested?.key === key) {
       requested = null;
-      ownPops += 1;
-      history.go(at - browserAt);
+      if (at !== browserAt) {
+        ownPops += 1;
+        history.go(at - browserAt);
+      }
     }
   };
 
@@ -171,7 +187,7 @@ export const connectBrowserHistory = <S extends Surfaces>(
     opened !== null &&
     !sameLink(opened, topOf(boot.surfaces[slot]?.committed ?? null))
   ) {
-    detach(runtime.actions.open(opened, { history: "replace" }));
+    detach(openOrStay(opened));
   }
 
   return () => {
