@@ -40,6 +40,7 @@ import type { PaneNode, TileLayout, TileRow } from "@/tiles/types";
 export interface WriteOptions {
   readonly history?: HistoryMode;
   readonly signal?: AbortSignal;
+  readonly openedTab?: Link;
   readonly onAccept?: (id: string, row: TileRow) => void;
 }
 
@@ -296,6 +297,10 @@ export const createTilesCore = (
     persist();
     recordFocus(id, options.history);
     closeBelowMinimum(id, next);
+    // A loader can navigate synchronously. Publish the accepted row before invoking it.
+    if (options.openedTab !== undefined) {
+      context.loaders.openTab(options.openedTab);
+    }
   };
 
   const commitChange = (

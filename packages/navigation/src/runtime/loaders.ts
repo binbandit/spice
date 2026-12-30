@@ -7,6 +7,12 @@ import type { ViewLoad } from "@/runtime/loader-run";
 import { LoaderRun } from "@/runtime/loader-run";
 import { Tracked } from "@/tracked";
 
+interface Viewers {
+  count: number;
+  revision: number;
+  release: (() => void) | undefined;
+}
+
 interface Shown {
   readonly revision: number;
   readonly run: LoaderRun;
@@ -34,7 +40,7 @@ export class LoaderCache {
     LoaderRun,
     { readonly link: Link; readonly release: () => void }
   >();
-  readonly #viewers = new Map<string, number>();
+  readonly #viewers = new Map<string, Viewers>();
   // Links without a text (params that are not plain data) still need a stable key while they live.
   readonly #anonymous = new WeakMap<Link, string>();
   #anonymousCount = 0;
@@ -95,10 +101,10 @@ export class LoaderCache {
     if (run === null) {
       return;
     }
-    const key = this.#keyOf(link);
-    const shown = this.#shown.get(key);
-    if (shown !== undefined && shown.run !== run) {
-      this.#shown.set(key, { revision: shown.revision + 1, run });
+    // Invalidating the cached value must not reset a mounted tile's revision.
+    const viewers = this.#viewers.get(this.#keyOf(link));
+    if (viewers !== undefined) {
+      viewers.revision += 1;
     }
     if (run.outcome === null && !this.#tabs.has(run)) {
       this.#tabs.set(run, { link, release: run.own() });
@@ -120,7 +126,7 @@ export class LoaderCache {
   }
 
   tileRevision(link: Link): number {
-    return this.#shown.get(this.#keyOf(link))?.revision ?? 0;
+    return this.#viewers.get(this.#keyOf(link))?.revision ?? 0;
   }
 
   /** What a view at `revision` of its slot reads: the same thenable until the revision moves. */
@@ -135,7 +141,18 @@ export class LoaderCache {
       return nothingToLoad;
     }
     this.#shown.set(key, { revision, run });
+    const viewers = this.#viewers.get(key);
+    if (viewers !== undefined) {
+      this.#hold(viewers, run);
+    }
     return run.value;
+  }
+
+  /** The view may mount before its chunk loads, or read a new run after a retry. */
+  #hold(viewers: Viewers, run: LoaderRun | undefined): void {
+    const previous = viewers.release;
+    viewers.release = run?.outcome === null ? run.own() : undefined;
+    previous?.();
   }
 
   /**
@@ -144,32 +161,37 @@ export class LoaderCache {
    */
   view(link: Link): () => void {
     const key = this.#keyOf(link);
-    const run = this.#latest.get(key);
-    const release = run?.outcome === null ? run.own() : undefined;
-    this.#viewers.set(key, (this.#viewers.get(key) ?? 0) + 1);
+    const viewers = this.#viewers.get(key) ?? {
+      count: 0,
+      release: undefined,
+      revision: 0,
+    };
+    this.#viewers.set(key, viewers);
+    viewers.count += 1;
+    if (viewers.count === 1) {
+      this.#hold(viewers, this.#latest.get(key));
+    }
     let released = false;
     return () => {
       if (released) {
         return;
       }
       released = true;
-      if (release !== undefined) {
-        queueMicrotask(release);
-      }
-      const left = (this.#viewers.get(key) ?? 1) - 1;
-      this.#viewers.set(key, left);
-      if (left === 0) {
+      viewers.count -= 1;
+      if (viewers.count === 0) {
         queueMicrotask(() => this.#evictUnviewed(key));
       }
     };
   }
 
   #evictUnviewed(key: string): void {
-    if ((this.#viewers.get(key) ?? 0) > 0) {
+    const viewers = this.#viewers.get(key);
+    if (viewers?.count !== 0) {
       return;
     }
     this.#viewers.delete(key);
     this.#shown.delete(key);
+    viewers.release?.();
     if (this.#latest.get(key)?.outcome !== null) {
       this.#latest.delete(key);
     }

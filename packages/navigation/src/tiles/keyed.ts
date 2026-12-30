@@ -147,7 +147,7 @@ export const keyedOpen = (
           ...(options.history === undefined
             ? {}
             : { history: options.history }),
-          onAccept: () => core.context.loaders.openTab(link),
+          openedTab: link,
           signal,
         }
       )

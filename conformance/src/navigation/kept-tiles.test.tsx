@@ -245,6 +245,11 @@ test("opening a kept tab again shows the new loader result", async () => {
     await actions.open(first);
   });
   expect(screen.getByText("a:1")).toBeTruthy();
+  actions.invalidate(first);
+  await actOn(async () => {
+    await actions.open(first);
+  });
+  expect(screen.getByText("a:2")).toBeTruthy();
   await actOn(async () => {
     await actions.open(tab("b"));
   });
@@ -253,5 +258,5 @@ test("opening a kept tab again shows the new loader result", async () => {
     await actions.open(first);
   });
   leave();
-  expect(screen.getByText("a:2")).toBeTruthy();
+  expect(screen.getByText("a:3")).toBeTruthy();
 });

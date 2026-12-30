@@ -101,7 +101,7 @@ const placeTab = (
 ): Promise<boolean> => {
   const { config, id, row } = shown;
   const writeOptions = {
-    onAccept: () => core.context.loaders.openTab(link),
+    openedTab: link,
     ...(options.history === undefined ? {} : { history: options.history }),
     signal,
   };
