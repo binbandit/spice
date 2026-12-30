@@ -296,7 +296,7 @@ export const openLink = async (
   }
   const current = () => attempt.current && (handoff?.valid() ?? true);
   try {
-    if (!isOpenable(context.gate.of(link))) {
+    if (!(current() && isOpenable(context.gate.of(link)))) {
       return "dropped";
     }
     // A tab with no resolver joins immediately, so successive opens in one turn can both place tabs.

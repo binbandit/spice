@@ -15,6 +15,7 @@ import type {
   Surfaces,
   ViewProps,
 } from "@/impl/navigation-types";
+import type { Deferred } from "@/support/async";
 import { deferred, flushMicrotasks } from "@/support/async";
 import { brand } from "@/support/brand";
 import { entrypointModules, paramsSchema } from "@/support/catalog";
@@ -532,6 +533,50 @@ describe("leave guards", () => {
     });
     expect(asked).toEqual(["first", "first"]);
   });
+
+  test.each([
+    ["allowed", true, ["dropped", "presented"], null],
+    ["vetoed", false, ["dropped", "dropped"], "editor"],
+  ])(
+    "a second back asks an unanswered guard again, for the entry it goes to (%s)",
+    async (_answer, allow, outcomes, view) => {
+      const asked: { answer: Deferred<boolean>; signal: AbortSignal }[] = [];
+      const { actions, app, away, editor } = guardedApp([
+        {
+          active: true,
+          confirm: (signal) => {
+            const answer = deferred<boolean>();
+            asked.push({ answer, signal });
+            return answer.promise;
+          },
+        },
+      ]);
+      await renderInAct(
+        <Spice.Root app={app}>
+          <Spice.Workspace />
+        </Spice.Root>
+      );
+      await openInAct(() => actions.open(away.link()));
+      await openInAct(() => actions.open(editor.link()));
+      const backs: Promise<unknown>[] = [];
+      await openInAct(async () => {
+        backs.push(actions.back());
+        await flushMicrotasks();
+        backs.push(actions.back());
+      });
+      expect(asked.map(({ signal }) => signal.aborted)).toEqual([true, false]);
+      await openInAct(async () => {
+        // The question that was aborted no longer decides anything.
+        asked[0]?.answer.resolve(true);
+        await flushMicrotasks();
+        expect(screen.getByText("editor")).toBeTruthy();
+        asked[1]?.answer.resolve(allow);
+        expect(await Promise.all(backs)).toEqual(outcomes);
+      });
+      expect(screen.queryByText("away")).toBeNull();
+      expect(screen.queryByText("editor")?.textContent ?? null).toBe(view);
+    }
+  );
 });
 
 describe("Link", () => {
