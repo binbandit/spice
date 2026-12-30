@@ -23,7 +23,7 @@ export type NavigationEvent =
   | { readonly kind: "default"; readonly command: NavigationCommand }
   | { readonly kind: "transition"; readonly types: readonly string[] };
 
-type Listener = (event: NavigationEvent) => void;
+type Listener = (event: NavigationEvent, state: CanonicalState) => void;
 
 export interface NavigationStore<S extends Surfaces = Surfaces> {
   readonly getState: () => PresentedState<S>;
@@ -35,6 +35,7 @@ export interface NavigationStore<S extends Surfaces = Surfaces> {
    * after the event that listener is hearing.
    */
   readonly dispatch: (command: NavigationCommand, kind?: DispatchKind) => void;
+  /** Receives the state of each commit, even if a listener has already dispatched again. */
   readonly subscribe: (listener: Listener) => Unsubscribe;
 }
 
@@ -94,6 +95,7 @@ export const createNavigationStore = (
   // What is still to deliver, each event with the listeners subscribed when it was dispatched.
   const queue: {
     readonly event: NavigationEvent;
+    readonly snapshot: CanonicalState;
     readonly audience: readonly Listener[];
   }[] = [];
   let delivering = false;
@@ -118,10 +120,10 @@ export const createNavigationStore = (
     if (nested) {
       return;
     }
-    for (const { audience, event } of queue) {
+    for (const { audience, event, snapshot } of queue) {
       for (const listener of audience) {
         if (listeners.has(listener)) {
-          run(() => listener(event));
+          run(() => listener(event, snapshot));
         }
       }
     }
@@ -146,7 +148,7 @@ export const createNavigationStore = (
           : { command, kind };
       state = next;
       presented = presentState(state, presented);
-      queue.push({ audience: [...listeners], event });
+      queue.push({ audience: [...listeners], event, snapshot: state });
       deliver(kind);
     },
     getCanonicalSnapshot: () => state,
@@ -154,7 +156,8 @@ export const createNavigationStore = (
     preview: (command) => reduce(state, command, context),
     subscribe: (listener) => {
       // Its own function per subscription: one added again must not hear what was queued before.
-      const subscribed: Listener = (event) => listener(event);
+      const subscribed: Listener = (event, snapshot) =>
+        listener(event, snapshot);
       listeners.add(subscribed);
       return () => {
         listeners.delete(subscribed);
