@@ -91,8 +91,8 @@ export const connectBrowserHistory = <S extends Surfaces>(
   let at = -1;
   // A popstate the adapter caused itself (`history.go` to follow a runtime move); it only re-syncs the URL.
   let ownPops = 0;
-  // The entry a popstate asked the runtime for: when the runtime gets there, the browser already is.
-  let requested: string | null = null;
+  // The entry a popstate asked the runtime for, and its place in `mirrored`: the browser is there already.
+  let requested: { readonly at: number; readonly key: string } | null = null;
 
   const remember = (state: CanonicalState) => {
     mirrored = state.history.entries.map((entry) => entry.key);
@@ -107,35 +107,41 @@ export const connectBrowserHistory = <S extends Surfaces>(
     }
     const url = urlOf(state);
     const previousKey = mirrored[at];
-    if (entry.key === previousKey || entry.key === requested) {
+    if (entry.key === previousKey || entry.key === requested?.key) {
       requested = null;
       if (url !== currentUrl() || entryKeyOf(history.state) !== entry.key) {
         history.replaceState(tagged(entry.key), "", url);
       }
     } else if (mirrored.includes(entry.key)) {
       // The runtime moved to an entry the browser holds (actions.back, goTo): the browser follows.
+      const from = requested?.at ?? at;
+      requested = null;
       ownPops += 1;
-      history.go(mirrored.indexOf(entry.key) - at);
+      history.go(mirrored.indexOf(entry.key) - from);
     } else {
       history.pushState(tagged(entry.key), "", url);
     }
     remember(state);
   };
 
-  const onPopState = (event: { readonly state: unknown }) => {
+  const syncUrl = () => {
     const state = store.getCanonicalSnapshot();
+    const entry = currentEntry(state);
+    if (entry !== null) {
+      history.replaceState(tagged(entry.key), "", urlOf(state));
+    }
+  };
+
+  const onPopState = (event: { readonly state: unknown }) => {
     if (ownPops > 0) {
       ownPops -= 1;
-      const entry = currentEntry(state);
-      if (entry !== null) {
-        history.replaceState(tagged(entry.key), "", urlOf(state));
-      }
+      syncUrl();
       return;
     }
     const key = entryKeyOf(event.state);
     const known = key === null ? -1 : mirrored.indexOf(key);
     if (key !== null && known !== -1) {
-      requested = key;
+      requested = { at: known, key };
       detach(restoreOrStay(key, known));
       return;
     }
@@ -152,14 +158,14 @@ export const connectBrowserHistory = <S extends Surfaces>(
       !internals.isLive(link) ||
       (await runtime.actions.open(link, { history: "replace" })) === "dropped"
     ) {
-      follow();
+      syncUrl();
     }
   };
 
   /** Goes to the entry the browser moved to; when a leave guard vetoes, the browser goes back where it was. */
   const restoreOrStay = async (key: string, browserAt: number) => {
     const outcome = await runtime.actions.goTo(key);
-    if (outcome === "dropped" && requested === key) {
+    if (outcome === "dropped" && requested?.key === key) {
       requested = null;
       ownPops += 1;
       history.go(at - browserAt);

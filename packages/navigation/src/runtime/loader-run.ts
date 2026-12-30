@@ -85,8 +85,9 @@ export class LoaderRun {
       released = true;
       this.#owners -= 1;
       if (this.#owners === 0 && this.outcome === null) {
-        this.controller.abort();
+        // Forgotten first, so a navigation that an abort listener starts gets a run of its own.
         this.#onAbandoned(this);
+        this.controller.abort();
       }
     };
   }

@@ -8,6 +8,7 @@ import type {
   HistoryRecord,
   Link,
   NavContext,
+  NavOutcome,
   Redirect,
 } from "@/impl/navigation-types";
 import type { Deferred } from "@/support/async";
@@ -542,6 +543,405 @@ describe("restore", () => {
     expect(committedId(state().history.entries[1]?.workspace)).toBe(
       "view:target"
     );
+  });
+});
+
+/** Docs `a`, `b` and `c` opened in turn; a restored doc's loader waits for its gate, or for its signal. */
+const threeDocs = async (
+  extra: Parameters<typeof runtimeOf>[0] = [],
+  runtime: NonNullable<Parameters<typeof runtimeOf>[1]>["runtime"] = {}
+) => {
+  const gates = new Map<string, Deferred<string>>();
+  const restored: { readonly id: string; readonly signal: AbortSignal }[] = [];
+  const doc = entrypoint<
+    { readonly id: string },
+    string,
+    { readonly blocked?: readonly string[] }
+  >("/features/doc/workspace", {
+    availability: (facts, link) =>
+      facts.blocked?.includes((link.params as { id: string }).id) === true
+        ? unavailable("blocked")
+        : navigation.available(),
+    loader: (link, { cause, signal }) => {
+      if (cause !== "restore") {
+        return "value";
+      }
+      const gate = deferred<string>();
+      gates.set(link.params.id, gate);
+      restored.push({ id: link.params.id, signal });
+      signal.addEventListener("abort", () => gate.reject(signal.reason));
+      return gate.promise;
+    },
+    params: idParams,
+  });
+  const harness = runtimeOf([doc, ...extra], { runtime });
+  const { actions, state } = harness;
+  const docLink = (id: string) => doc.declaration.link({ id });
+  await actions.open(docLink("a"));
+  await actions.open(docLink("b"));
+  await actions.open(docLink("c"));
+  return {
+    ...harness,
+    docLink,
+    gate: (id: string) => {
+      const gate = gates.get(id);
+      if (gate === undefined) {
+        throw new Error(`doc ${id} is not being restored`);
+      }
+      return gate;
+    },
+    restored,
+    shown: () => {
+      const link = state().surfaces.workspace?.committed as Link | null;
+      return link === null ? null : locationText(link);
+    },
+    textOf: (id: string) => locationText(docLink(id)),
+  };
+};
+
+/** `sheet` opened over the docs and `detail` over the sheet; showing the sheet again waits for `gate`. */
+const stackedOverlays = async () => {
+  const gate = deferred<undefined>();
+  const sheet = entrypoint<undefined, undefined>("/features/sheet/overlay", {
+    loader: (_link, { cause }) =>
+      cause === "restore" ? gate.promise : undefined,
+  });
+  const detail = entrypoint("/features/detail/overlay");
+  const harness = await threeDocs([sheet, detail]);
+  const { actions, state } = harness;
+  await actions.open(sheet.declaration.link());
+  return {
+    ...harness,
+    openDetail: () => actions.open(detail.declaration.link()),
+    overlay: () => committedId(state().surfaces.overlay?.committed),
+    sheetGate: gate,
+  };
+};
+
+describe("steps during a pending restore", () => {
+  test("back twice goes back two entries; the first back resolves dropped", async () => {
+    const { actions, errors, gate, shown, state, textOf } = await threeDocs();
+    const first = actions.back();
+    await flushMicrotasks();
+    const second = actions.back();
+    await expect(first).resolves.toBe("dropped");
+    gate("a").resolve("value");
+    await expect(second).resolves.toBe("presented");
+    expect(shown()).toBe(textOf("a"));
+    expect(state().history.index).toBe(1);
+    expect(errors).toEqual([]);
+  });
+
+  test("a step with no entry left changes nothing: the pending restore carries on", async () => {
+    const { actions, gate, shown, state, textOf } = await threeDocs();
+    const pending = actions.goTo(-2);
+    await expect(actions.goTo(-2)).resolves.toBe("dropped");
+    await expect(actions.goTo(3)).resolves.toBe("dropped");
+    gate("a").resolve("value");
+    await expect(pending).resolves.toBe("presented");
+    expect(shown()).toBe(textOf("a"));
+
+    const forth = actions.goTo(2);
+    gate("c").resolve("value");
+    await forth;
+    const steps = [
+      actions.back(),
+      actions.back(),
+      actions.back(),
+      actions.back(),
+    ];
+    await expect(Promise.all(steps)).resolves.toEqual([
+      "dropped",
+      "dropped",
+      "presented",
+      "dropped",
+    ]);
+    expect(shown()).toBeNull();
+    expect(state().history.index).toBe(0);
+  });
+
+  test("back then forward ends where it started, with nothing pending", async () => {
+    const { actions, runtime, shown, state, textOf } = await threeDocs();
+    const before = state().history;
+    const back = actions.back();
+    await flushMicrotasks();
+    await expect(actions.forward()).resolves.toBe("presented");
+    await expect(back).resolves.toBe("dropped");
+    expect(shown()).toBe(textOf("c"));
+    expect(state().history).toBe(before);
+    expect(runtime.store.getState().pending.workspace).toBe(false);
+  });
+
+  test("goTo with an entry key does not count from the pending restore", async () => {
+    const { actions, gate, shown, state, textOf } = await threeDocs();
+    const key = state().history.entries[2]?.key ?? "";
+    const pending = actions.goTo(-2);
+    const absolute = actions.goTo(key);
+    gate("b").resolve("value");
+    await expect(Promise.all([pending, absolute])).resolves.toEqual([
+      "dropped",
+      "presented",
+    ]);
+    expect(shown()).toBe(textOf("b"));
+  });
+
+  test("an open cancels the pending back and lands after the entry on screen; the next back returns there", async () => {
+    const { actions, docLink, gate, shown, state, textOf } = await threeDocs();
+    const back = actions.back();
+    const open = actions.open(docLink("d"));
+    await expect(Promise.all([back, open])).resolves.toEqual([
+      "dropped",
+      "presented",
+    ]);
+    expect(
+      state()
+        .history.entries.slice(1)
+        .map((entry) => locationText(entry.workspace as Link))
+    ).toEqual(["a", "b", "c", "d"].map(textOf));
+    expect(shown()).toBe(textOf("d"));
+    const next = actions.back();
+    gate("c").resolve("value");
+    await next;
+    expect(shown()).toBe(textOf("c"));
+  });
+
+  test("a restore that failed is no longer counted from: the next back tries its entry again", async () => {
+    const { actions, errors, gate, shown, textOf } = await threeDocs();
+    const failed = actions.back();
+    gate("b").reject(new Error("offline"));
+    await expect(failed).resolves.toBe("dropped");
+    expect(errors).toHaveLength(1);
+    const again = actions.back();
+    gate("b").resolve("value");
+    await expect(again).resolves.toBe("presented");
+    expect(shown()).toBe(textOf("b"));
+  });
+
+  test("a back from the error report of a failed one tries the same entry again", async () => {
+    const retried: Promise<NavOutcome>[] = [];
+    const { actions, gate, restored, shown, textOf } = await threeDocs([], {
+      onEntrypointError: () => retried.push(actions.back()),
+    });
+    const failed = actions.back();
+    gate("b").reject(new Error("offline"));
+    await expect(failed).resolves.toBe("dropped");
+    expect(restored.map(({ id }) => id)).toEqual(["b", "b"]);
+    gate("b").resolve("value");
+    await expect(Promise.all(retried)).resolves.toEqual(["presented"]);
+    expect(shown()).toBe(textOf("b"));
+  });
+
+  test("a forward to a screen that closes meanwhile does not bring it back", async () => {
+    const { actions, facts, shown, state } = await threeDocs();
+    const back = actions.back();
+    const forward = actions.forward();
+    facts.set({ blocked: ["c"] });
+    const { entries } = state().history;
+    await expect(Promise.all([back, forward])).resolves.toEqual([
+      "dropped",
+      "dropped",
+    ]);
+    expect(shown()).toBeNull();
+    expect(state().history.entries).toEqual(entries);
+  });
+
+  test("a forward whose screen closes from the abort of the back before it does not load that screen", async () => {
+    const { actions, facts, restored, shown } = await threeDocs();
+    const back = actions.back();
+    restored[0]?.signal.addEventListener("abort", () =>
+      facts.set({ blocked: ["c"] })
+    );
+    const forward = actions.forward();
+    await expect(Promise.all([back, forward])).resolves.toEqual([
+      "dropped",
+      "dropped",
+    ]);
+    expect(shown()).toBeNull();
+    expect(restored.map(({ id }) => id)).toEqual(["b"]);
+  });
+
+  test("back during a restore that redirected within its slot counts from the redirecting entry and leaves it as it was", async () => {
+    const { actions, docLink, gate, shown, state, textOf } = await threeDocs();
+    const entries = [...state().history.entries];
+    const first = actions.back();
+    gate("b").reject(redirect(docLink("moved")));
+    await flushMicrotasks();
+    // The redirect target is loading now.
+    expect(gate("moved")).toBeDefined();
+    const second = actions.back();
+    gate("a").resolve("value");
+    await expect(Promise.all([first, second])).resolves.toEqual([
+      "dropped",
+      "presented",
+    ]);
+    expect(shown()).toBe(textOf("a"));
+    expect(state().history.entries).toEqual(entries);
+  });
+
+  test("entries dropped while a restore is pending do not shift where the next back goes", async () => {
+    const { actions, facts, shown, state } = await threeDocs();
+    const pending = actions.back();
+    // `a` leaves the history; `c`, on screen, closes in place.
+    facts.set({ blocked: ["a", "c"] });
+    expect(state().history.entries).toHaveLength(3);
+    await expect(Promise.all([pending, actions.back()])).resolves.toEqual([
+      "dropped",
+      "presented",
+    ]);
+    expect(shown()).toBeNull();
+    expect(state().history.index).toBe(0);
+  });
+
+  test.each([
+    { presses: ["dismiss", "dismiss"] },
+    { presses: ["back", "dismiss"] },
+    { presses: ["back", "back", "dismiss"] },
+  ] as const)(
+    "dismiss goes back one entry from the screen it dismisses: $presses",
+    async ({ presses }) => {
+      const { actions, openDetail, overlay, sheetGate, state } =
+        await stackedOverlays();
+      await openDetail();
+      const { index } = state().history;
+      const backs: Promise<unknown>[] = [];
+      for (const press of presses) {
+        if (press === "back") {
+          backs.push(actions.back());
+        } else {
+          actions.dismiss("overlay");
+        }
+      }
+      sheetGate.resolve(undefined);
+      await Promise.all(backs);
+      await flushMicrotasks();
+      expect(overlay()).toBe("overlay:sheet");
+      expect(state().history.index).toBe(index - 1);
+    }
+  );
+
+  test("a screen that was opened over nothing closes, and the pending restore is dropped", async () => {
+    const { actions, overlay, shown, state, textOf } = await stackedOverlays();
+    const pending = actions.goTo(-2);
+    actions.dismiss("overlay");
+    await expect(pending).resolves.toBe("dropped");
+    expect(overlay()).toBeNull();
+    expect(shown()).toBe(textOf("c"));
+    expect(state().cause).toBe("close");
+  });
+});
+
+describe("a navigation started from the abort of the one before", () => {
+  const surfaces = declareSurfaces({ panel: "stack" });
+
+  /** Docs `a` and `b` with a card over `b`; aborting the pending restore of `a` starts `newest`. */
+  const backPending = async (
+    newest: (
+      actions: ReturnType<typeof runtimeOf>["actions"],
+      keys: readonly string[]
+    ) => Promise<NavOutcome>
+  ) => {
+    const started: string[] = [];
+    const newer: Promise<NavOutcome>[] = [];
+    const doc = entrypoint<{ readonly id: string }, unknown>(
+      "/features/doc/workspace",
+      {
+        loader: (link, { cause, signal }) => {
+          if (cause !== "restore" || link.params.id !== "a") {
+            return "value";
+          }
+          signal.addEventListener("abort", () =>
+            newer.push(newest(actions, keys))
+          );
+          return untilAborted(signal);
+        },
+        params: idParams,
+        resolve: (link) => {
+          started.push(link.params.id);
+        },
+      }
+    );
+    const card = entrypoint("/features/card/panel");
+    const harness = runtimeOf([doc, card], { surfaces });
+    const { actions, state } = harness;
+    const docLink = (id: string) => doc.declaration.link({ id });
+    await actions.open(docLink("a"));
+    await actions.open(docLink("b"));
+    await actions.open(card.declaration.link());
+    const keys = state().history.entries.map(({ key }) => key);
+    const back = actions.goTo(-2);
+    await flushMicrotasks();
+    return { ...harness, back, docLink, keys, newer, started };
+  };
+
+  test.each([
+    ["an open", ({ actions, docLink }) => actions.open(docLink("late"))],
+    ["a restore", ({ actions, keys }) => actions.goTo(keys[0] ?? "")],
+    ["a close", ({ actions }) => actions.close("workspace")],
+    ["a pop", ({ actions }) => actions.pop("panel")],
+  ] as const satisfies readonly (readonly [
+    string,
+    (pending: Awaited<ReturnType<typeof backPending>>) => Promise<NavOutcome>,
+  ])[])(
+    "wins over %s that caused the abort, which does nothing",
+    async (_name, older) => {
+      const pending = await backPending((actions, keys) =>
+        actions.goTo(keys[2] ?? "")
+      );
+      const { back, keys, newer, started, state } = pending;
+      const { history } = state();
+      await expect(
+        Promise.all([back, older(pending), ...newer])
+      ).resolves.toEqual(["dropped", "dropped", "presented"]);
+      expect(state().history).toEqual({ ...history, index: 2 });
+      expect(state().history.entries.map(({ key }) => key)).toEqual(keys);
+      expect(started).toEqual(["a", "b"]);
+    }
+  );
+
+  test("loads its screen again when that load is the one that was aborted", async () => {
+    const newer: Promise<NavOutcome>[] = [];
+    let loads = 0;
+    const doc = entrypoint<{ readonly id: string }, unknown>(
+      "/features/doc/workspace",
+      {
+        loader: (_link, { cause, signal }) => {
+          loads += cause === "restore" ? 1 : 0;
+          if (cause !== "restore" || loads > 1) {
+            return "value";
+          }
+          signal.addEventListener("abort", () => newer.push(actions.back()));
+          return untilAborted(signal);
+        },
+        params: idParams,
+      }
+    );
+    const { actions, state } = runtimeOf([doc]);
+    const docLink = (id: string) => doc.declaration.link({ id });
+    await actions.open(docLink("a"));
+    await actions.open(docLink("b"));
+    const back = actions.back();
+    await flushMicrotasks();
+    const open = actions.open(docLink("c"));
+    await expect(Promise.all([back, open])).resolves.toEqual([
+      "dropped",
+      "dropped",
+    ]);
+    await expect(Promise.all(newer)).resolves.toEqual(["presented"]);
+    expect(loads).toBe(2);
+    expect(state().history.index).toBe(1);
+  });
+
+  test("counts its steps from where the one that caused the abort is heading", async () => {
+    const { actions, back, keys, newer, state } = await backPending((later) =>
+      later.goTo(2)
+    );
+    const older = actions.goTo(keys[0] ?? "");
+    await expect(Promise.all([back, older, ...newer])).resolves.toEqual([
+      "dropped",
+      "dropped",
+      "presented",
+    ]);
+    expect(state().history.index).toBe(2);
   });
 });
 

@@ -81,16 +81,27 @@ const rewrite = (
   return Object.freeze({ ...entry, [slot]: next });
 };
 
+/**
+ * Shows `entry` in place of `stored`, the history entry it is: the same one, or with the redirects followed so far
+ * written into it. Once history holds something else there (its screen closed, its links changed), nothing is shown.
+ */
 const restoreEntry = async (
   context: RuntimeContext,
-  key: string,
+  stored: HistoryEntry,
   entry: HistoryEntry,
   attempt: Attempt,
   hops: number
 ): Promise<NavOutcome> => {
+  const { key } = stored;
+  const current = () =>
+    attempt.current &&
+    context.store.getCanonicalSnapshot().history.entries.includes(stored);
+  if (!current()) {
+    return "dropped";
+  }
   const runs = startRuns(context, entry, attempt);
   const outcomes = await Promise.all(runs.map(({ run }) => run.settled));
-  if (!attempt.current) {
+  if (!current()) {
     return "dropped";
   }
   let rewritten = entry;
@@ -100,7 +111,9 @@ const restoreEntry = async (
     if (restored === undefined || outcome.kind === "value") {
       continue;
     }
-    const report = (error: unknown, source?: "loader") =>
+    const fail = (error: unknown, source?: "loader"): "dropped" => {
+      // Over before anyone hears of it, so a step they answer with counts from the screen on show.
+      attempt.end();
       context.report({
         entrypointId: restored.link.entrypointId,
         error,
@@ -108,20 +121,20 @@ const restoreEntry = async (
         surface: restored.slot,
         ...(source === undefined ? {} : { source }),
       });
-    if (outcome.kind !== "redirect") {
-      if (outcome.kind === "rejected") {
-        report(outcome.error, "loader");
-      }
+      return "dropped";
+    };
+    if (outcome.kind === "aborted") {
       return "dropped";
     }
+    if (outcome.kind === "rejected") {
+      return fail(outcome.error, "loader");
+    }
     if (hops >= MAX_REDIRECT_HOPS) {
-      report(new RedirectLimitError(hops + 1));
-      return "dropped";
+      return fail(new RedirectLimitError(hops + 1));
     }
     const target = outcome.redirect.link;
     if (entryOf(context.catalog, target) === null) {
-      report(new UnknownRedirectTargetError(target));
-      return "dropped";
+      return fail(new UnknownRedirectTargetError(target));
     }
     if (!isOpenable(context.gate.of(target))) {
       return "dropped";
@@ -143,22 +156,16 @@ const restoreEntry = async (
   }
   if (rewritten !== entry) {
     // The redirect targets have loaders of their own to run before the entry shows.
-    return restoreEntry(context, key, rewritten, attempt, hops + 1);
+    return restoreEntry(context, stored, rewritten, attempt, hops + 1);
   }
-  const before = context.store.getCanonicalSnapshot();
-  const stored = before.history.entries.find(
-    (candidate) => candidate.key === key
-  );
   context.store.dispatch(
-    stored === entry
+    entry === stored
       ? { key, kind: "present" }
       : { entry, key, kind: "present" },
     "transition"
   );
   context.afterCommit();
-  return context.store.getCanonicalSnapshot() === before
-    ? "dropped"
-    : "presented";
+  return "presented";
 };
 
 /**
@@ -176,18 +183,22 @@ export const restoreTo = async (
     return "dropped";
   }
   // A restore replaces every slot at once, so it supersedes the pending opens of all of them.
-  const attempt = context.attempts.begin(slotNames(context.catalog.surfaces));
+  const attempt = context.attempts.begin(
+    slotNames(context.catalog.surfaces),
+    entry.key
+  );
   try {
     const after = slotsOf(context, entry);
     const departure = () =>
       departureBetween(context.store.getCanonicalSnapshot(), after);
-    if (context.guards.wouldAsk(departure())) {
-      const allowed = await context.guards.allow(departure, attempt.signal);
-      if (!(allowed && attempt.current)) {
-        return "dropped";
-      }
+    if (
+      attempt.current &&
+      context.guards.wouldAsk(departure()) &&
+      !(await context.guards.allow(departure, attempt.signal))
+    ) {
+      return "dropped";
     }
-    return await restoreEntry(context, entry.key, entry, attempt, 0);
+    return await restoreEntry(context, entry, entry, attempt, 0);
   } finally {
     attempt.end();
   }

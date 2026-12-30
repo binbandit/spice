@@ -1,5 +1,5 @@
 // Browser history in happy-dom: URLs follow the runtime, the browser's back drives it, links render real hrefs.
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { createStore } from "@usespice/core";
@@ -23,6 +23,8 @@ const settle = (): Promise<undefined> => {
 
 const ignore = (): undefined => undefined;
 
+/** What opening or going back to `/chat/slow` waits for. */
+let slow: Promise<undefined> | undefined;
 interface Facts {
   /** The location text of a screen that is unavailable. */
   readonly blocked?: string | null;
@@ -35,6 +37,7 @@ const chat = defineEntrypoint<
 >({
   availability: ({ blocked }, link) =>
     locationText(link) === blocked ? unavailable("off") : available(),
+  loader: (link) => (link.params.id === "slow" ? slow : undefined),
   params: { "~standard": type({ id: "string" })["~standard"] },
 });
 const note = defineEntrypoint<
@@ -141,6 +144,7 @@ afterEach(() => {
   for (const disconnect of disconnects.splice(0)) {
     disconnect();
   }
+  slow = undefined;
 });
 
 const workspaceId = (app: ReturnType<typeof appOf>) => {
@@ -218,6 +222,43 @@ test("the runtime's own back moves the browser with it", async () => {
   await app.runtime.actions.back();
   await settle();
   await settle();
+  expect(workspaceId(app)).toBe("a");
+  expect(window.location.pathname).toBe("/chat/a");
+});
+
+test("two quick backs of the runtime move the browser two entries", async () => {
+  const app = appOf();
+  connect(app);
+  await app.runtime.actions.open(chat.link({ id: "a" }));
+  await app.runtime.actions.open(chat.link({ id: "b" }));
+  await app.runtime.actions.open(chat.link({ id: "c" }));
+  await Promise.all([app.runtime.actions.back(), app.runtime.actions.back()]);
+  await settle();
+  await settle();
+  expect(workspaceId(app)).toBe("a");
+  expect(window.location.pathname).toBe("/chat/a");
+});
+
+test("a back of the runtime while the browser's back still loads moves the browser one more entry", async () => {
+  const app = appOf();
+  connect(app);
+  await app.runtime.actions.open(chat.link({ id: "a" }));
+  await app.runtime.actions.open(chat.link({ id: "slow" }));
+  await app.runtime.actions.open(chat.link({ id: "c" }));
+  const loading = Promise.withResolvers<undefined>();
+  slow = loading.promise;
+  window.history.back();
+  await settle();
+  // The browser is at `slow` already, so only one more entry is left to go.
+  const go = spyOn(window.history, "go");
+  await app.runtime.actions.back();
+  await settle();
+  loading.resolve(undefined);
+  await settle();
+  await settle();
+  const moves = go.mock.calls.flat();
+  go.mockRestore();
+  expect(moves).toEqual([-1]);
   expect(workspaceId(app)).toBe("a");
   expect(window.location.pathname).toBe("/chat/a");
 });
