@@ -46,7 +46,7 @@ const resultOf = (
   selector: Selector | undefined
 ): Result => {
   if (snapshot instanceof PendingRead) {
-    return { kind: "pending" };
+    return snapshot.result;
   }
   try {
     const value = selector === undefined ? snapshot : selector(snapshot);
@@ -63,7 +63,7 @@ const sameResult = (a: Result, b: Result, equals: Equality = Object.is) => {
   if (a.kind === "error" && b.kind === "error") {
     return Object.is(a.error, b.error);
   }
-  return a.kind === b.kind;
+  return a === b;
 };
 
 /** Shows `result`, or the result `base` already shows when the two are equal. */

@@ -14,7 +14,12 @@ import {
   useState,
 } from "react";
 
-import type { Commit, HoldableStore } from "@/impl/types";
+import type {
+  Commit,
+  HoldableStore,
+  ResourceSnapshot,
+  Settled,
+} from "@/impl/types";
 import { deferred, flushMicrotasks, never } from "@/support/async";
 import type { Deferred } from "@/support/async";
 import { ErrorBoundary, muteConsoleError } from "@/support/error-boundary";
@@ -1134,6 +1139,32 @@ describe("resources suspend on their first load", () => {
     expect(screen.getByText("ready one")).toBeTruthy();
     await actOn(() => reads[1]?.resolve("two"));
     expect(screen.getByText("ready two")).toBeTruthy();
+  });
+
+  test("a suspended reader follows the resource to a new promise", async () => {
+    const snapshots = createStore<ResourceSnapshot<string>>({
+      status: "ready",
+      value: "one",
+    });
+    const next = deferred<Settled<string>>();
+    let promise: Promise<Settled<string>> = never;
+    const resource = { promise: () => promise, snapshots };
+    const View = () => {
+      const snapshot = useStoreValue(resource);
+      return <span>{snapshot.status === "ready" ? snapshot.value : null}</span>;
+    };
+    await renderInAct(
+      <Suspense fallback={<span>fallback</span>}>
+        <View />
+      </Suspense>
+    );
+    await actOn(() => snapshots.set({ status: "loading" }));
+    expect(screen.getByText("fallback")).toBeTruthy();
+    promise = next.promise;
+    await actOn(() => snapshots.set({ status: "loading" }));
+    await actOn(() => next.resolve({ status: "ready", value: "two" }));
+    expect(screen.queryByText("fallback")).toBeNull();
+    expect(screen.getByText("two")).toBeTruthy();
   });
 
   test("a settled failure renders as a failed snapshot instead of throwing", async () => {
