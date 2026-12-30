@@ -266,7 +266,7 @@ export function createNavigationRuntime<Facts, Deps>(
 
   // Facts that make a tab or a committed link unavailable close it in place: the user did not navigate.
   options.facts.subscribe(() => {
-    tiles.closeUnavailableTabs();
+    tiles.applyFacts();
     const state = store.getCanonicalSnapshot();
     for (const slot of slotNames(catalog.surfaces)) {
       const links = linksOf(state.surfaces[slot]?.committed ?? null);
@@ -496,6 +496,7 @@ export function createNavigationRuntime<Facts, Deps>(
     },
     clock,
     guards,
+    isLive: (link) => tiles.isLive(link, false),
     keep: tiles.keep,
     redirects: tiles.redirects,
     renders,

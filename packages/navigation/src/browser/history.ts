@@ -146,10 +146,12 @@ export const connectBrowserHistory = <S extends Surfaces>(
     }
   };
 
-  /** Opens the URL the browser moved to; when it cannot open, the URL goes back to what is shown. */
+  /** Opens the URL the browser moved to; when it cannot open or its tileset is gone, the URL goes back to what is shown. */
   const openOrStay = async (link: Link) => {
-    const outcome = await runtime.actions.open(link, { history: "replace" });
-    if (outcome === "dropped") {
+    if (
+      !internals.isLive(link) ||
+      (await runtime.actions.open(link, { history: "replace" })) === "dropped"
+    ) {
       follow();
     }
   };

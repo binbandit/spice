@@ -74,8 +74,8 @@ export interface Tiles {
   ) => Promise<NavOutcome> | null;
   /** What a following slot keys on: a tileset route stands for its focused tab. */
   readonly keyLink: (link: Link) => Link | null;
-  /** Closes every tab the facts made unavailable. */
-  readonly closeUnavailableTabs: () => void;
+  /** Facts changed: closes the tabs they made unavailable, and brings back saved ones they made available. */
+  readonly applyFacts: () => void;
   /**
    * False for a route whose tileset is gone (history drops such entries). A per-key route that is `shown` stays: its
    * slot closes in place.
@@ -109,15 +109,7 @@ const loadSaved = async (
   }
   core.finishLoading();
   for (const layout of loaded ?? []) {
-    const panes = core.withoutUnavailable(layout.panes);
-    const [first] = panes === null ? [] : listTilePanes(panes);
-    if (
-      core.rowOf(layout.id) === null &&
-      panes !== null &&
-      first !== undefined
-    ) {
-      core.addRow({ ...layout, panes }, layout.focus ?? first.id);
-    }
+    core.restoreRow(layout);
   }
   afterCommit();
 };
@@ -355,7 +347,7 @@ export const createTiles = (
   return {
     actions,
     afterCommit,
-    closeUnavailableTabs: core.closeUnavailableTabs,
+    applyFacts: core.applyFacts,
     isLive: (link, shown) => {
       const id = routeIdOf(link);
       return (

@@ -403,7 +403,7 @@ For multiple windows, call `createSpiceApp` once per root with the same module d
 
 `navigation.history` takes `load()` and `save(history)`. `encodeHistory(catalog, history)` gives versioned JSON; `decodeHistory(catalog, raw)` never throws: it re-validates every link against the current catalog and returns what survived plus typed `dropped` entries. Renaming a screen or changing its params schema just drops old entries.
 
-When facts make a screen `unavailable`, its tabs close in every tileset, shown or not, and history drops its entries, so back never returns to it. Leave guards are not asked. Saved history and tilesets load by the same rule, so set the facts your policies read before `load` resolves, or return `retained(reason)` while the answer is unknown.
+When facts make a screen `unavailable`, its tabs close in every tileset, shown or not, and history drops its entries, so back never returns to it. Leave guards are not asked. At startup, unavailable tabs stay out of the visible rows but remain in the saved layout until facts change. That update restores tabs that are now available and removes any that are still unavailable. History only loads entries that can be shown. Set the facts your policies need before `load` resolves, or return `retained(reason)` while the answer is unknown.
 
 ## Tilesets: panes and tabs
 

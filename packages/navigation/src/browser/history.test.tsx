@@ -37,6 +37,21 @@ const chat = defineEntrypoint<
     locationText(link) === blocked ? unavailable("off") : available(),
   params: { "~standard": type({ id: "string" })["~standard"] },
 });
+const note = defineEntrypoint<
+  { readonly id: string },
+  undefined,
+  unknown,
+  Facts
+>({
+  availability: ({ blocked }, link) =>
+    locationText(link) === blocked ? unavailable("off") : available(),
+  params: { "~standard": type({ id: "string" })["~standard"] },
+  tileset: true,
+});
+const grid = defineEntrypoint<{ readonly tilesetId: string }>({
+  params: { "~standard": type({ tilesetId: "string" })["~standard"] },
+  tileset: "route",
+});
 const Guard = () => {
   useLeaveGuard({ active: true, confirm: () => false });
   return null;
@@ -59,6 +74,22 @@ const appOf = (facts = createStore<Facts>({}, { name: "facts" })) =>
         module: () => Promise.resolve({ default: ChatView }),
         path: "/features/chat/workspace/view.tsx",
       },
+      {
+        module: { default: note },
+        path: "/features/note/workspace/entrypoint.ts",
+      },
+      {
+        module: () => Promise.resolve({ default: () => null }),
+        path: "/features/note/workspace/view.tsx",
+      },
+      {
+        module: { default: grid },
+        path: "/features/grid/workspace/entrypoint.ts",
+      },
+      {
+        module: () => Promise.resolve({ default: () => null }),
+        path: "/features/grid/workspace/view.tsx",
+      },
     ],
     {
       navigation: {
@@ -70,13 +101,20 @@ const appOf = (facts = createStore<Facts>({}, { name: "facts" })) =>
 
 const urls = {
   fromUrl: (url: string): LinkValue | null => {
-    const match = /^\/chat\/(?<id>\w+)$/u.exec(url);
-    return match?.groups?.id === undefined
-      ? null
+    const match = /^\/(?<screen>chat|grid)\/(?<id>[\w-]+)$/u.exec(url);
+    if (match?.groups?.id === undefined) {
+      return null;
+    }
+    return match.groups.screen === "grid"
+      ? grid.link({ tilesetId: match.groups.id })
       : chat.link({ id: match.groups.id });
   },
-  toUrl: (link: LinkValue): string | null =>
-    chat.is(link) ? `/chat/${link.params.id}` : null,
+  toUrl: (link: LinkValue): string | null => {
+    if (grid.is(link)) {
+      return `/grid/${link.params.tilesetId}`;
+    }
+    return chat.is(link) ? `/chat/${link.params.id}` : null;
+  },
 };
 
 // happy-dom starts at about:blank, where pushState has no origin to put a path on.
@@ -150,6 +188,25 @@ test("a browser back to a screen that is unavailable now keeps the shown screen 
   await settle();
   await settle();
   expect(workspaceId(app)).toBe("b");
+  expect(window.location.pathname).toBe("/chat/b");
+});
+
+test("a browser back to a tileset that closed keeps the shown screen and its URL", async () => {
+  const facts = createStore<Facts>({}, { name: "facts" });
+  const app = appOf(facts);
+  connect(app);
+  const { actions, store } = app.runtime;
+  const tab = note.link({ id: "n" });
+  await actions.open(chat.link({ id: "a" }));
+  const at = grid.link({ tilesetId: "t-1" });
+  actions.createTilesetAt(at, tab, { open: false });
+  await actions.open(at);
+  await actions.open(chat.link({ id: "b" }));
+  facts.set({ blocked: locationText(tab) });
+  window.history.back();
+  await settle();
+  await settle();
+  expect(store.getState().workspace).toEqual(chat.link({ id: "b" }));
   expect(window.location.pathname).toBe("/chat/b");
 });
 

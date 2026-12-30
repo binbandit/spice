@@ -655,4 +655,62 @@ describe("unavailable tabs", () => {
     );
     expect(state().surfaces.workspace?.committed).toEqual(tab("a"));
   });
+
+  test("tabs that are unavailable at boot stay saved until facts bring them back or close them", async () => {
+    const pairs = routeOf({ minPanes: 2 });
+    catalogOf([doc, pairs]);
+    const splitOf = (left: Panes, right: string): Panes => ({
+      children: [left, pane("p2", [tab(right)])],
+      direction: "row",
+      kind: "split",
+    });
+    const layoutOf = (id: string, panes: Panes): TileLayout => ({
+      id,
+      name: id,
+      panes,
+      route: pairs.declaration.link({ tilesetId: id }),
+    });
+    const untouched = splitOf(pane("p1", [tab("a")]), "b");
+    const hidden = splitOf(pane("p1", [tab("b")]), "b");
+    const closing = splitOf(pane("p1", [tab("c")]), "c");
+    let saved: readonly TileLayout[] = [
+      layoutOf("t-1", untouched),
+      layoutOf("t-2", splitOf(pane("p1", [tab("a"), tab("b")]), "b")),
+      layoutOf("t-3", hidden),
+      layoutOf("t-4", closing),
+    ];
+    const savedPanes = () => saved.map(({ id, panes }) => [id, panes]);
+    const { actions, facts, runtime } = runtimeOf([doc, pairs], {
+      facts: { unavailable: "bc" },
+      runtime: {
+        tilesets: {
+          load: () => Promise.resolve(saved),
+          save: (layouts) => {
+            saved = layouts;
+          },
+        },
+      },
+    });
+    const { index, row } = runtime.tilesets;
+    const shownPanes = () =>
+      index.get().map((id) => [id, row(id).get()?.layout.panes]);
+    await flushMicrotasks();
+    void actions.tileset("t-2").openInPane(tab("d"), "p1");
+    await flushMicrotasks();
+    expect(shownPanes()).toEqual([
+      ["t-1", pane("p1", [tab("a")])],
+      ["t-2", pane("p1", [tab("a"), tab("d")], 1)],
+    ]);
+    const edited = splitOf(pane("p1", [tab("a"), tab("b"), tab("d")], 2), "b");
+    const kept = [
+      ["t-1", untouched],
+      ["t-2", edited],
+      ["t-3", hidden],
+    ];
+    expect(savedPanes()).toEqual([...kept, ["t-4", closing]]);
+    facts.set({ unavailable: "c" });
+    await flushMicrotasks();
+    expect(shownPanes()).toEqual(kept);
+    expect(savedPanes()).toEqual(kept);
+  });
 });
