@@ -256,7 +256,7 @@ describe("collection", () => {
     );
     kept.subscribe(() => memberOf(kept, "a").subscribe(() => {})());
     memberOf(kept, "a");
-    expect(log).toEqual(["ask", "cancel", "ask"]);
+    expect(log).toEqual(["ask"]);
   });
 
   test("each time keep is asked it is cancelled once: when the member is held again, collected or disposed", () => {

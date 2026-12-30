@@ -90,7 +90,7 @@ export class Member<K, M> implements MemberEntry<K, M> {
     return this.#store?.name ?? `${this.#host.name}:${this.text}`;
   }
 
-  /** A new member starts unheld, so `keep` is asked right away; true when the member is still live after it. */
+  /** A listener may already have held and released this member during publication. */
   start(): boolean {
     this.#askKeep();
     return this.#phase === "live";
@@ -134,10 +134,14 @@ export class Member<K, M> implements MemberEntry<K, M> {
    */
   #askKeep(): void {
     const { keep } = this.#host.spec;
-    if (keep === undefined || this.#phase !== "live" || this.#held > 0) {
+    if (
+      keep === undefined ||
+      this.#phase !== "live" ||
+      this.#held > 0 ||
+      this.#endKeep !== releaseNothing
+    ) {
       return;
     }
-    this.#endKeep();
     let ended = false;
     let cancel: ObservedCleanup = releaseNothing;
     const end = () => {
