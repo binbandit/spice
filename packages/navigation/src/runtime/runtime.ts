@@ -33,7 +33,7 @@ import { entryCommitted, stepTarget } from "@/state/history";
 import type { PresentedState } from "@/state/presented";
 import { StackSlotError } from "@/state/stack-slot-error";
 import { createNavigationStore } from "@/state/store";
-import type { NavigationStore } from "@/state/store";
+import type { DispatchKind, NavigationStore } from "@/state/store";
 import type { HistoryEntry } from "@/state/types";
 import { createTiles } from "@/tiles/controller";
 import type {
@@ -190,21 +190,27 @@ export function createNavigationRuntime<Facts, Deps>(
   let keyLinkOf = asItself;
   // Commits run tile bookkeeping, and tiles need the context first: bound once they exist.
   let afterCommit: () => void = noop;
+  let showCommit: (kind: DispatchKind) => void = noop;
   const followedOf = new Map(followersOf(catalog.surfaces));
-  const store = createNavigationStore(catalog.surfaces, idleOf(catalog), {
-    keyOf: (follower, state) => {
-      const followed = followedOf.get(follower);
-      const key = Object.hasOwn(followKeys, follower)
-        ? followKeys[follower]
-        : undefined;
-      const shown =
-        followed === undefined
-          ? null
-          : topOf(state.surfaces[followed]?.committed ?? null);
-      const keyed = shown === null ? null : keyLinkOf(shown);
-      return keyed === null || key === undefined ? null : key(keyed);
+  const store = createNavigationStore(
+    catalog.surfaces,
+    idleOf(catalog),
+    {
+      keyOf: (follower, state) => {
+        const followed = followedOf.get(follower);
+        const key = Object.hasOwn(followKeys, follower)
+          ? followKeys[follower]
+          : undefined;
+        const shown =
+          followed === undefined
+            ? null
+            : topOf(state.surfaces[followed]?.committed ?? null);
+        const keyed = shown === null ? null : keyLinkOf(shown);
+        return keyed === null || key === undefined ? null : key(keyed);
+      },
     },
-  });
+    (kind) => showCommit(kind)
+  );
 
   const context: RuntimeContext = {
     afterCommit: () => afterCommit(),
@@ -284,14 +290,13 @@ export function createNavigationRuntime<Facts, Deps>(
   const navigation = createStore<PresentedState>(store.getState(), {
     name: "navigation",
   });
+  // A mounted root publishes what it shows; without one, what is committed counts as shown.
   let presenters = 0;
-  store.subscribe((event) => {
+  showCommit = (commit) => {
     if (presenters === 0) {
-      navigation.set(store.getState(), {
-        commit: event.kind === "transition" ? "transition" : "default",
-      });
+      navigation.set(store.getState(), { commit });
     }
-  });
+  };
 
   let navigated = false;
   const pushes = new SerialQueues();

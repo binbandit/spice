@@ -23,6 +23,17 @@ const layered = (width: number, leaf: unknown): unknown => {
   return value;
 };
 
+/** 100 rows that share `record`. */
+const inRows = (record: unknown): unknown =>
+  Array.from({ length: 100 }, (_, id) => ({ id, record }));
+
+/** A node that holds `record` and itself. */
+const inCycle = (record: unknown): unknown => {
+  const node: Record<string, unknown> = { record };
+  node.self = node;
+  return node;
+};
+
 /** A long list with one row marked read. */
 const longList = (readId: number) =>
   Array.from({ length: 60_000 }, (_, id) => ({
@@ -144,6 +155,20 @@ describe("contentEquals", () => {
     }
   });
 
+  test("reads a record once, however many paths or laps of a cycle lead to it", () => {
+    const reads = [0, 0];
+    for (const [shape, around] of [inRows, inCycle].entries()) {
+      const counted = {
+        get value() {
+          reads[shape] = (reads[shape] ?? 0) + 1;
+          return 1;
+        },
+      };
+      expect(contentEquals(around(counted), around({ value: 1 }))).toBe(true);
+    }
+    expect(reads).toEqual([1, 1]);
+  });
+
   // Comparing the members on even a few thousand of the paths would outlast the test's timeout many times over.
   test("compares a large Set reached along many paths without comparing it on each", () => {
     const members = Array.from({ length: 300_000 }, (_, index) => index);
@@ -152,6 +177,30 @@ describe("contentEquals", () => {
     expect(contentEquals(graph, layered(2, new Set([...members, -1])))).toBe(
       false
     );
+  });
+
+  test("stops at the first row that differs, without reading the rest of the list", () => {
+    let reads = 0;
+    const rows = Array.from({ length: 100 }, (_, id) => ({ id }));
+    const counted = new Proxy(rows, {
+      get: (target, key, receiver): unknown => {
+        reads += key === "length" ? 0 : 1;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    expect(contentEquals(counted, rows.with(0, { id: -1 }))).toBe(false);
+    expect(reads).toBe(1);
+
+    // A difference in shape is visible before descending, even deep in a tree.
+    reads = 0;
+    let left: unknown = [[], counted];
+    let right: unknown = [[1], rows];
+    for (let i = 0; i < 63; i += 1) {
+      left = [left];
+      right = [right];
+    }
+    expect(contentEquals(left, right)).toBe(false);
+    expect(reads).toBe(0);
   });
 
   test("finds a difference anywhere in a long list", () => {

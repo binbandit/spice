@@ -338,3 +338,27 @@ test("a grid URL at startup waits for a visible saved row", async () => {
   expect(app.runtime.store.getState().workspace).toBeNull();
   expect(window.location.pathname).toBe("/");
 });
+
+test("Back visits the intermediate entry when a listener closes and opens a workspace", async () => {
+  const app = appOf();
+  connect(app);
+  const { store, actions } = app.runtime;
+  const stop = store.subscribe((event) => {
+    if (event.kind === "transition") {
+      stop();
+      store.dispatch({ history: "push", kind: "close", surface: "workspace" });
+      store.dispatch({
+        history: "push",
+        kind: "open",
+        link: chat.link({ id: "b" }),
+      });
+    }
+  });
+  await actions.open(chat.link({ id: "a" }));
+  expect(window.location.pathname).toBe("/chat/b");
+  window.history.back();
+  await settle();
+  await settle();
+  expect(window.location.pathname).toBe("/");
+  expect(workspaceId(app)).toBeNull();
+});

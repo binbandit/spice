@@ -1,47 +1,23 @@
 import { isPlainObject } from "@/store/guards";
 
-/** Array items, Map entries, Set members and object keys a walk compares before it starts remembering pairs. */
-const UNTRACKED_ENTRIES = 50_000;
 /** How deep a walk recurses before it leaves a pair for later. */
 const MAX_DEPTH = 64;
-/** A Set holds no pairs to recurse into, and one this small costs less to compare again than to remember. */
-const SMALL_SET = 16;
 
 /**
  * One comparison. Two values are equal when every pair reachable from them matches, so pairs may be compared in any
- * order, and more than once. Ordinary data therefore allocates nothing per pair: only a walk that turns out deep
- * (as every cycle does) or long starts remembering pairs, and from then on it compares each at most once more.
+ * order, and each is compared once, however many paths or cycles lead to it.
  */
 interface Walk {
-  /** What is left to compare: the two values, then any pair that was too deep to recurse into. */
-  readonly pending: (readonly [a: unknown, b: unknown])[];
-  /** The pairs compared since the walk started remembering them, or null before that. */
-  seen: Map<object, Set<object>> | null;
-  entriesLeft: number;
+  /** Pairs that were too deep to recurse into. */
+  readonly pending: (readonly [a: object, b: object])[];
+  readonly seen: Map<object, Set<object>>;
 }
 
-/** Counts a pair about to be compared; true when it needs no comparing here: it already was, or is now pending. */
-const skips = (
-  walk: Walk,
-  a: object,
-  b: object,
-  entries: number,
-  depth: number
-): boolean => {
-  walk.entriesLeft -= entries;
-  if (depth === MAX_DEPTH || walk.entriesLeft < 0) {
-    walk.seen ??= new Map();
-  }
-  if (depth === MAX_DEPTH) {
-    walk.pending.push([a, b]);
-    return true;
-  }
-  if (walk.seen === null) {
-    return false;
-  }
-  const partners = walk.seen.get(a);
+/** Records that `a` is being compared with `b`; true when it already was. */
+const revisits = ({ seen }: Walk, a: object, b: object): boolean => {
+  const partners = seen.get(a);
   if (partners === undefined) {
-    walk.seen.set(a, new Set([b]));
+    seen.set(a, new Set([b]));
     return false;
   }
   if (partners.has(b)) {
@@ -49,6 +25,15 @@ const skips = (
   }
   partners.add(b);
   return false;
+};
+
+/** Defer only the descent. A difference in kind or size already settles the comparison. */
+const defer = (walk: Walk, a: object, b: object, depth: number): boolean => {
+  if (depth < MAX_DEPTH) {
+    return false;
+  }
+  walk.pending.push([a, b]);
+  return true;
 };
 
 const arraysEqual = (
@@ -60,7 +45,7 @@ const arraysEqual = (
   if (a.length !== b.length) {
     return false;
   }
-  if (skips(walk, a, b, a.length, depth)) {
+  if (defer(walk, a, b, depth)) {
     return true;
   }
   for (let index = 0; index < a.length; index += 1) {
@@ -80,7 +65,7 @@ const mapsEqual = (
   if (a.size !== b.size) {
     return false;
   }
-  if (skips(walk, a, b, a.size, depth)) {
+  if (defer(walk, a, b, depth)) {
     return true;
   }
   for (const [key, value] of a) {
@@ -93,15 +78,10 @@ const mapsEqual = (
 
 const setsEqual = (
   a: ReadonlySet<unknown>,
-  b: ReadonlySet<unknown>,
-  walk: Walk,
-  depth: number
+  b: ReadonlySet<unknown>
 ): boolean => {
   if (a.size !== b.size) {
     return false;
-  }
-  if (a.size > SMALL_SET && skips(walk, a, b, a.size, depth)) {
-    return true;
   }
   for (const member of a) {
     if (!b.has(member)) {
@@ -121,7 +101,7 @@ const objectsEqual = (
   if (keys.length !== Object.keys(b).length) {
     return false;
   }
-  if (skips(walk, a, b, keys.length, depth)) {
+  if (defer(walk, a, b, depth)) {
     return true;
   }
   for (const key of keys) {
@@ -132,6 +112,29 @@ const objectsEqual = (
   return true;
 };
 
+const contentsEqual = (
+  a: object,
+  b: object,
+  walk: Walk,
+  depth: number
+): boolean => {
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) && Array.isArray(b) && arraysEqual(a, b, walk, depth)
+    );
+  }
+  if (a instanceof Map || b instanceof Map) {
+    return a instanceof Map && b instanceof Map && mapsEqual(a, b, walk, depth);
+  }
+  if (a instanceof Set || b instanceof Set) {
+    return a instanceof Set && b instanceof Set && setsEqual(a, b);
+  }
+  return (
+    isPlainObject(a) && isPlainObject(b) && objectsEqual(a, b, walk, depth)
+  );
+};
+
+/** False when `a` and `b` differ. A pair met before, or left for later as too deep, counts as equal here. */
 const equal = (a: unknown, b: unknown, walk: Walk, depth: number): boolean => {
   if (Object.is(a, b)) {
     return true;
@@ -144,20 +147,10 @@ const equal = (a: unknown, b: unknown, walk: Walk, depth: number): boolean => {
   ) {
     return false;
   }
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) && Array.isArray(b) && arraysEqual(a, b, walk, depth)
-    );
+  if (revisits(walk, a, b)) {
+    return true;
   }
-  if (a instanceof Map || b instanceof Map) {
-    return a instanceof Map && b instanceof Map && mapsEqual(a, b, walk, depth);
-  }
-  if (a instanceof Set || b instanceof Set) {
-    return a instanceof Set && b instanceof Set && setsEqual(a, b, walk, depth);
-  }
-  return (
-    isPlainObject(a) && isPlainObject(b) && objectsEqual(a, b, walk, depth)
-  );
+  return contentsEqual(a, b, walk, depth);
 };
 
 /**
@@ -166,23 +159,20 @@ const equal = (a: unknown, b: unknown, walk: Walk, depth: number): boolean => {
  * cycles and at any depth.
  */
 export const contentEquals = (a: unknown, b: unknown): boolean => {
+  // An unchanged selection allocates nothing.
   if (Object.is(a, b)) {
     return true;
   }
-  if (typeof a !== "object" || typeof b !== "object") {
+  const walk: Walk = { pending: [], seen: new Map() };
+  if (!equal(a, b, walk, 0)) {
     return false;
   }
-  const walk: Walk = {
-    entriesLeft: UNTRACKED_ENTRIES,
-    pending: [[a, b]],
-    seen: null,
-  };
   for (
     let pair = walk.pending.pop();
     pair !== undefined;
     pair = walk.pending.pop()
   ) {
-    if (!equal(pair[0], pair[1], walk, 0)) {
+    if (!contentsEqual(pair[0], pair[1], walk, 0)) {
       return false;
     }
   }

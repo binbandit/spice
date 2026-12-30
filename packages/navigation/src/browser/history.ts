@@ -99,8 +99,7 @@ export const connectBrowserHistory = <S extends Surfaces>(
     at = state.history.index;
   };
 
-  const follow = () => {
-    const state = store.getCanonicalSnapshot();
+  const follow = (state: CanonicalState) => {
     const entry = currentEntry(state);
     if (entry === null) {
       return;
@@ -180,7 +179,7 @@ export const connectBrowserHistory = <S extends Surfaces>(
   if (bootEntry !== null) {
     history.replaceState(tagged(bootEntry.key), "", currentUrl());
   }
-  const stopFollowing = store.subscribe(follow);
+  const stopFollowing = store.subscribe((_, state) => follow(state));
   host.addEventListener("popstate", onPopState);
   const opened = options.fromUrl(currentUrl());
   if (
