@@ -78,7 +78,7 @@ export const Shell = () => (
 
 ## Typed slots
 
-`declareSurfaces` keeps the kinds it is given, and the type flows through `createSpiceApp` (or `buildCatalogFromModules` and `createNavigationRuntime`) to what the runtime presents. A single slot presents `Link | null`, a stack `readonly Link[]` (empty when nothing is open, in canonical state too), and `workspace` and `overlay` are single by construction. `useAppNavigation()` carries every action except `rekey`, which stays on `useNavigationActions()`. `app.runtime.store.getState().panel` is typed from the app value itself. React hooks have no app value to infer from, so register the app once:
+`declareSurfaces` keeps the kinds it is given, and the type flows through `createSpiceApp` (or `buildCatalogFromModules` and `createNavigationRuntime`) to what the runtime presents. A single slot presents `Link | null`, a stack `readonly Link[]` (empty when nothing is open, in canonical state too), and `workspace` and `overlay` are single by construction. `useAppNavigation()` carries every action except `rekey`, which stays on `useNavigationActions()`. `app.runtime.store.getState().panel` is typed from the app value itself. `app.runtime.store.subscribe(listener)` calls the listener with each event and its canonical state in dispatch order. A listener may navigate: that commits at once and is heard after the event it is reacting to. The first error a listener throws reaches whoever made the outermost dispatch, once every listener has heard everything. React hooks have no app value to infer from, so register the app once:
 
 ```ts
 declare module "@usespice/navigation" {
