@@ -24,7 +24,7 @@ const hasSnapshots = (
   "snapshots" in value && isReadableStore(value.snapshots);
 
 const releaseNothing = () => {
-  // a member that is gone takes no new holds
+  // a member that is gone takes no new holds, and one `keep` was never asked about has no ask to end
 };
 
 type Phase = "live" | "collected" | "disposed";
@@ -44,7 +44,7 @@ export class Member<K, M> implements MemberEntry<K, M> {
   readonly #observation: Observation | null;
   #phase: Phase = "live";
   #held = 0;
-  #cancelKeep: ObservedCleanup = undefined;
+  #endKeep: () => void = releaseNothing;
   #frozen: { readonly value: unknown; readonly version: number } | null = null;
 
   constructor(
@@ -90,7 +90,7 @@ export class Member<K, M> implements MemberEntry<K, M> {
     return this.#store?.name ?? `${this.#host.name}:${this.text}`;
   }
 
-  /** A new member starts unheld, so `keep` is asked right away; true when the member is still live after it. */
+  /** A listener may already have held and released this member during publication. */
   start(): boolean {
     this.#askKeep();
     return this.#phase === "live";
@@ -109,12 +109,13 @@ export class Member<K, M> implements MemberEntry<K, M> {
     const wasLive = this.#phase === "live";
     this.#phase = "disposed";
     if (wasLive) {
+      this.#endKeep();
       this.#observation?.close();
       disposerOf(this.#created)?.();
     }
   }
 
-  readonly #collect = (): void => {
+  #collect(): void {
     if (this.#phase !== "live" || this.#held > 0) {
       return;
     }
@@ -122,19 +123,48 @@ export class Member<K, M> implements MemberEntry<K, M> {
     const store = this.#store;
     this.#frozen =
       store === null ? null : { value: store.get(), version: store.version() };
-    this.#cancelKeep = undefined;
     this.#observation?.close();
     disposerOf(this.#created)?.();
     this.#host.forget(this.text);
-  };
+  }
 
+  /**
+   * Asks `keep` about an unheld member. Each ask ends once, when the member is held again, collected or disposed: its
+   * cancel runs then, and its `collect` does nothing afterwards.
+   */
   #askKeep(): void {
     const { keep } = this.#host.spec;
-    if (keep !== undefined && this.#phase === "live") {
-      this.#cancelKeep = keep(
-        { key: this.key, member: this.view, text: this.text },
-        this.#collect
-      );
+    if (
+      keep === undefined ||
+      this.#phase !== "live" ||
+      this.#held > 0 ||
+      this.#endKeep !== releaseNothing
+    ) {
+      return;
+    }
+    let ended = false;
+    let cancel: ObservedCleanup = releaseNothing;
+    const end = () => {
+      if (!ended) {
+        ended = true;
+        this.#endKeep = releaseNothing;
+        cancel?.();
+      }
+    };
+    this.#endKeep = end;
+    const collect = () => {
+      if (!ended) {
+        end();
+        this.#collect();
+      }
+    };
+    cancel = keep(
+      { key: this.key, member: this.view, text: this.text },
+      collect
+    );
+    if (ended) {
+      // Collected before `keep` returned its cancel.
+      cancel?.();
     }
   }
 
@@ -145,9 +175,7 @@ export class Member<K, M> implements MemberEntry<K, M> {
     const detach = attach();
     this.#held += 1;
     if (this.#held === 1) {
-      const cancel = this.#cancelKeep;
-      this.#cancelKeep = undefined;
-      cancel?.();
+      this.#endKeep();
     }
     let attached = true;
     const release = () => {

@@ -6,8 +6,15 @@ import { flushMicrotasks } from "@/support/async";
 import { impl } from "@/support/harness";
 import { recordCommits } from "@/support/record";
 
-const { createResourceStore, createStore, familyText, memberOf, storeFamily } =
-  impl.core;
+const {
+  createResourceStore,
+  createStore,
+  createStores,
+  declareStore,
+  familyText,
+  memberOf,
+  storeFamily,
+} = impl.core;
 
 type Notes = Store<StoreFamily<string, Store<string>>>;
 
@@ -233,6 +240,60 @@ describe("collection", () => {
     staleCollect?.();
     await flushMicrotasks();
     expect(family.get().has("a")).toBe(true);
+  });
+
+  test("a listener that briefly holds a member as it is added leaves one keep waiting", () => {
+    const log: string[] = [];
+    const kept = createStore(
+      storeFamily<string, Store<number>>({
+        create: () => createStore(0),
+        keep: () => {
+          log.push("ask");
+          return () => log.push("cancel");
+        },
+      }),
+      { name: "kept" }
+    );
+    kept.subscribe(() => memberOf(kept, "a").subscribe(() => {})());
+    memberOf(kept, "a");
+    expect(log).toEqual(["ask"]);
+  });
+
+  test("each time keep is asked it is cancelled once: when the member is held again, collected or disposed", () => {
+    const log: string[] = [];
+    const collects: (() => void)[] = [];
+    const kept = declareStore({
+      create: () => ({
+        value: createStore(
+          storeFamily<string, Store<number>>({
+            create: () => createStore(0),
+            keep: ({ text }, collectMember) => {
+              collects.push(collectMember);
+              const ask = `${text}${collects.length}`;
+              return () => log.push(ask);
+            },
+          }),
+          { name: "kept" }
+        ),
+      }),
+      dependencies: [],
+      name: "kept",
+    });
+    const stores = createStores([kept], {});
+    const family = stores.get(kept).value;
+    const release = memberOf(family, "a").subscribe(() => {});
+    expect(log).toEqual(["a1"]);
+    release();
+    // The first ask is over, so its collect must not take the member from the second one.
+    collects[0]?.();
+    expect(family.get().has("a")).toBe(true);
+    collects[1]?.();
+    expect(family.get().has("a")).toBe(false);
+    expect(log).toEqual(["a1", "a2"]);
+    memberOf(family, "b");
+    stores.dispose();
+    collects[2]?.();
+    expect(log).toEqual(["a1", "a2", "b3"]);
   });
 });
 

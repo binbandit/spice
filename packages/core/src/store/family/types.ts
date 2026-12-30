@@ -15,7 +15,8 @@ export interface FamilySpec<K, M> {
   readonly key?: (key: K) => string;
   /**
    * Asked each time a member becomes unheld (and right after creation): call `collect` when it should go, and
-   * return a cancel for when it is held again. Without `keep`, members live until the family is disposed.
+   * return a cancel, which runs once: when it is held again, collected or disposed. Without `keep`, members live
+   * until the family is disposed.
    */
   readonly keep?: (
     context: MemberContext<K> & { readonly member: M },
