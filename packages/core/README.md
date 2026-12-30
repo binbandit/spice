@@ -21,7 +21,7 @@ Versioned observable stores with demand-driven loading, for apps that keep their
 | `storeFamily({ create, key?, keep?, onObserved? })` | The initial value of a store holding a family. |
 | `memberOf(parent, key, { seed?, commit? })` | The member for `key`, created on first use. |
 | `familyText(family, key)`, `ensureMember(parent, key)` | Key text; create-if-current for bindings that create members during render. |
-| `contentEquals(a, b)` | Compares arrays by index (holes read as `undefined`), plain objects by content, Map values by content, and Map keys and Set members by identity. Leaves use `Object.is`. Cycles, shared objects and any depth of nesting are fine. |
+| `contentEquals(a, b)` | Compares arrays by index (holes read as `undefined`), plain objects by content, Map values by content, and Map keys and Set members by identity. Leaves use `Object.is`. |
 | `declareStore({ name, scope?, dependencies, create })`, `createStores(declarations, ports, { measures? })` | Builds the store graph. `StoreGraphError` identifies duplicate names, missing dependencies, cycles and invalid scope registrations. |
 | `Register`, `RegisteredPorts`, `StoreContext`, `DepsOf` | App-wide ports by module augmentation; what `create` receives. |
 | `realClock`, `Clock` | The time seam resources use. |

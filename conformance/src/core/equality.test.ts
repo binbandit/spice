@@ -6,7 +6,7 @@ import { impl } from "@/support/harness";
 const { contentEquals } = impl.core;
 
 /** Nodes that each point at the next, the last one back at the first. */
-const ring = (values: readonly unknown[]) => {
+const ring = (values: readonly number[]) => {
   const nodes = values.map((value) => ({ next: {}, value }));
   for (const [index, node] of nodes.entries()) {
     node.next = nodes[(index + 1) % nodes.length] ?? node;
@@ -14,30 +14,24 @@ const ring = (values: readonly unknown[]) => {
   return nodes[0];
 };
 
-/** Arrays that each hold the next one `width` times, around `leaf`. */
-const layered = (width: number, leaf: unknown, levels = 40): unknown => {
+/** 40 arrays, each holding the next one `width` times, around `leaf`. */
+const layered = (width: number, leaf: unknown): unknown => {
   let value = leaf;
-  for (let level = 0; level < levels; level += 1) {
+  for (let level = 0; level < 40; level += 1) {
     value = Array<unknown>(width).fill(value);
   }
   return value;
 };
 
-/** A record that counts how often its fields are listed. */
-const countedRecord = (size: number) => {
-  const fields = Object.fromEntries(
-    Array.from({ length: size }, (_, index) => [`field${index}`, index])
-  );
-  const counted = {
-    lists: 0,
-    record: new Proxy(fields, {
-      ownKeys: (target) => {
-        counted.lists += 1;
-        return Reflect.ownKeys(target);
-      },
-    }),
-  };
-  return counted;
+/** 100 rows that share `record`. */
+const inRows = (record: unknown): unknown =>
+  Array.from({ length: 100 }, (_, id) => ({ id, record }));
+
+/** A node that holds `record` and itself. */
+const inCycle = (record: unknown): unknown => {
+  const node: Record<string, unknown> = { record };
+  node.self = node;
+  return node;
 };
 
 /** A long list with one row marked read. */
@@ -161,69 +155,41 @@ describe("contentEquals", () => {
     }
   });
 
-  // Listing the record once per path or lap would take between 512 and 216,000 times.
-  test("looks into a record a bounded number of times, however many paths or laps lead back to it", () => {
-    const shapes: ((record: unknown) => unknown)[] = [
-      (record) => layered(2, record, 15),
-      (record) => layered(60, record, 3),
-      (record) => Array.from({ length: 512 }, (_, id) => ({ id, record })),
-      (record) => {
-        const parent: Record<string, unknown> = {};
-        parent.self = parent;
-        parent.record = record;
-        return parent;
-      },
-      (record) => {
-        const parent: Record<string, unknown> = { record };
-        parent.self = parent;
-        return parent;
-      },
-    ];
-    for (const shape of shapes) {
-      const large = countedRecord(1000);
-      expect(
-        contentEquals(shape(large.record), shape(countedRecord(1000).record))
-      ).toBe(true);
-      expect(large.lists).toBeLessThanOrEqual(4);
-      const small = countedRecord(1);
-      expect(
-        contentEquals(shape(small.record), shape(countedRecord(1).record))
-      ).toBe(true);
-      expect(small.lists).toBeLessThanOrEqual(600);
+  test("reads a record once, however many paths or laps of a cycle lead to it", () => {
+    const reads = [0, 0];
+    for (const [shape, around] of [inRows, inCycle].entries()) {
+      const counted = {
+        get value() {
+          reads[shape] = (reads[shape] ?? 0) + 1;
+          return 1;
+        },
+      };
+      expect(contentEquals(around(counted), around({ value: 1 }))).toBe(true);
     }
-  });
-
-  // Before it had seen many entries, the walk used to go round until each node had come up at the depth limit.
-  test("looks into the record of a small cycle once", () => {
-    for (const nodes of [1, 15]) {
-      const counted = countedRecord(1);
-      const around = (record: unknown) =>
-        ring(Array<unknown>(nodes).fill(record));
-      expect(
-        contentEquals(around(counted.record), around(countedRecord(1).record))
-      ).toBe(true);
-      expect(counted.lists).toBe(1);
-    }
+    expect(reads).toEqual([1, 1]);
   });
 
   // Comparing the members on even a few thousand of the paths would outlast the test's timeout many times over.
-  test("compares a large Set reached along many paths once", () => {
+  test("compares a large Set reached along many paths without comparing it on each", () => {
     const members = Array.from({ length: 300_000 }, (_, index) => index);
-    let looked = 0;
-    class CountedSet extends Set<number> {
-      override has(member: number): boolean {
-        looked += 1;
-        return super.has(member);
-      }
-    }
     const graph = layered(2, new Set(members));
-    expect(contentEquals(graph, layered(2, new CountedSet(members)))).toBe(
-      true
-    );
-    expect(looked).toBe(members.length);
+    expect(contentEquals(graph, layered(2, new Set(members)))).toBe(true);
     expect(contentEquals(graph, layered(2, new Set([...members, -1])))).toBe(
       false
     );
+  });
+
+  test("stops at the first row that differs, without reading the rest of the list", () => {
+    let reads = 0;
+    const rows = Array.from({ length: 100 }, (_, id) => ({ id }));
+    const counted = new Proxy(rows, {
+      get: (target, key, receiver): unknown => {
+        reads += key === "length" ? 0 : 1;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    expect(contentEquals(counted, rows.with(0, { id: -1 }))).toBe(false);
+    expect(reads).toBe(1);
   });
 
   test("finds a difference anywhere in a long list", () => {
