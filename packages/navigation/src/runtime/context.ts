@@ -18,6 +18,7 @@ export interface RuntimeContext {
   readonly store: NavigationStore;
   readonly loaders: LoaderCache;
   readonly gate: AvailabilityGate;
+  readonly isLive: (link: Link) => boolean;
   readonly guards: LeaveGuards;
   readonly attempts: Attempts;
   readonly deps: unknown;

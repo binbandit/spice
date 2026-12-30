@@ -219,6 +219,7 @@ export function createNavigationRuntime<Facts, Deps>(
     deps: options.deps,
     gate,
     guards,
+    isLive: (link) => tiles.isLive(link, false),
     loaders,
     openExternal: options.openExternal ?? defaultOpenExternal,
     report,
@@ -301,15 +302,8 @@ export function createNavigationRuntime<Facts, Deps>(
   let navigated = false;
   const pushes = new SerialQueues();
 
-  const openNow = (
-    link: Link,
-    openOptions: OpenOptions
-  ): Promise<NavOutcome> => {
-    // A URL can name a saved grid whose last tab was removed or hidden at startup.
-    if (!tiles.isLive(link, false)) {
-      return Promise.resolve("dropped");
-    }
-    return openLink(context, link, {
+  const openNow = (link: Link, openOptions: OpenOptions): Promise<NavOutcome> =>
+    openLink(context, link, {
       cause: "open",
       command: "open",
       disposition: openOptions.disposition ?? "here",
@@ -318,7 +312,6 @@ export function createNavigationRuntime<Facts, Deps>(
       routeTile: (target, signal) =>
         tiles.routeOpen(target, openOptions, signal),
     });
-  };
 
   // Saved tilesets decide where a tab opens, so opens during boot wait for them.
   const openAfterTiles = async (

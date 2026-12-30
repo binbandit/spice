@@ -144,6 +144,7 @@ export const connectBrowserHistory = <S extends Surfaces>(
       detach(restoreOrStay(key, known));
       return;
     }
+    requested = null;
     // An entry the runtime no longer has (dropped from its history, or from before connecting): open its URL.
     const link = options.fromUrl(currentUrl());
     if (link !== null) {

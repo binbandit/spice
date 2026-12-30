@@ -117,7 +117,8 @@ const loadSaved = async (
     return;
   }
   if (record !== null && boot.untouched()) {
-    await boot.restore(install(context, record, boot));
+    // A superseded screen loader can outlive the restore. Only installation must precede saving.
+    detach(boot.restore(install(context, record, boot)));
   }
 };
 
