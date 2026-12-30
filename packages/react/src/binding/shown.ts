@@ -11,94 +11,119 @@ export type Equality = (a: unknown, b: unknown) => boolean;
 
 const unread: unique symbol = Symbol(brandedSymbol("binding.unread"));
 
-interface ShownBase {
-  readonly store: ReadableStore<unknown>;
-  readonly version: number;
+type Result =
+  | { readonly kind: "value"; readonly value: unknown }
+  | { readonly kind: "error"; readonly error: unknown }
+  | { readonly kind: "pending" };
+
+/**
+ * What a render shows: what `selector` made of a snapshot. Two selections look the same when they share their
+ * `result`. It does not hold the snapshot, because React keeps the last two renders of a component alive for as long
+ * as it stays mounted.
+ */
+export interface Shown {
   readonly selector: Selector | undefined;
+  readonly result: Result;
+  /** Set when `result` holds an older value that this equality called equal to what the selector returned. */
+  readonly keptBy: Equality | undefined;
 }
 
-/** One render's view of a store: the snapshot it read at `version` and what the selector made of it. */
-export type Shown =
-  | (ShownBase & {
-      readonly kind: "value";
-      readonly snapshot: unknown;
-      readonly value: unknown;
-    })
-  | (ShownBase & {
-      readonly kind: "error";
-      readonly snapshot: unknown;
-      readonly error: unknown;
-    })
-  | (ShownBase & { readonly kind: "pending"; readonly read: PendingRead });
+/**
+ * A binding's React state: the newest snapshot that reads as `shown`. Only commits and deliveries change a cell. A
+ * render never does, since React may throw that render away.
+ */
+export interface Cell {
+  /** Null once the cell is released. */
+  store: ReadableStore<unknown> | null;
+  version: number;
+  /** `unread` when reading the store threw. */
+  snapshot: unknown;
+  shown: Shown;
+}
 
-/** Compare what a render would see without discarding a newer snapshot or version. */
-export const sameSelection = (
-  base: Shown,
-  next: Shown,
-  equals: Equality | undefined
-): boolean => {
-  if (base.store !== next.store) {
-    return false;
-  }
-  switch (next.kind) {
-    case "pending": {
-      return base.kind === "pending" && base.read === next.read;
-    }
-    case "error": {
-      return base.kind === "error" && Object.is(base.error, next.error);
-    }
-    default: {
-      return (
-        base.kind === "value" && (equals ?? Object.is)(base.value, next.value)
-      );
-    }
-  }
-};
-
-const select = (
-  store: ReadableStore<unknown>,
-  version: number,
+const resultOf = (
   snapshot: unknown,
   selector: Selector | undefined
-): Shown => {
+): Result => {
   if (snapshot instanceof PendingRead) {
-    return { kind: "pending", read: snapshot, selector, store, version };
+    return snapshot.result;
   }
   try {
     const value = selector === undefined ? snapshot : selector(snapshot);
-    return { kind: "value", selector, snapshot, store, value, version };
+    return { kind: "value", value };
   } catch (error) {
-    return { error, kind: "error", selector, snapshot, store, version };
+    return { error, kind: "error" };
   }
 };
 
-/** Reads the target now. Selector errors become error cells, so they reach error boundaries during render. */
+const sameResult = (a: Result, b: Result, equals: Equality = Object.is) => {
+  if (a.kind === "value" && b.kind === "value") {
+    return equals(a.value, b.value);
+  }
+  if (a.kind === "error" && b.kind === "error") {
+    return Object.is(a.error, b.error);
+  }
+  return a === b;
+};
+
+/** Shows `result`, or the result `base` already shows when the two are equal. */
+const shownFor = (
+  result: Result,
+  selector: Selector | undefined,
+  equals?: Equality,
+  base?: Shown
+): Shown => {
+  if (base === undefined || !sameResult(base.result, result, equals)) {
+    return { keptBy: undefined, result, selector };
+  }
+  const keptBy = sameResult(base.result, result) ? undefined : equals;
+  return { keptBy, result: base.result, selector };
+};
+
+/** Reads the target now. Errors become part of what is shown, so they reach error boundaries during render. */
 export const evaluate = (
   target: Target,
-  selector: Selector | undefined
-): Shown => {
+  selector: Selector | undefined,
+  equals?: Equality,
+  base?: Shown
+): Cell => {
   const store = storeOf(target);
   const version = store.version();
-  let snapshot: unknown;
+  let snapshot: unknown = unread;
+  let result: Result;
   try {
     snapshot = readTarget(target);
+    result = resultOf(snapshot, selector);
   } catch (error) {
-    return { error, kind: "error", selector, snapshot: unread, store, version };
+    result = { error, kind: "error" };
   }
-  return select(store, version, snapshot, selector);
+  const shown = shownFor(result, selector, equals, base);
+  return { shown, snapshot, store, version };
 };
 
-/** Re-selects the snapshot `shown` already holds with a new selector (no new read, so no tearing). */
-export const rebase = (
-  shown: Shown,
-  target: Target,
-  selector: Selector | undefined
-): Shown => {
-  if (shown.kind === "pending") {
-    return shown;
-  }
-  if (shown.snapshot === unread) {
-    return evaluate(target, selector);
-  }
-  return select(shown.store, shown.version, shown.snapshot, selector);
+/** What `selector` shows of a cell. It selects from the snapshot at hand (no new read, so no tearing). */
+export const show = (
+  { shown, snapshot }: Cell,
+  selector: Selector | undefined,
+  equals: Equality | undefined,
+  base = shown
+): Shown =>
+  snapshot === unread ||
+  (shown.selector === selector &&
+    (shown.keptBy === undefined || shown.keptBy === equals))
+    ? shown
+    : shownFor(resultOf(snapshot, selector), selector, equals, base);
+
+/** Moves a cell on to what `next` holds. */
+export const moveOn = (cell: Cell, next: Cell): void => {
+  cell.store = next.store;
+  cell.version = next.version;
+  cell.snapshot = next.snapshot;
+  cell.shown = next.shown;
+};
+
+/** Lets go of what a cell holds. Should React still render it, that render reads the store again. */
+export const release = (cell: Cell): void => {
+  cell.store = null;
+  cell.snapshot = unread;
 };
