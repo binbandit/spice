@@ -27,8 +27,6 @@ export interface RuntimeInternals {
   readonly redirects: TileRedirects;
   readonly guards: LeaveGuards;
   readonly keep: KeepAlive;
-  /** False for a tileset route whose tileset is gone. */
-  readonly isLive: (link: Link) => boolean;
   readonly report: ReportEntrypointError;
   readonly clock: Clock;
   readonly attachPresenter: () => Presenter;

@@ -155,7 +155,6 @@ export const connectBrowserHistory = <S extends Surfaces>(
   /** Opens the URL the browser moved to; when it cannot open or its tileset is gone, the URL goes back to what is shown. */
   const openOrStay = async (link: Link) => {
     if (
-      !internals.isLive(link) ||
       (await runtime.actions.open(link, { history: "replace" })) === "dropped"
     ) {
       syncUrl();
@@ -167,8 +166,10 @@ export const connectBrowserHistory = <S extends Surfaces>(
     const outcome = await runtime.actions.goTo(key);
     if (outcome === "dropped" && requested?.key === key) {
       requested = null;
-      ownPops += 1;
-      history.go(at - browserAt);
+      if (at !== browserAt) {
+        ownPops += 1;
+        history.go(at - browserAt);
+      }
     }
   };
 
@@ -186,7 +187,7 @@ export const connectBrowserHistory = <S extends Surfaces>(
     opened !== null &&
     !sameLink(opened, topOf(boot.surfaces[slot]?.committed ?? null))
   ) {
-    detach(runtime.actions.open(opened, { history: "replace" }));
+    detach(openOrStay(opened));
   }
 
   return () => {

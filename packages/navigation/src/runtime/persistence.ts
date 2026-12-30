@@ -133,20 +133,29 @@ export const connectHistory = (
   const { store } = context;
   let queued = false;
   let saved: Pick<CanonicalState, "history" | "follow"> | null = null;
-  store.subscribe(() => {
-    if (queued) {
+  // Applying facts to saved tabs can change focus before history.load has returned.
+  let loading = true;
+  const save = () => {
+    queued = false;
+    const state = store.getCanonicalSnapshot();
+    if (saved?.history === state.history && saved.follow === state.follow) {
       return;
     }
+    saved = { follow: state.follow, history: state.history };
+    persistence.save(savedHistory(state));
+  };
+  store.subscribe(() => {
+    if (!queued && !loading) {
+      queueMicrotask(save);
+    }
     queued = true;
-    queueMicrotask(() => {
-      queued = false;
-      const state = store.getCanonicalSnapshot();
-      if (saved?.history === state.history && saved.follow === state.follow) {
-        return;
-      }
-      saved = { follow: state.follow, history: state.history };
-      persistence.save(savedHistory(state));
-    });
   });
-  detach(loadSaved(context, persistence, boot));
+  detach(
+    loadSaved(context, persistence, boot).finally(() => {
+      loading = false;
+      if (queued) {
+        queueMicrotask(save);
+      }
+    })
+  );
 };

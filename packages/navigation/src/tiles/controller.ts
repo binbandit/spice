@@ -188,7 +188,7 @@ export const createTiles = (
       // One tab makes one pane, which a route that needs more would close at once.
       if (
         id === null ||
-        rowOf(id) !== null ||
+        core.hasRow(id) ||
         canBeTab(tab) === null ||
         (routeEntry?.tilesetRoute?.minPanes ?? 1) > 1
       ) {

@@ -634,6 +634,7 @@ export const createTilesCore = (
     remember,
     removeRow,
     restoreRow,
+    hasRow: (id: string) => rowOf(id) !== null || withheld.has(id),
     routeEntryFor,
     routeIdOf,
     rowOf,

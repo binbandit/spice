@@ -14,6 +14,7 @@ import type { Link as LinkValue } from "@/links/link";
 import { useLeaveGuard } from "@/react/hooks";
 import { Link } from "@/react/link";
 import { Spice } from "@/react/root";
+import type { TileLayout } from "@/tiles/types";
 
 const settle = (): Promise<undefined> => {
   const { promise, resolve } = Promise.withResolvers<undefined>();
@@ -66,7 +67,10 @@ const ChatView = ({ params }: { readonly params: { readonly id: string } }) => (
   </p>
 );
 
-const appOf = (facts = createStore<Facts>({}, { name: "facts" })) =>
+const appOf = (
+  facts = createStore<Facts>({}, { name: "facts" }),
+  saved?: Promise<readonly TileLayout[]>
+) =>
   createSpiceApp(
     [
       {
@@ -98,6 +102,9 @@ const appOf = (facts = createStore<Facts>({}, { name: "facts" })) =>
       navigation: {
         facts,
         onEntrypointError: ignore,
+        ...(saved === undefined
+          ? {}
+          : { tilesets: { load: () => saved, save: ignore } }),
       },
     }
   );
@@ -309,4 +316,25 @@ test("a browser back that a leave guard vetoes puts the browser back where it wa
   });
   expect(workspaceId(app)).toBe("guarded");
   expect(window.location.pathname).toBe("/chat/guarded");
+});
+
+test("a grid URL at startup waits for a visible saved row", async () => {
+  startAt("/grid/t-1");
+  const facts = createStore<Facts>({}, { name: "facts" });
+  const saved = Promise.withResolvers<readonly TileLayout[]>();
+  const app = appOf(facts, saved.promise);
+  const tab = note.link({ id: "n" });
+  facts.set({ blocked: locationText(tab) });
+  connect(app);
+  saved.resolve([
+    {
+      id: "t-1",
+      name: "saved",
+      route: grid.link({ tilesetId: "t-1" }),
+      panes: { kind: "pane", id: "p1", active: 0, tabs: [tab], window: "main" },
+    },
+  ]);
+  await settle();
+  expect(app.runtime.store.getState().workspace).toBeNull();
+  expect(window.location.pathname).toBe("/");
 });

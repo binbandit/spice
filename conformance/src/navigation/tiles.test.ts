@@ -657,7 +657,9 @@ describe("unavailable tabs", () => {
   });
 
   test("tabs that are unavailable at boot stay saved until facts bring them back or close them", async () => {
-    const pairs = routeOf({ minPanes: 2 });
+    const pairs = routeOf({ history: "tab", minPanes: 2 });
+    const history = Promise.withResolvers<null>();
+    let saves = 0;
     catalogOf([doc, pairs]);
     const splitOf = (left: Panes, right: string): Panes => ({
       children: [left, pane("p2", [tab(right)])],
@@ -683,6 +685,12 @@ describe("unavailable tabs", () => {
     const { actions, facts, runtime } = runtimeOf([doc, pairs], {
       facts: { unavailable: "bc" },
       runtime: {
+        history: {
+          load: () => history.promise,
+          save: () => {
+            saves += 1;
+          },
+        },
         tilesets: {
           load: () => Promise.resolve(saved),
           save: (layouts) => {
@@ -712,5 +720,7 @@ describe("unavailable tabs", () => {
     await flushMicrotasks();
     expect(shownPanes()).toEqual(kept);
     expect(savedPanes()).toEqual(kept);
+    expect(saves).toBe(0);
+    history.resolve(null);
   });
 });
