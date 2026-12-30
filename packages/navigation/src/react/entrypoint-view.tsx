@@ -117,7 +117,7 @@ const ViewContent = ({
     if (tile && outcome.kind === "value") {
       redirects.settle(link);
     }
-    return loaders.view(link);
+    return tile ? undefined : loaders.view(link);
   }, [loaders, redirects, tile, link, outcome]);
   if (outcome.kind === "redirect") {
     if (tile) {

@@ -29,7 +29,7 @@ import {
   routeLinkFor,
   withPanes,
 } from "@/tiles/rows";
-import { changeTabs } from "@/tiles/tab-changes";
+import { changeTabs, rowsWith } from "@/tiles/tab-changes";
 import { scopedTileActions } from "@/tiles/tile-actions";
 import type {
   OpenOptions,
@@ -118,7 +118,10 @@ export const createTiles = (
   host: TilesHost
 ): Tiles => {
   const keyedRoutes = perKeyRoutes(context.catalog);
-  const core = createTilesCore(context, host, () => redirects.prune());
+  const core = createTilesCore(context, host, () => {
+    redirects.prune();
+    context.loaders.pruneTabs((link) => rowsWith(core, link).length > 0);
+  });
   const redirects = new TileRedirects(core);
   const {
     addRow,

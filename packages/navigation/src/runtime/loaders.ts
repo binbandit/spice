@@ -30,6 +30,10 @@ export class LoaderCache {
   readonly #deps: unknown;
   readonly #latest = new Map<string, LoaderRun>();
   readonly #shown = new Map<string, Shown>();
+  readonly #tabs = new Map<
+    LoaderRun,
+    { readonly link: Link; readonly release: () => void }
+  >();
   readonly #viewers = new Map<string, number>();
   // Links without a text (params that are not plain data) still need a stable key while they live.
   readonly #anonymous = new WeakMap<Link, string>();
@@ -61,7 +65,11 @@ export class LoaderCache {
     );
     this.#latest.delete(key);
     this.#latest.set(key, run);
-    this.#dropUnread();
+    if (run.outcome === null) {
+      void run.settled.then(() => this.#dropUnread());
+    } else {
+      this.#dropUnread();
+    }
     return run;
   }
 
@@ -81,6 +89,40 @@ export class LoaderCache {
     }
   }
 
+  /** A tab owns its request only once the row accepts it. A kept view must also read the new result. */
+  openTab(link: Link): void {
+    const run = this.start(link, "open");
+    if (run === null) {
+      return;
+    }
+    const key = this.#keyOf(link);
+    const shown = this.#shown.get(key);
+    if (shown !== undefined && shown.run !== run) {
+      this.#shown.set(key, { revision: shown.revision + 1, run });
+    }
+    if (run.outcome === null && !this.#tabs.has(run)) {
+      this.#tabs.set(run, { link, release: run.own() });
+      void run.settled.then(() => this.#tabs.delete(run));
+    }
+  }
+
+  pruneTabs(present: (link: Link) => boolean): void {
+    for (const [run, { link, release }] of this.#tabs) {
+      if (!present(link)) {
+        this.#tabs.delete(run);
+        const key = this.#keyOf(link);
+        if (this.#shown.get(key)?.run === run) {
+          this.#shown.delete(key);
+        }
+        release();
+      }
+    }
+  }
+
+  tileRevision(link: Link): number {
+    return this.#shown.get(this.#keyOf(link))?.revision ?? 0;
+  }
+
   /** What a view at `revision` of its slot reads: the same thenable until the revision moves. */
   read(link: Link, revision: number): Tracked<ViewLoad> {
     const key = this.#keyOf(link);
@@ -93,8 +135,6 @@ export class LoaderCache {
       return nothingToLoad;
     }
     this.#shown.set(key, { revision, run });
-    // The view waits for it now, so a hover that ends does not abort it.
-    run.own();
     return run.value;
   }
 
@@ -104,6 +144,8 @@ export class LoaderCache {
    */
   view(link: Link): () => void {
     const key = this.#keyOf(link);
+    const run = this.#latest.get(key);
+    const release = run?.outcome === null ? run.own() : undefined;
     this.#viewers.set(key, (this.#viewers.get(key) ?? 0) + 1);
     let released = false;
     return () => {
@@ -111,6 +153,9 @@ export class LoaderCache {
         return;
       }
       released = true;
+      if (release !== undefined) {
+        queueMicrotask(release);
+      }
       const left = (this.#viewers.get(key) ?? 1) - 1;
       this.#viewers.set(key, left);
       if (left === 0) {

@@ -101,6 +101,7 @@ const placeTab = (
 ): Promise<boolean> => {
   const { config, id, row } = shown;
   const writeOptions = {
+    onAccept: () => core.context.loaders.openTab(link),
     ...(options.history === undefined ? {} : { history: options.history }),
     signal,
   };
@@ -159,8 +160,6 @@ export const routeOpen = (
   if (shown === null) {
     return null;
   }
-  // The tab needs it from now on, so a hover that ends does not abort it.
-  core.context.loaders.start(link, "open")?.own();
   return placeTab(core, shown, link, options, signal).then((written) =>
     written ? "presented" : "dropped"
   );

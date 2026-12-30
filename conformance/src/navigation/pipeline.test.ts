@@ -472,9 +472,8 @@ describe("prepare", () => {
     await hover(0);
     expect(loaded).toEqual(["0"]);
     await Promise.all(Array.from({ length: 50 }, (_, at) => hover(at + 1)));
-    await hover(51);
     loaded.length = 0;
-    await hover(51);
+    await hover(50);
     await hover(0);
     expect(loaded).toEqual(["0"]);
   });
@@ -514,6 +513,9 @@ describe("prepare", () => {
     expect(await actions.open(hovered)).toBe("presented");
     leave();
     expect(signals.map(({ aborted }) => aborted)).toEqual([false]);
+    actions.closeTabs(hovered);
+    await flushMicrotasks();
+    expect(signals.map(({ aborted }) => aborted)).toEqual([true]);
   });
 
   test("prepare warms the link that an open would show", async () => {
