@@ -94,11 +94,14 @@ export interface NavigationActions extends TilesetActions {
     slot: string,
     options?: { readonly history?: HistoryMode }
   ) => Promise<NavOutcome>;
-  /** Goes back when the current entry was opened over this slot, else closes it. */
+  /** Goes back when the entry on screen was opened over this slot, else closes it; twice in a row is still one step. */
   readonly dismiss: (slot: string) => void;
   readonly back: () => Promise<NavOutcome>;
   readonly forward: () => Promise<NavOutcome>;
-  /** A number moves that many distinct entries; a string names an entry key. */
+  /**
+   * A number moves that many distinct entries, a string names an entry key. Numbers, like `back` and `forward`,
+   * count from the entry a pending restore is heading to.
+   */
   readonly goTo: (target: number | string) => Promise<NavOutcome>;
   readonly rekey: (
     slot: string,
@@ -329,6 +332,9 @@ export function createNavigationRuntime<Facts, Deps>(
     navigated = true;
     const attempt = attempts.begin([slot]);
     try {
+      if (!attempt.current) {
+        return "dropped";
+      }
       const command = { history, kind: "close", surface: slot } as const;
       const departure = () => departureOf(store, command);
       if (guards.wouldAsk(departure())) {
@@ -361,6 +367,9 @@ export function createNavigationRuntime<Facts, Deps>(
     }
     const attempt = attempts.begin([slot]);
     try {
+      if (!attempt.current) {
+        return "dropped";
+      }
       const command = { history: "push", kind: "pop", link: top } as const;
       const departure = () => departureOf(store, command);
       if (guards.wouldAsk(departure())) {
@@ -378,10 +387,15 @@ export function createNavigationRuntime<Facts, Deps>(
     }
   };
 
+  /** Counts from the entry a pending restore is heading to, else from the current one: quick presses add up. */
   const step = (count: number): Promise<NavOutcome> => {
     navigated = true;
     const { history, kinds } = store.getCanonicalSnapshot();
-    const index = stepTarget(history, count, kinds);
+    const pending = history.entries.findIndex(
+      (entry) => entry.key === attempts.destination
+    );
+    const from = pending === -1 ? history : { ...history, index: pending };
+    const index = stepTarget(from, count, kinds);
     return index === null
       ? Promise.resolve("dropped")
       : restoreTo(context, index);
@@ -393,12 +407,15 @@ export function createNavigationRuntime<Facts, Deps>(
     close,
     dismiss: (slot) => {
       const { history, kinds } = store.getCanonicalSnapshot();
+      // Dismissing is about the screen the user sees, so it does not add to a pending restore.
       const opened = history.entries[history.index]?.openedOver === slot;
-      const outcome =
-        opened && stepTarget(history, -1, kinds) !== null
-          ? step(-1)
-          : close(slot);
-      detach(outcome);
+      const under = opened ? stepTarget(history, -1, kinds) : null;
+      if (under === null) {
+        detach(close(slot));
+      } else if (history.entries[under]?.key !== attempts.destination) {
+        navigated = true;
+        detach(restoreTo(context, under));
+      }
     },
     forward: () => step(1),
     goTo: (target) => {

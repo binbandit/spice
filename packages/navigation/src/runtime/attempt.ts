@@ -6,6 +6,8 @@
 export class Attempt {
   readonly ticket: number;
   readonly keys: readonly string[];
+  /** The key of the history entry a restore is heading to; null for every other navigation. */
+  readonly destination: string | null;
   readonly #controller = new AbortController();
   readonly #releases: (() => void)[] = [];
   readonly #onEnd: (attempt: Attempt) => void;
@@ -13,10 +15,12 @@ export class Attempt {
   constructor(
     ticket: number,
     keys: readonly string[],
+    destination: string | null,
     onEnd: (attempt: Attempt) => void
   ) {
     this.ticket = ticket;
     this.keys = keys;
+    this.destination = destination;
     this.#onEnd = onEnd;
   }
 
