@@ -190,6 +190,17 @@ describe("contentEquals", () => {
     });
     expect(contentEquals(counted, rows.with(0, { id: -1 }))).toBe(false);
     expect(reads).toBe(1);
+
+    // A difference in shape is visible before descending, even deep in a tree.
+    reads = 0;
+    let left: unknown = [[], counted];
+    let right: unknown = [[1], rows];
+    for (let i = 0; i < 63; i += 1) {
+      left = [left];
+      right = [right];
+    }
+    expect(contentEquals(left, right)).toBe(false);
+    expect(reads).toBe(0);
   });
 
   test("finds a difference anywhere in a long list", () => {

@@ -27,6 +27,15 @@ const revisits = ({ seen }: Walk, a: object, b: object): boolean => {
   return false;
 };
 
+/** Defer only the descent. A difference in kind or size already settles the comparison. */
+const defer = (walk: Walk, a: object, b: object, depth: number): boolean => {
+  if (depth < MAX_DEPTH) {
+    return false;
+  }
+  walk.pending.push([a, b]);
+  return true;
+};
+
 const arraysEqual = (
   a: readonly unknown[],
   b: readonly unknown[],
@@ -35,6 +44,9 @@ const arraysEqual = (
 ): boolean => {
   if (a.length !== b.length) {
     return false;
+  }
+  if (defer(walk, a, b, depth)) {
+    return true;
   }
   for (let index = 0; index < a.length; index += 1) {
     if (!equal(a[index], b[index], walk, depth + 1)) {
@@ -52,6 +64,9 @@ const mapsEqual = (
 ): boolean => {
   if (a.size !== b.size) {
     return false;
+  }
+  if (defer(walk, a, b, depth)) {
+    return true;
   }
   for (const [key, value] of a) {
     if (!(b.has(key) && equal(value, b.get(key), walk, depth + 1))) {
@@ -85,6 +100,9 @@ const objectsEqual = (
   const keys = Object.keys(a);
   if (keys.length !== Object.keys(b).length) {
     return false;
+  }
+  if (defer(walk, a, b, depth)) {
+    return true;
   }
   for (const key of keys) {
     if (!(Object.hasOwn(b, key) && equal(a[key], b[key], walk, depth + 1))) {
@@ -130,10 +148,6 @@ const equal = (a: unknown, b: unknown, walk: Walk, depth: number): boolean => {
     return false;
   }
   if (revisits(walk, a, b)) {
-    return true;
-  }
-  if (depth === MAX_DEPTH) {
-    walk.pending.push([a, b]);
     return true;
   }
   return contentsEqual(a, b, walk, depth);
