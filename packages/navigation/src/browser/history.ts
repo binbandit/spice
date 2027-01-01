@@ -178,7 +178,13 @@ export const connectBrowserHistory = <S extends Surfaces>(
   if (bootEntry !== null) {
     history.replaceState(tagged(bootEntry.key), "", currentUrl());
   }
-  const stopFollowing = store.subscribe((_, state) => follow(state));
+  const stopFollowing = store.subscribe((event, state) => {
+    // Back can cancel a pending open before the requested entry commits. Keep its URL and key intact.
+    if (event.kind === "default" && event.command.kind === "cancel-pending") {
+      return;
+    }
+    follow(state);
+  });
   host.addEventListener("popstate", onPopState);
   const opened = options.fromUrl(currentUrl());
   if (

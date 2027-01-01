@@ -223,6 +223,27 @@ test("opens push URLs, replaces rewrite the current one, and the browser's back 
   expect(workspaceId(app)).toBe("a");
 });
 
+test("Back during a pending open preserves both browser entries", async () => {
+  const app = appOf();
+  connect(app);
+  await app.runtime.actions.open(chat.link({ id: "first" }));
+  const loading = Promise.withResolvers<undefined>();
+  slow = loading.promise;
+  const opening = app.runtime.actions.open(chat.link({ id: "slow" }));
+  window.history.back();
+  await settle();
+  await settle();
+  loading.resolve(undefined);
+  expect(await opening).toBe("dropped");
+  expect(workspaceId(app)).toBeNull();
+  expect(window.location.pathname).toBe("/");
+  window.history.forward();
+  await settle();
+  await settle();
+  expect(workspaceId(app)).toBe("first");
+  expect(window.location.pathname).toBe("/chat/first");
+});
+
 test("a browser back to a screen that is unavailable now keeps the shown screen and its URL", async () => {
   const facts = createStore<Facts>({}, { name: "facts" });
   const app = appOf(facts);
