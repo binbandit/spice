@@ -56,6 +56,8 @@ export interface RuntimeOptions<Facts, Deps> {
   readonly follow?: Readonly<Record<string, (link: Link) => string | null>>;
   /** Normalizes every link that is opened or prepared. */
   readonly resolveLink?: (link: Link) => Link;
+  /** Return true when the host opens this normalized link itself, before local availability and resolve. */
+  readonly openInHost?: (link: Link) => boolean;
   readonly onEntrypointError: (error: EntrypointError) => void;
   readonly openExternal?: (
     url: string,
@@ -222,14 +224,15 @@ export function createNavigationRuntime<Facts, Deps>(
     isLive: (link) => tiles.isLive(link, false),
     loaders,
     openExternal: options.openExternal ?? defaultOpenExternal,
+    openInHost: options.openInHost,
     report,
+    resolveLink: (link) => options.resolveLink?.(link) ?? link,
     store,
   };
   const tiles = createTiles(context, {
     clock,
     tileFocus: extra.tracing?.tileFocus,
-    open: (link: Link, openOptions?: OpenOptions) =>
-      actions.open(link, openOptions),
+    open: (link, openOptions) => startOpen("local", link, openOptions),
     ...(options.tilesets === undefined
       ? {}
       : { persistence: options.tilesets }),
@@ -302,35 +305,25 @@ export function createNavigationRuntime<Facts, Deps>(
   let navigated = false;
   const pushes = new SerialQueues();
 
-  const openNow = (link: Link, openOptions: OpenOptions): Promise<NavOutcome> =>
-    openLink(context, link, {
-      cause: "open",
-      command: "open",
-      disposition: openOptions.disposition ?? "here",
-      history: openOptions.history ?? "push",
-      hops: 0,
-      routeTile: (target, signal) =>
-        tiles.routeOpen(target, openOptions, signal),
-    });
-
-  // Saved tilesets decide where a tab opens, so opens during boot wait for them.
-  const openAfterTiles = async (
-    link: Link,
-    openOptions: OpenOptions
-  ): Promise<NavOutcome> => {
-    await tiles.reader.settled();
-    return openNow(link, openOptions);
-  };
-
-  const open = (
+  const startOpen = async (
+    command: "open" | "local",
     link: Link,
     openOptions: OpenOptions = {}
   ): Promise<NavOutcome> => {
     navigated = true;
-    const target = options.resolveLink?.(link) ?? link;
-    return tiles.loading()
-      ? openAfterTiles(target, openOptions)
-      : openNow(target, openOptions);
+    const target = context.resolveLink(link);
+    // Saved tilesets decide where a tab opens, so opens during boot wait for them.
+    if (tiles.loading()) {
+      await tiles.reader.settled();
+    }
+    return openLink(context, target, {
+      cause: "open",
+      command,
+      disposition: openOptions.disposition ?? "here",
+      history: openOptions.history ?? "push",
+      hops: 0,
+      routeTile: (tab, signal) => tiles.routeOpen(tab, openOptions, signal),
+    });
   };
 
   const close = async (
@@ -439,18 +432,18 @@ export function createNavigationRuntime<Facts, Deps>(
         : restoreTo(context, index);
     },
     invalidate: (target) => loaders.invalidate(target),
-    open,
+    open: (link, openOptions) => startOpen("open", link, openOptions),
     pop: (slot) => {
       assertStack(catalog, slot);
       return popTop(slot);
     },
     prepare: (link, { cause = "prepare" } = {}) =>
-      prepareLink(context, options.resolveLink?.(link) ?? link, cause),
+      prepareLink(context, context.resolveLink(link), cause),
     // Pushes onto one slot run one after another, each starting when the previous settled.
     push: (link) => {
       assertStack(catalog, link.surface);
       navigated = true;
-      const target = options.resolveLink?.(link) ?? link;
+      const target = context.resolveLink(link);
       pushes.enqueue(link.surface, () =>
         openLink(context, target, {
           cause: "open",
@@ -475,7 +468,7 @@ export function createNavigationRuntime<Facts, Deps>(
       );
       afterCommit();
     },
-    replace: (link) => open(link, { history: "replace" }),
+    replace: (link) => actions.open(link, { history: "replace" }),
   };
 
   if (options.history !== undefined) {
@@ -492,7 +485,13 @@ export function createNavigationRuntime<Facts, Deps>(
   if (tracing !== undefined) {
     renders.add((event) => tracing.record(event));
   }
-  registerApp({ catalog, name: options.name ?? "app", open, renders, store });
+  registerApp({
+    catalog,
+    name: options.name ?? "app",
+    open: actions.open,
+    renders,
+    store,
+  });
 
   const runtime: NavigationRuntime = {
     actions,
@@ -520,6 +519,7 @@ export function createNavigationRuntime<Facts, Deps>(
     clock,
     guards,
     keep: tiles.keep,
+    openUrl: (link) => startOpen("local", link, { history: "replace" }),
     redirects: tiles.redirects,
     renders,
     urls: { current: null },

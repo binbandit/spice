@@ -299,7 +299,7 @@ export const createTilesCore = (
     detach(
       openLink(context, tab, {
         cause: "open",
-        command: "open",
+        command: "local",
         disposition: "here",
         history: "replace",
         hops: 0,

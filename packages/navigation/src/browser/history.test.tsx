@@ -69,7 +69,13 @@ const ChatView = ({ params }: { readonly params: { readonly id: string } }) => (
 
 const appOf = (
   facts = createStore<Facts>({}, { name: "facts" }),
-  saved?: Promise<readonly TileLayout[]>
+  {
+    saved,
+    openInHost,
+  }: {
+    readonly saved?: Promise<readonly TileLayout[]>;
+    readonly openInHost?: (link: LinkValue) => boolean;
+  } = {}
 ) =>
   createSpiceApp(
     [
@@ -102,6 +108,7 @@ const appOf = (
       navigation: {
         facts,
         onEntrypointError: ignore,
+        ...(openInHost && { openInHost }),
         ...(saved === undefined
           ? {}
           : { tilesets: { load: () => saved, save: ignore } }),
@@ -168,6 +175,34 @@ test("connecting opens the current URL in place", async () => {
   expect(workspaceId(app)).toBe("a");
   expect(window.location.pathname).toBe("/chat/a");
   expect(window.history.length).toBe(before);
+});
+
+test("the initial URL and Back to a pre-existing entry stay local in an embedded app", async () => {
+  window.history.pushState(null, "", "/chat/previous");
+  window.history.pushState(null, "", "/chat/current");
+  const seen: LinkValue[] = [];
+  const app = appOf(undefined, {
+    openInHost: (link) => {
+      seen.push(link);
+      return true;
+    },
+  });
+  connect(app);
+  await settle();
+  expect(workspaceId(app)).toBe("current");
+  expect(window.location.pathname).toBe("/chat/current");
+  window.history.back();
+  await settle();
+  await settle();
+  expect(workspaceId(app)).toBe("previous");
+  expect(window.location.pathname).toBe("/chat/previous");
+  expect(seen).toEqual([]);
+
+  const link = chat.link({ id: "current" });
+  await app.runtime.actions.replace(link);
+  expect(seen).toEqual([link]);
+  expect(workspaceId(app)).toBe("previous");
+  expect(window.location.pathname).toBe("/chat/previous");
 });
 
 test("opens push URLs, replaces rewrite the current one, and the browser's back drives the runtime", async () => {
@@ -322,7 +357,7 @@ test("a grid URL at startup waits for a visible saved row", async () => {
   startAt("/grid/t-1");
   const facts = createStore<Facts>({}, { name: "facts" });
   const saved = Promise.withResolvers<readonly TileLayout[]>();
-  const app = appOf(facts, saved.promise);
+  const app = appOf(facts, { saved: saved.promise });
   const tab = note.link({ id: "n" });
   facts.set({ blocked: locationText(tab) });
   connect(app);

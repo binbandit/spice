@@ -28,6 +28,8 @@ File-based navigation for React apps built on `@usespice/core`. Entrypoints are 
 
 ### Actions
 
+An embedded app can set `navigation.openInHost(link)` on `createSpiceApp` or `openInHost` on `createNavigationRuntime`. For `open`, `replace` and their redirects, the host sees the normalized link before local availability and `resolve`. Return `true` synchronously to report `"presented"` without recording the destination in local history. Return `false` to continue locally. Stack pushes and history restores, including the initial browser URL, stay local through redirects.
+
 `open(link, { history, disposition, pane, side, activate, index, preview, reveal })`, `replace`, `prepare(link, { cause })` (returns its cancel), `invalidate`, `push` / `pop` (stack slots; pushes run one after another), `close`, `dismiss` (goes back when the entry was opened over the slot), `back` / `forward` / `goTo(steps | key)` and `rekey(slot, { from, to })`. Then the tile actions: `split`, `openInPane`, `moveTab`, `movePane`, `swapPanes`, `resizeSplit`, `closePane`, `focusPane`, `activateTab`, `closeTab`, `pinTab`, `restoreFocus` and `setPanes`. On `actions` they act on the focused tileset; `tileset(id)` and `tilesetOn(slot)` scope them. Last, `createTileset`, `createTilesetAt`, `closeTileset`, `closeTabs`, `retargetTabs` and `reopenClosedTab`.
 
 Steps add up: a `back()`, `forward()` or `goTo(steps)` made while an earlier one is still loading counts from the entry that one is heading to, so two quick Backs go back two entries (the first resolves `"dropped"`). A step with no entry left changes nothing. `goTo(key)` does not count from anything, and the rest goes by the screen the user sees: `canGoBack` and `canGoForward` describe it, `dismiss` goes back at most one entry from it however often it is called, and an open cancels the pending step and lands after it.
@@ -35,6 +37,8 @@ Steps add up: a `back()`, `forward()` or `goTo(steps)` made while an earlier one
 `closeTab(paneId, index, { history?, remember?, successor? })` and `closePane(paneId, { history?, remember? })` default to replacing the current focus in history. On a shown route recording tab focus, `history: "push"` adds an entry when focus changes and the row survives. Closing the whole route still replaces the entry. Only accepted closes enter reopen memory. Pass `remember: false` to skip it.
 
 A mounted tile whose loader returns or throws `redirect(target)` shows its loading fallback while the runtime checks every live row containing that source. Copies share one guarded operation. A compatible tab replaces the source in place, including recorded focus. Otherwise the runtime confirms departure and opens the target before removing the source tabs. This replacement defaults to `"replace"` and honors `redirect(target, { history: "push" })`. Leaving the last participating mount cancels pending work.
+
+If the host accepts the redirect after confirmation, the source tabs still close. Closing the last tab of a visible row replaces the current history entry with the slot's idle screen.
 
 The source error view can retry a failed handoff. The package exports `RedirectTargetUnavailableError` for a missing or unavailable target, `RetargetDeclinedError` for a veto and `RedirectTargetFailedError` for a failed replacement. Each carries `target`. Self redirects and chains past `MAX_REDIRECT_HOPS` produce `RedirectLimitError` with `hops`.
 

@@ -51,6 +51,7 @@ src/
 
 - **New feature**: `src/features/<name>/store.ts` (declareStore), add it to `src/app/stores.ts`, add any ports it needs to `src/app/ports.ts`, then a screen folder.
 - **New screen**: `src/features/<feature>/workspace/entrypoint.ts` with `defineEntrypoint({ params })` and a default-exported `view.tsx`. Its id is `view:<feature>`; nested folders give `view:<feature>/<child>`. Overlays go in `overlay/`.
+- **Embedded app**. In `src/app/app.ts`, use `navigation.openInHost(link)` if the parent window opens some screens. Return `true` for links you send to the parent and `false` to open locally. Browser startup and Back restore screens locally.
 - **New backend call**: add the method to the edge in `src/edges/`, implement it in `src/backend/`, expose it as a command or resource in the feature's store, test it over the memory transport (`src/test/memory-app.ts`).
 - **Server push**: `server.emit(event, payload)` in the backend; in the store, subscribe inside `onObserved` and `ingest` into a resource, `invalidate` it, or `refresh` it.
 

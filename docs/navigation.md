@@ -331,7 +331,7 @@ Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a gu
 
 | Action | Effect |
 | --- | --- |
-| `open(link, { history?, disposition?, pane? })` | Check availability, resolve, load, ask leave guards and commit. `history: "replace"` rewrites the current entry. |
+| `open(link, { history?, disposition?, pane? })` | Offer the link to the host if configured. For a local open, check availability, resolve, load, ask leave guards and commit. `history: "replace"` rewrites the current entry. |
 | `replace(link)` | `open` with `history: "replace"`. |
 | `prepare(link)` | Warm a screen (code, loader, preload); returns a cancel. Preparing it again reuses the loaded value, and an open during the load shares it. A later open loads fresh data. |
 | `invalidate(link)` | Drop a cached loader result. |
@@ -342,6 +342,33 @@ Async actions resolve `"presented"` or `"dropped"` (a newer navigation won, a gu
 Steps add up: a `back()`, `forward()` or `goTo(delta)` made while an earlier one is still loading counts from the entry that one is heading to, so two quick Backs go back two entries (the first resolves `"dropped"`). A step with no entry left changes nothing. `goTo(key)` does not count from anything, and the rest goes by the screen the user sees: `canGoBack` and `canGoForward` describe it, `dismiss` goes back at most one entry from it however often it is called, and an open cancels the pending step and lands after it.
 
 Unavailable links never call `resolve`, even when a tab would join an existing tileset. A resolver that returns `external(url)` can only call `openExternal` while its ticket is current. A slot open checks availability again after loading and after any pending leave confirmation. Every step of an open re-checks a per-slot ticket, so a superseded open never commits. Redirects stop after `MAX_REDIRECT_HOPS` (5) with a `RedirectLimitError` reported to `onEntrypointError`.
+
+## Opening links in a host window
+
+An embedded app can send selected links to its parent window. Set `navigation.openInHost` on `createSpiceApp`, or `openInHost` on `createNavigationRuntime`. For example, a sidebar can ask the main window to open notes and keep settings local.
+
+```ts
+import type { Link } from "@usespice/navigation";
+
+import noteEntry from "@/features/notes/workspace/entrypoint";
+
+export const openInHost = (link: Link) => {
+  if (!noteEntry.is(link) || window.parent === window) {
+    return false;
+  }
+  window.parent.postMessage(
+    { type: "open-note", id: link.params.id },
+    window.location.origin
+  );
+  return true;
+};
+```
+
+`open` and `replace` pass the result of `resolveLink` to the host before local availability checks. Return `true` synchronously to report `"presented"` without loading the destination or recording it in local history. The host decides which links it accepts, including links outside the local catalog. Return `false` to continue locally. A newer open still supersedes pending work on the same slot and any slots covering it.
+
+Resolver and loader redirects from these opens offer their normalized targets to the host after catalog validation. Preparing a link, pushing a stack, restoring history and showing a tileset's own route stay local through redirects. This includes the URL at browser startup and Back to an entry from before the app connected.
+
+A mounted tile that redirects out of its row asks its leave guards first. The host can then accept a known page even if it is unavailable locally. The source tabs still close on success. Closing the last tab of a visible row replaces the current history entry with the slot's idle screen.
 
 ## Leave guards
 

@@ -63,6 +63,7 @@ const setup = (
     readonly duplicate?: boolean;
     readonly confirm?: (signal: AbortSignal) => boolean | Promise<boolean>;
     readonly loadPage?: (signal: AbortSignal) => Promise<undefined>;
+    readonly openInHost?: (link: Link) => boolean;
     readonly tracing?: RenderTracing;
     readonly strict?: boolean;
     readonly push?: boolean;
@@ -148,6 +149,7 @@ const setup = (
       ...(options.tracing === undefined ? {} : { tracing: options.tracing }),
       navigation: {
         facts: impl.core.createStore({}),
+        ...(options.openInHost && { openInHost: options.openInHost }),
         onEntrypointError: (error) => errors.push(error),
       },
     }
@@ -200,6 +202,42 @@ afterEach(() => {
 });
 
 describe("mounted tile redirects", () => {
+  test.each(["page", "locked"] as const)(
+    "the host gets the confirmed %s redirect, not the tileset's own route",
+    async (destination) => {
+      const seen: string[] = [];
+      const h = setup(destination, {
+        confirm: () => {
+          seen.push("confirmed");
+          return true;
+        },
+        openInHost: (link) => {
+          seen.push(link.entrypointId);
+          return true;
+        },
+      });
+      await h.show();
+      expect(seen).toEqual(["confirmed", `view:${destination}`]);
+      expect(h.prompts).toHaveLength(1);
+      expect(h.row()).toBeNull();
+      expect(h.state().surfaces.workspace?.committed).toBeNull();
+      expect(h.state().history.entries.at(-1)?.workspace).toBeNull();
+      expect(screen.queryByText("new page")).toBeNull();
+      expect(h.errors).toEqual([]);
+    }
+  );
+
+  test("declining a host-only destination leaves the source row intact", async () => {
+    restore = muteConsoleError();
+    const h = setup("locked", { openInHost: () => false });
+    await h.show();
+    expect(h.prompts).toHaveLength(1);
+    expect(h.errors[0]?.error).toBeInstanceOf(
+      navigation.RedirectTargetUnavailableError
+    );
+    expect(h.row()).not.toBeNull();
+  });
+
   test("only the destination counts as presented, never the redirect's loading fallback", async () => {
     const links: string[] = [];
     const h = setup("tab", {

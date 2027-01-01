@@ -22,8 +22,8 @@ import { topOf } from "@/state/committed";
 import type { NavigationCommand } from "@/state/types";
 
 export interface OpenRequest {
-  /** `push` adds to a stack slot; `open` replaces what the slot shows. */
-  readonly command: "open" | "push";
+  /** Only ordinary opens go to the host. Stack pushes, restores and promoting a tab stay local. */
+  readonly command: "open" | "push" | "local";
   readonly history: HistoryMode;
   readonly disposition: Disposition;
   readonly cause: PreloadCause;
@@ -115,12 +115,15 @@ const runResolve = async (
   if (!isPromiseLike(outcome)) {
     return settleResolve(outcome);
   }
-  context.store.dispatch({
-    kind: "open-pending",
-    link,
-    resolving: true,
-    ticket: attempt.ticket,
-  });
+  // The resolver itself may already have started a newer open.
+  if (attempt.current) {
+    context.store.dispatch({
+      kind: "open-pending",
+      link,
+      resolving: true,
+      ticket: attempt.ticket,
+    });
+  }
   try {
     return settleResolve(await outcome);
   } catch (error) {
@@ -252,33 +255,42 @@ const guardedCommit = async (
 
 const followRedirect = (
   context: RuntimeContext,
+  attempt: Attempt,
   from: Link,
   redirect: Redirect,
   request: OpenRequest
 ): Promise<NavOutcome> => {
+  // A listener can start a newer open when it sees the pending link clear.
+  cancelPending(context, from.surface, attempt);
+  if (!attempt.current) {
+    return Promise.resolve("dropped");
+  }
   const report = reportFor(context, from);
   if (request.hops >= MAX_REDIRECT_HOPS) {
     report(new RedirectLimitError(request.hops + 1));
     return Promise.resolve("dropped");
   }
-  const target = redirect.link;
+  const target = context.resolveLink(redirect.link);
+  if (!attempt.current) {
+    return Promise.resolve("dropped");
+  }
   if (entryOf(context.catalog, target) === null) {
     report(new UnknownRedirectTargetError(target));
     return Promise.resolve("dropped");
   }
-  const stays =
+  const leavesStack =
     request.command === "push" &&
-    context.catalog.surfaces[target.surface] === "stack";
+    context.catalog.surfaces[target.surface] !== "stack";
   return openLink(context, target, {
     ...request,
-    command: stays ? "push" : "open",
+    command: leavesStack ? "local" : request.command,
     history: redirect.history === "push" ? "push" : request.history,
     hops: request.hops + 1,
   });
 };
 
 /**
- * The open pipeline: availability, resolve, a pending ticket on the slot, chunks and loader, leave guards, then
+ * The open pipeline: host, availability, resolve, a pending ticket on the slot, chunks and loader, leave guards, then
  * a transition commit. Every async step re-checks that this is still the newest navigation over the slot; a
  * superseded open resolves `dropped` once its loader settles and never commits.
  */
@@ -287,8 +299,10 @@ export const openLink = async (
   link: Link,
   request: OpenRequest
 ): Promise<NavOutcome> => {
+  const openInHost =
+    request.command === "open" ? context.openInHost : undefined;
   const entry = entryOf(context.catalog, link);
-  if (entry === null) {
+  if (entry === null && openInHost === undefined) {
     return "dropped";
   }
   const slot = link.surface;
@@ -297,16 +311,18 @@ export const openLink = async (
     ...coveringSlots(context.catalog.surfaces, slot),
   ]);
   const { handoff } = request;
-  if (handoff !== undefined) {
-    handoff.attach(attempt);
-    attempt.own(() => cancelPending(context, slot, attempt));
-  }
+  handoff?.attach(attempt);
+  // Supersession can come from another slot, even while the resolver is still waiting.
+  attempt.own(() => cancelPending(context, slot, attempt));
   const current = () => attempt.current && (handoff?.valid() ?? true);
   const canOpen = () =>
     context.isLive(link) && isOpenable(context.gate.of(link));
   const stillOpenable = () => current() && canOpen();
   try {
-    if (!stillOpenable()) {
+    if (openInHost !== undefined && current() && openInHost(link) === true) {
+      return "presented";
+    }
+    if (entry === null || !stillOpenable()) {
       return "dropped";
     }
     // A tab with no resolver joins immediately, so successive opens in one turn can both place tabs.
@@ -338,8 +354,13 @@ export const openLink = async (
       if (resolved.kind === "done") {
         return "presented";
       }
-      cancelPending(context, slot, attempt);
-      return await followRedirect(context, link, resolved.redirect, request);
+      return await followRedirect(
+        context,
+        attempt,
+        link,
+        resolved.redirect,
+        request
+      );
     }
     const routed = request.routeTile?.(link, attempt.signal);
     if (routed) {
@@ -370,8 +391,13 @@ export const openLink = async (
       return "dropped";
     }
     if (outcome.kind === "redirect") {
-      cancelPending(context, slot, attempt);
-      return await followRedirect(context, link, outcome.redirect, request);
+      return await followRedirect(
+        context,
+        attempt,
+        link,
+        outcome.redirect,
+        request
+      );
     }
     if (outcome.kind !== "value") {
       if (outcome.kind === "rejected") {
@@ -391,8 +417,6 @@ export const openLink = async (
     );
     return committed ? "presented" : "dropped";
   } finally {
-    // Whatever ended this open, its pending ticket goes (a newer open's ticket is left alone).
-    cancelPending(context, slot, attempt);
     attempt.end();
   }
 };

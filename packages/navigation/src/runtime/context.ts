@@ -23,6 +23,8 @@ export interface RuntimeContext {
   readonly attempts: Attempts;
   readonly deps: unknown;
   readonly report: ReportEntrypointError;
+  readonly resolveLink: (link: Link) => Link;
+  readonly openInHost: ((link: Link) => boolean) | undefined;
   readonly openExternal: (
     url: string,
     context: { readonly disposition: Disposition }
