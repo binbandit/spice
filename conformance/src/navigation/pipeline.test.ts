@@ -198,6 +198,136 @@ describe("loader failures", () => {
   });
 });
 
+const recordingHost = () => {
+  const seen: string[] = [];
+  const openInHost = (link: Link) => {
+    seen.push(link.entrypointId);
+    return link.entrypointId === "view:remote";
+  };
+  return { openInHost, seen };
+};
+
+describe("openInHost", () => {
+  test("the host can take a normalized link before local availability", async () => {
+    const { openInHost, seen } = recordingHost();
+    const local = entrypoint("/features/local/workspace");
+    const remote = entrypoint("/features/remote/workspace", {
+      availability: () => {
+        seen.push("availability");
+        return unavailable("only in the host");
+      },
+    });
+    const { actions, state } = runtimeOf([local, remote], {
+      runtime: { openInHost, resolveLink: () => remote.declaration.link() },
+    });
+    const before = state();
+    expect(await actions.replace(local.declaration.link())).toBe("presented");
+    expect(seen).toEqual(["view:remote"]);
+    expect(state()).toBe(before);
+  });
+
+  test("a declined open stays local and the host gets each redirect in turn", async () => {
+    const { openInHost, seen } = recordingHost();
+    const alias = entrypoint("/features/alias/workspace");
+    const remote = entrypoint("/features/remote/workspace");
+    const hop = entrypoint("/features/hop/workspace", {
+      loader: () => redirect(alias.declaration.link()),
+    });
+    const local = entrypoint("/features/local/workspace", {
+      resolve: () => redirect(hop.declaration.link()),
+    });
+    const { actions, state } = runtimeOf([local, hop, alias, remote], {
+      runtime: {
+        resolveLink: (link) =>
+          alias.declaration.is(link) ? remote.declaration.link() : link,
+        openInHost,
+      },
+    });
+    const history = state().history;
+    expect(await actions.open(local.declaration.link())).toBe("presented");
+    expect(seen).toEqual(["view:local", "view:hop", "view:remote"]);
+    expect(state().history).toBe(history);
+    expect(state().surfaces.workspace?.pending).toBeNull();
+  });
+
+  test("a newer open during redirect cleanup wins before the host gets the target", async () => {
+    const remote = entrypoint("/features/remote/workspace");
+    const local = entrypoint("/features/local/workspace", {
+      loader: () => redirect(remote.declaration.link()),
+    });
+    const next = entrypoint("/features/next/workspace");
+    const { openInHost, seen } = recordingHost();
+    const { actions, runtime } = runtimeOf([local, remote, next], {
+      runtime: { openInHost },
+    });
+    let newer: Promise<NavOutcome> | undefined;
+    const stop = runtime.store.subscribe(() => {
+      if (!runtime.store.getState().pending.workspace) {
+        stop();
+        newer = actions.open(next.declaration.link());
+      }
+    });
+    expect(await actions.open(local.declaration.link())).toBe("dropped");
+    expect(await newer).toBe("presented");
+    expect(seen).toEqual(["view:local", "view:next"]);
+  });
+
+  test("a host open clears a pending resolve even when its result comes late", async () => {
+    const gate = deferred<undefined>();
+    const slow = entrypoint("/features/slow/workspace", {
+      resolve: () => gate.promise,
+    });
+    const remote = entrypoint("/features/remote/workspace");
+    const { actions, state } = runtimeOf([slow, remote], {
+      runtime: { openInHost: (link) => remote.declaration.is(link) },
+    });
+    const pending = actions.open(slow.declaration.link());
+    expect(state().surfaces.workspace?.pending?.resolving).toBe(true);
+    expect(await actions.open(remote.declaration.link())).toBe("presented");
+    expect(state().surfaces.workspace?.pending).toBeNull();
+    gate.resolve(undefined);
+    expect(await pending).toBe("dropped");
+    expect(state().surfaces.workspace?.committed).toBeNull();
+  });
+
+  test("a resolver can hand off to a link outside this catalog without leaving a pending ticket", async () => {
+    const remote = {
+      entrypointId: "view:remote",
+      surface: "workspace",
+      params: undefined,
+    };
+    const { openInHost, seen } = recordingHost();
+    const local = entrypoint("/features/local/workspace", {
+      resolve: async () => {
+        await actions.open(remote);
+        return undefined;
+      },
+    });
+    const { actions, state } = runtimeOf([local], { runtime: { openInHost } });
+    const pending = actions.open(local.declaration.link());
+    expect(state().surfaces.workspace?.pending).toBeNull();
+    expect(await pending).toBe("dropped");
+    expect(seen).toEqual(["view:local", "view:remote"]);
+  });
+
+  test("prepare, stack pushes and history do not send links to the host", async () => {
+    const { openInHost, seen } = recordingHost();
+    const page = entrypoint("/features/page/workspace");
+    const panel = entrypoint("/features/tool/panel");
+    const { actions } = runtimeOf([page, panel], {
+      surfaces: declareSurfaces({ panel: "stack" }),
+      runtime: { openInHost },
+    });
+    const link = page.declaration.link();
+    actions.prepare(link)();
+    expect(await actions.open(link)).toBe("presented");
+    actions.push(panel.declaration.link());
+    await flushMicrotasks();
+    expect(await actions.back()).toBe("presented");
+    expect(seen).toEqual(["view:page"]);
+  });
+});
+
 describe("resolve", () => {
   test("an unavailable target never runs its resolver", async () => {
     let calls = 0;

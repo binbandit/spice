@@ -114,7 +114,7 @@ export class TileRedirects {
   ): Promise<void> {
     const core = this.#core;
     const { context } = core;
-    const target = redirect.link;
+    const target = context.resolveLink(redirect.link);
     const text = locationText(target);
     const hops = (this.#hops.get(locationText(source) ?? "")?.count ?? 0) + 1;
     if (sameLink(source, target) || hops > MAX_REDIRECT_HOPS) {

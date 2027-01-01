@@ -148,7 +148,7 @@ const restoreEntry = async (
   if (elsewhere !== null) {
     return openLink(context, elsewhere, {
       cause: "open",
-      command: "open",
+      command: "local",
       disposition: "here",
       history: "push",
       hops: hops + 1,

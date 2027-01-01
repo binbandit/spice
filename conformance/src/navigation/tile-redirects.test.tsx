@@ -63,6 +63,7 @@ const setup = (
     readonly duplicate?: boolean;
     readonly confirm?: (signal: AbortSignal) => boolean | Promise<boolean>;
     readonly loadPage?: (signal: AbortSignal) => Promise<undefined>;
+    readonly openInHost?: (link: Link) => boolean;
     readonly tracing?: RenderTracing;
     readonly strict?: boolean;
     readonly push?: boolean;
@@ -148,6 +149,7 @@ const setup = (
       ...(options.tracing === undefined ? {} : { tracing: options.tracing }),
       navigation: {
         facts: impl.core.createStore({}),
+        ...(options.openInHost && { openInHost: options.openInHost }),
         onEntrypointError: (error) => errors.push(error),
       },
     }
@@ -200,6 +202,22 @@ afterEach(() => {
 });
 
 describe("mounted tile redirects", () => {
+  test("the host gets the confirmed page redirect, not the tileset's own route", async () => {
+    const seen: string[] = [];
+    const h = setup("page", {
+      openInHost: (link) => {
+        seen.push(link.entrypointId);
+        return link.entrypointId === "view:page";
+      },
+    });
+    await h.show();
+    expect(seen).toEqual(["view:page"]);
+    expect(h.prompts).toHaveLength(1);
+    expect(h.row()).toBeNull();
+    expect(screen.queryByText("new page")).toBeNull();
+    expect(h.errors).toEqual([]);
+  });
+
   test("only the destination counts as presented, never the redirect's loading fallback", async () => {
     const links: string[] = [];
     const h = setup("tab", {

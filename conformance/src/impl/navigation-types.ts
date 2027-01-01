@@ -476,6 +476,7 @@ export interface RuntimeOptions<Facts, Deps> {
   readonly deps?: Deps;
   readonly follow?: Readonly<Record<string, (link: Link) => string | null>>;
   readonly resolveLink?: (link: Link) => Link;
+  readonly openInHost?: (link: Link) => boolean;
   readonly onEntrypointError: (error: EntrypointError) => void;
   readonly openExternal?: (
     url: string,
