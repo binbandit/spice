@@ -271,16 +271,19 @@ const followRedirect = (
     return Promise.resolve("dropped");
   }
   const target = context.resolveLink(redirect.link);
+  if (!attempt.current) {
+    return Promise.resolve("dropped");
+  }
   if (entryOf(context.catalog, target) === null) {
     report(new UnknownRedirectTargetError(target));
     return Promise.resolve("dropped");
   }
-  const stays =
+  const leavesStack =
     request.command === "push" &&
-    context.catalog.surfaces[target.surface] === "stack";
+    context.catalog.surfaces[target.surface] !== "stack";
   return openLink(context, target, {
     ...request,
-    command: stays ? "push" : "open",
+    command: leavesStack ? "local" : request.command,
     history: redirect.history === "push" ? "push" : request.history,
     hops: request.hops + 1,
   });
@@ -308,21 +311,16 @@ export const openLink = async (
     ...coveringSlots(context.catalog.surfaces, slot),
   ]);
   const { handoff } = request;
-  if (handoff !== undefined) {
-    handoff.attach(attempt);
-    attempt.own(() => cancelPending(context, slot, attempt));
-  }
+  handoff?.attach(attempt);
+  // Supersession can come from another slot, even while the resolver is still waiting.
+  attempt.own(() => cancelPending(context, slot, attempt));
   const current = () => attempt.current && (handoff?.valid() ?? true);
   const canOpen = () =>
     context.isLive(link) && isOpenable(context.gate.of(link));
   const stillOpenable = () => current() && canOpen();
   try {
-    if (openInHost !== undefined && current()) {
-      // A host open has no local ticket to replace the one we just superseded.
-      context.store.dispatch({ kind: "cancel-pending", surface: slot });
-      if (current() && openInHost(link) === true) {
-        return "presented";
-      }
+    if (openInHost !== undefined && current() && openInHost(link) === true) {
+      return "presented";
     }
     if (entry === null || !stillOpenable()) {
       return "dropped";
@@ -419,8 +417,6 @@ export const openLink = async (
     );
     return committed ? "presented" : "dropped";
   } finally {
-    // Whatever ended this open, its pending ticket goes (a newer open's ticket is left alone).
-    cancelPending(context, slot, attempt);
     attempt.end();
   }
 };

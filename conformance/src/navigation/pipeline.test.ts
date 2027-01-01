@@ -250,45 +250,62 @@ describe("openInHost", () => {
     expect(state().surfaces.workspace?.pending).toBeNull();
   });
 
-  test("a newer open during redirect cleanup wins before the host gets the target", async () => {
-    const remote = entrypoint("/features/remote/workspace");
-    const local = entrypoint("/features/local/workspace", {
-      loader: () => redirect(remote.declaration.link()),
-    });
-    const next = entrypoint("/features/next/workspace");
-    const { openInHost, seen } = recordingHost();
-    const { actions, runtime } = runtimeOf([local, remote, next], {
-      runtime: { openInHost },
-    });
-    let newer: Promise<NavOutcome> | undefined;
-    const stop = runtime.store.subscribe(() => {
-      if (!runtime.store.getState().pending.workspace) {
-        stop();
-        newer = actions.open(next.declaration.link());
+  test.each(["cleanup", "normalization"])(
+    "a newer open during redirect %s wins before the host gets the target",
+    async (stage) => {
+      const remote = entrypoint("/features/remote/workspace");
+      const local = entrypoint("/features/local/workspace", {
+        loader: () => redirect(remote.declaration.link()),
+      });
+      const next = entrypoint("/features/next/workspace");
+      const { openInHost, seen } = recordingHost();
+      let newer: Promise<NavOutcome> | undefined;
+      const { actions, runtime } = runtimeOf([local, remote, next], {
+        runtime: {
+          openInHost,
+          resolveLink: (link) => {
+            if (stage === "normalization" && remote.declaration.is(link)) {
+              newer = actions.open(next.declaration.link());
+            }
+            return link;
+          },
+        },
+      });
+      if (stage === "cleanup") {
+        const stop = runtime.store.subscribe(() => {
+          if (!runtime.store.getState().pending.workspace) {
+            stop();
+            newer = actions.open(next.declaration.link());
+          }
+        });
       }
-    });
-    expect(await actions.open(local.declaration.link())).toBe("dropped");
-    expect(await newer).toBe("presented");
-    expect(seen).toEqual(["view:local", "view:next"]);
-  });
+      expect(await actions.open(local.declaration.link())).toBe("dropped");
+      expect(await newer).toBe("presented");
+      expect(seen).toEqual(["view:local", "view:next"]);
+    }
+  );
 
-  test("a host open clears a pending resolve even when its result comes late", async () => {
-    const gate = deferred<undefined>();
-    const slow = entrypoint("/features/slow/workspace", {
-      resolve: () => gate.promise,
-    });
-    const remote = entrypoint("/features/remote/workspace");
-    const { actions, state } = runtimeOf([slow, remote], {
-      runtime: { openInHost: (link) => remote.declaration.is(link) },
-    });
-    const pending = actions.open(slow.declaration.link());
-    expect(state().surfaces.workspace?.pending?.resolving).toBe(true);
-    expect(await actions.open(remote.declaration.link())).toBe("presented");
-    expect(state().surfaces.workspace?.pending).toBeNull();
-    gate.resolve(undefined);
-    expect(await pending).toBe("dropped");
-    expect(state().surfaces.workspace?.committed).toBeNull();
-  });
+  test.each(["workspace", "overlay"])(
+    "a host open clears a pending %s resolve even when its result comes late",
+    async (slot) => {
+      const gate = deferred<undefined>();
+      const slow = entrypoint(`/features/slow/${slot}`, {
+        resolve: () => gate.promise,
+      });
+      const remote = entrypoint("/features/remote/workspace");
+      const { actions, state } = runtimeOf([slow, remote], {
+        surfaces: declareSurfaces({}, { covers: { overlay: ["workspace"] } }),
+        runtime: { openInHost: (link) => remote.declaration.is(link) },
+      });
+      const pending = actions.open(slow.declaration.link());
+      expect(state().surfaces[slot]?.pending?.resolving).toBe(true);
+      expect(await actions.open(remote.declaration.link())).toBe("presented");
+      expect(state().surfaces[slot]?.pending).toBeNull();
+      gate.resolve(undefined);
+      expect(await pending).toBe("dropped");
+      expect(state().surfaces[slot]?.committed).toBeNull();
+    }
+  );
 
   test("a resolver can hand off to a link outside this catalog without leaving a pending ticket", async () => {
     const remote = {
@@ -325,6 +342,27 @@ describe("openInHost", () => {
     await flushMicrotasks();
     expect(await actions.back()).toBe("presented");
     expect(seen).toEqual(["view:page"]);
+  });
+
+  test("a stack push stays local through redirects outside the stack", async () => {
+    const { openInHost, seen } = recordingHost();
+    const remote = entrypoint("/features/remote/workspace");
+    const page = entrypoint("/features/page/workspace", {
+      resolve: () => redirect(remote.declaration.link()),
+    });
+    const panel = entrypoint("/features/tool/panel", {
+      loader: () => redirect(page.declaration.link()),
+    });
+    const { actions, state } = runtimeOf([page, panel, remote], {
+      surfaces: declareSurfaces({ panel: "stack" }),
+      runtime: { openInHost },
+    });
+    actions.push(panel.declaration.link());
+    await flushMicrotasks();
+    expect(seen).toEqual([]);
+    expect(state().surfaces.workspace?.committed).toEqual(
+      remote.declaration.link()
+    );
   });
 });
 

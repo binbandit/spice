@@ -1,4 +1,3 @@
-import { isOpenable } from "@/availability";
 import { locationText, sameLink } from "@/links/link";
 import type { Link } from "@/links/link";
 import type { Redirect } from "@/links/outcomes";
@@ -120,22 +119,25 @@ export class TileRedirects {
     if (sameLink(source, target) || hops > MAX_REDIRECT_HOPS) {
       throw new RedirectLimitError(hops);
     }
-    if (
-      text === null ||
-      entryOf(context.catalog, target) === null ||
-      !isOpenable(context.gate.of(target))
-    ) {
+    const entry = entryOf(context.catalog, target);
+    if (text === null || entry === null) {
       throw new RedirectTargetUnavailableError(target);
     }
     const rows = rowsWith(core, source);
     if (rows.length === 0) {
       return;
     }
-    const tab = core.canBeTab(target);
-    const route = tab === null ? null : core.routeEntryFor(tab);
+    const route = entry.tileset === true ? core.routeEntryFor(entry) : null;
     const inPlace =
       route !== null &&
       rows.every((row) => row.layout.route?.entrypointId === route.id);
+    // A page outside the row may be available only in the host. Confirm departure before offering it.
+    if (
+      (inPlace || context.openInHost === undefined) &&
+      !core.canOpen(target)
+    ) {
+      throw new RedirectTargetUnavailableError(target);
+    }
     const plan = planTabChange(
       core,
       rows,
@@ -160,7 +162,7 @@ export class TileRedirects {
         operation.attempt = null;
       }
     }
-    if (!isOpenable(context.gate.of(target))) {
+    if (inPlace && !core.canOpen(target)) {
       throw new RedirectTargetUnavailableError(target);
     }
     if (!inPlace) {
@@ -180,6 +182,9 @@ export class TileRedirects {
       });
       if (outcome !== "presented") {
         if (valid() && operation.attempt?.current !== false) {
+          if (!core.canOpen(target)) {
+            throw new RedirectTargetUnavailableError(target);
+          }
           throw new RedirectTargetFailedError(target);
         }
         return;

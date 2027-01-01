@@ -519,6 +519,7 @@ export function createNavigationRuntime<Facts, Deps>(
     clock,
     guards,
     keep: tiles.keep,
+    openUrl: (link) => startOpen("local", link, { history: "replace" }),
     redirects: tiles.redirects,
     renders,
     urls: { current: null },

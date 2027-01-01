@@ -364,9 +364,11 @@ export const openInHost = (link: Link) => {
 };
 ```
 
-`open` and `replace` pass the result of `resolveLink` to the host before local availability checks. Return `true` synchronously to report `"presented"` without loading a local view or writing history. The host decides which links it accepts, including links outside the local catalog. Return `false` to continue locally. A newer open still supersedes pending work on the same slot.
+`open` and `replace` pass the result of `resolveLink` to the host before local availability checks. Return `true` synchronously to report `"presented"` without loading the destination or recording it in local history. The host decides which links it accepts, including links outside the local catalog. Return `false` to continue locally. A newer open still supersedes pending work on the same slot and any slots covering it.
 
-Resolver and loader redirects offer their normalized targets to the host after catalog validation. A mounted tile that redirects out of its row asks its leave guards first. Preparing a link, pushing a stack, restoring history and showing a tileset's own route stay local.
+Resolver and loader redirects from these opens offer their normalized targets to the host after catalog validation. Preparing a link, pushing a stack, restoring history and showing a tileset's own route stay local through redirects. This includes the URL at browser startup and Back to an entry from before the app connected.
+
+A mounted tile that redirects out of its row asks its leave guards first. The host can then accept a known page even if it is unavailable locally. The source tabs still close on success. Closing the last tab of a visible row replaces the current history entry with the slot's idle screen.
 
 ## Leave guards
 

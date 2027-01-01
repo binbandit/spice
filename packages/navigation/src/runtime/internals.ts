@@ -1,6 +1,7 @@
 import type { Clock } from "@usespice/core";
 
 import type { Link } from "@/links/link";
+import type { NavOutcome } from "@/runtime/context";
 import type { ReportEntrypointError } from "@/runtime/errors";
 import type { LeaveGuards } from "@/runtime/guards";
 import type { LoaderCache } from "@/runtime/loaders";
@@ -21,7 +22,7 @@ export interface UrlMapping {
   readonly fromUrl: (href: string) => Link | null;
 }
 
-/** What the React layer needs from a runtime beyond its public surface. */
+/** What the React layer and browser adapter need beyond the public runtime. */
 export interface RuntimeInternals {
   readonly loaders: LoaderCache;
   readonly redirects: TileRedirects;
@@ -32,6 +33,8 @@ export interface RuntimeInternals {
   readonly attachPresenter: () => Presenter;
   /** Where views report renders and loading fallbacks. */
   readonly renders: RenderRecorder;
+  /** Restore the browser's URL in place, even if the host handles explicit opens. */
+  readonly openUrl: (link: Link) => Promise<NavOutcome>;
   /** Set while browser history is connected; `<Link>` falls back to it for hrefs. */
   readonly urls: { current: UrlMapping | null };
 }
